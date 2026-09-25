@@ -1,0 +1,16 @@
+{
+  "name": "repo-maintenance",
+  "owner": {
+    "name": "Fabian Distler"
+  },
+  "metadata": {
+    "description": "Repo maintenance runs: one due job per run as report or small PR."
+  },
+  "plugins": [
+    {
+      "name": "repo-maintenance",
+      "source": "./plugins/repo-maintenance",
+      "description": "Wartungslaeufe fuer Repos: genau ein faelliger Job pro Lauf aus einem ROOMBA.md-Katalog, als Report oder kleiner PR."
+    }
+  ]
+}

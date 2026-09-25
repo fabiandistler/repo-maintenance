@@ -1,0 +1,8 @@
+{
+  "name": "repo-maintenance",
+  "version": "0.1.0",
+  "description": "Wartungslaeufe fuer Repos: genau ein faelliger Job pro Lauf aus einem ROOMBA.md-Katalog, als Report oder kleiner PR.",
+  "author": { "name": "Fabian Distler" },
+  "keywords": ["maintenance", "repo-hygiene", "r", "python", "scheduled"],
+  "license": "MIT"
+}

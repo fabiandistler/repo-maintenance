@@ -1,0 +1,48 @@
+# roomba-gate fuer Azure Pipelines.
+# Blockt, was ein Werkzeug abschliessend entscheiden kann - Secrets, Injection-Muster,
+# ungenutzte lokale Variablen und Imports. Ersetzt die Katalog-Jobs `security-footguns`
+# und `dead-code` (lokal).
+#
+# Ablage: azure-roomba-gate.yml in der Repo-Wurzel, als Pipeline einbinden.
+trigger:
+  branches:
+    include: [main, master]
+pr:
+  branches:
+    include: [main, master]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+
+  - script: |
+      set -e
+      curl -sSL https://github.com/gitleaks/gitleaks/releases/latest/download/gitleaks_linux_x64.tar.gz \
+        | tar -xz -C /usr/local/bin gitleaks
+      gitleaks detect --no-banner --redact --exit-code 1
+    displayName: "gitleaks (Secrets)"
+
+  - script: |
+      set -e
+      if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        export PATH="$HOME/.local/bin:$PATH"
+        uvx ruff check --select E,F,B,S .
+        uvx bandit -r . -q
+      else
+        echo "kein Python-Projekt - uebersprungen"
+      fi
+    displayName: "ruff + bandit (Python)"
+
+  - script: |
+      set -e
+      if [ -f DESCRIPTION ]; then
+        Rscript -e 'install.packages("lintr", repos = "https://cloud.r-project.org")'
+        Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
+      else
+        echo "kein R-Paket - uebersprungen"
+      fi
+    displayName: "lintr (R)"
