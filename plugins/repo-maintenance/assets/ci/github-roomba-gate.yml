@@ -27,25 +27,29 @@ jobs:
 
   python-lint:
     runs-on: ubuntu-latest
-    if: hashFiles('pyproject.toml', 'requirements.txt') != ''
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
       - name: ruff (ungenutzte Imports/Variablen, unsichere Muster)
+        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
         run: uvx ruff check --select E,F,B,S .
       - name: bandit
+        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
         run: uvx bandit -r . -q
 
   r-lint:
     runs-on: ubuntu-latest
-    if: hashFiles('DESCRIPTION') != ''
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
+        if: hashFiles('DESCRIPTION') != ''
       - uses: r-lib/actions/setup-r-dependencies@v2
+        if: hashFiles('DESCRIPTION') != ''
         with:
           extra-packages: any::lintr
       - name: lintr (object_usage, unused_import)
+        if: hashFiles('DESCRIPTION') != ''
         run: |
           Rscript -e 'lintr::lint_package(linters = list(
             lintr::object_usage_linter(),
