@@ -1,46 +1,59 @@
 ---
 name: maintenance-run
 description: >-
-  Fuehrt in einem Repo genau EINEN faelligen Wartungsjob aus dem Katalog in MAINTENANCE.md aus
-  und liefert das Ergebnis als Report oder als kleinen PR auf einem maintenance-Branch zurueck.
-  Waehlt den Job nach relativer Ueberfaelligkeit, haelt den Diff unter 300 Zeilen und aendert
-  nie Verhalten. Legt MAINTENANCE.md, den Scanner und das CI-Gate an, wenn das Repo sie noch nicht hat.
-  Nutze diesen Skill bei "maintenance", "Maintenance-Lauf", "Wartungslauf", "MAINTENANCE.md",
-  "naechster faelliger Wartungsjob", "Repo-Hygiene", "Wartungsjob ausfuehren" - und wenn ein
-  Scheduled Task einen Wartungslauf fuer ein Repo anstoesst. Nicht fuer Ad-hoc-Reviews eines
-  Branches oder PRs verwenden.
+  Runs exactly ONE due maintenance job from the MAINTENANCE.md catalog in a repo and delivers
+  the result as a report or a small PR on a maintenance branch. Picks the job by relative
+  overdueness, keeps the diff under 300 lines, and never changes behavior. Sets up
+  MAINTENANCE.md, the scanner, and the CI gate if the repo does not have them yet.
+  Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
+  "MAINTENANCE.md", "repo hygiene", "Maintenance-Lauf", "Wartungslauf", "naechster faelliger
+  Wartungsjob", "Repo-Hygiene", "Wartungsjob ausfuehren" - and when a scheduled task triggers
+  a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
 ---
 
 # maintenance-run
 
-Ein Lauf = ein Job = ein PR. Alles andere ist ein Fehler dieses Skills.
+One run = one job = one PR. Anything else is a bug in this skill.
 
-## Abgrenzung: was gehoert ueberhaupt in den Katalog
+## Scope: what belongs in the catalog at all
 
-Ein Job gehoert nur dann hierher, wenn nach dem Werkzeug noch eine Frage offen ist.
-Findet ein Linter oder Scanner das Problem vollstaendig, gehoert es ins CI-Gate, nicht
-in einen Agentenlauf - ein Job, der bei gruenem CI nichts findet, verbrennt nur
-Rotationsslots.
+A job belongs here only if a question is still open after the tools have run.
+If a linter or scanner finds the problem completely, it belongs in the CI gate, not in an
+agent run - a job that finds nothing when CI is green only burns rotation slots.
 
-| Ebene | Wer | Beispiele |
+| Layer | Who | Examples |
 |---|---|---|
-| CI-Gate (blockt) | Werkzeug | gitleaks, semgrep/bandit, ruff F401, lintr object_usage |
-| Vorstufe (findet) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep-Kandidaten |
-| Katalog (urteilt) | dieser Skill | Breaking-Change-Risiko, Export wirklich tot, Doku-Drift, Fehlerraender |
+| CI gate (blocks) | Tool | gitleaks, ruff `E,F,B,S`, bandit, lintr object_usage |
+| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep candidates |
+| Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
-Kommt der Wunsch auf, einen Job aufzunehmen, den ein Werkzeug abschliessend beantwortet:
-ablehnen und stattdessen die CI-Regel vorschlagen.
+If someone asks to add a job that a tool answers conclusively: decline and propose the
+CI rule instead.
 
-## Vorbedingungen - bei Verstoss abbrechen und melden
+## Preconditions - on violation, abort and report
 
-1. Git-Repo, Working Tree sauber, auf dem Default-Branch, `git fetch` gelaufen.
-2. Baseline erfasst: `R CMD check` bzw. `pytest` VOR dem Lauf. Status notieren.
-   Rote oder fehlende Baseline -> nur Report-Jobs, keine Codeaenderung.
-3. `MAINTENANCE.md` existiert. Wenn nicht: Bootstrap (siehe unten) und HIER ENDEN.
+1. Git repo, clean working tree, on the default branch, `git fetch` has run.
+2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
+   Red or missing baseline -> report jobs only, no code changes.
+3. `MAINTENANCE.md` exists. If not: bootstrap (see below) and STOP THERE.
 
-## Bootstrap (nur wenn MAINTENANCE.md fehlt)
+## Catalogs with German headings
 
-Branch `maintenance/init-<YYYY-MM-DD>`, ein PR, dann Ende. Katalog-Setup ist kein Wartungslauf.
+Catalogs bootstrapped before the English template use German headings and labels. Treat
+them as equivalent and do not rewrite them:
+
+| German | English |
+|---|---|
+| `Letzter Lauf` / `Letzter Job` / `Naechster faelliger Job` / `Offene maintenance-PRs` | `Last run` / `Last job` / `Next due job` / `Open maintenance PRs` |
+| `Vorstufe` (`ja`/`nein`), `Zuletzt gelaufen` | `Scanner` (`yes`/`no`), `Last run` |
+| `Lauf-Historie`, `Datum` | `Run history`, `Date` |
+
+`Jobs`, `Backlog`, `Output`, `Cooldown`, `Job`, `PR` are the same in both. Update an existing
+catalog in its own language.
+
+## Bootstrap (only if MAINTENANCE.md is missing)
+
+Branch `maintenance/init-<YYYY-MM-DD>`, one PR, then stop. Catalog setup is not a maintenance run.
 
 ```bash
 cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
@@ -48,91 +61,91 @@ mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-scan.sh" script
 chmod +x scripts/maintenance-scan.sh
 ```
 
-CI-Gate dazulegen, aber nur was fehlt - vorhandene Gates nicht ueberschreiben:
+Add the CI gate, but only what is missing - never overwrite existing gates:
 
-- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` nach `.github/workflows/`
-- Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` in die Repo-Wurzel
-- pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` nach `.pre-commit-config.yaml`
+- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` to `.github/workflows/`
+- Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
+- pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` to `.pre-commit-config.yaml`
 
-Im PR-Text auflisten, welche Gates schon existierten und deshalb unangetastet blieben.
+List in the PR description which gates already existed and were therefore left untouched.
 
-## Schritt 1 - Job waehlen
+## Step 1 - Pick the job
 
-Aus der Job-Tabelle in MAINTENANCE.md:
+From the job table in MAINTENANCE.md:
 
 ```
-score = (heute - zuletzt_gelaufen) / cooldown_tage
+score = (today - last_run) / cooldown_days
 ```
 
-- `zuletzt_gelaufen = -` -> Score unendlich.
-- Hoechster Score gewinnt, Gleichstand nach Katalogreihenfolge.
-- Score < 1 -> nicht faellig.
-- Jobs mit offenem maintenance-PR ueberspringen:
-  `gh pr list --state open --search "head:maintenance/"`. Sie gelten als in Arbeit.
-- Kein Job faellig -> melden und enden. Ein Lauf ohne faelligen Job ist ein
-  erfolgreicher Lauf, kein Anlass, etwas zu suchen.
+- `last_run = -` -> score is infinite.
+- Highest score wins, ties go to catalog order.
+- Score < 1 -> not due.
+- Skip jobs with an open maintenance PR:
+  `gh pr list --state open --search "head:maintenance/"`. They count as in progress.
+- No job due -> report that and stop. A run with no due job is a successful run,
+  not a reason to go looking for something.
 
-Niemals den absolut aeltesten Job nehmen: ein 7-Tage-Job wuerde sonst jeden Slot belegen.
+Never take the job that ran longest ago in absolute terms: a 7-day job would take every slot.
 
-## Schritt 2 - Job ausfuehren
+## Step 2 - Run the job
 
-Job-Details, Belegpflichten und Abbruchkriterien stehen in
-`references/jobs.md`. Diese Datei vor der Ausfuehrung lesen.
+Job details, evidence rules, and abort criteria are in `references/jobs.md`. Read that file
+before running the job.
 
-Hat der Job eine Vorstufe, diese zuerst laufen lassen und NICHT selbst suchen:
+If the job has a scanner, run it first and do NOT search yourself:
 
 ```bash
 scripts/maintenance-scan.sh <job>
 ```
 
-## Schritt 3 - Diff-Budget
+## Step 3 - Diff budget
 
-Ueber 300 Zeilen Diff wird nicht geliefert. Wertvollste Teilmenge umsetzen, Rest unter
-*Backlog* in MAINTENANCE.md. Ein grosser Wartungs-PR wird nicht gelesen und damit nicht gemergt.
+A diff over 300 lines is not delivered. Implement the most valuable subset and put the rest
+under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so it does not
+get merged.
 
-## Schritt 4 - Verhalten verifizieren
+## Step 4 - Verify behavior
 
-Bei jedem PR mit Codeaenderung `R CMD check` bzw. `pytest` erneut laufen lassen. Status muss
-identisch zur Baseline sein. Abweichung -> Aenderung verwerfen, Befund als Report liefern.
+For every PR with a code change, run `R CMD check` or `pytest` again. The status must match
+the baseline. Any difference -> discard the change and deliver the finding as a report.
 
-## Schritt 5 - PR und Statusfortschreibung
+## Step 5 - PR and status update
 
-Branch `maintenance/<job>-<YYYY-MM-DD>`, ein PR, auch bei reinen Report-Jobs. Inhalt:
+Branch `maintenance/<job>-<YYYY-MM-DD>`, one PR, also for report-only jobs. Contents:
 
-1. Aenderung bzw. Report unter `maintenance/reports/<YYYY-MM-DD>-<job>.md`
-2. Fortschreibung in MAINTENANCE.md: `Zuletzt gelaufen` des Jobs, Statusblock, Zeile in der
-   Lauf-Historie
+1. The change, or the report under `maintenance/reports/<YYYY-MM-DD>-<job>.md`
+2. Update of MAINTENANCE.md: the job's `Last run`, the status block, a row in the run history
 
-Kein Commit auf den Default-Branch. Der Cooldown greift erst mit dem Merge - bewusst so;
-die Skip-Regel in Schritt 1 faengt den liegengebliebenen PR ab.
+No commit to the default branch. The cooldown only starts when the PR is merged - on purpose;
+the skip rule in step 1 catches the PR that is left lying around.
 
-PR-Text: Job, Befunde mit Beleg, was geaendert wurde und was bewusst nicht,
-Baseline-Status vorher/nachher, Diff-Zeilen.
+PR description: job, findings with evidence, what was changed and what deliberately was not,
+baseline status before/after, diff lines.
 
-## Schritt 6 - Abschluss melden
+## Step 6 - Report completion
 
-Genau diese fuenf Zeilen:
+Exactly these five lines:
 
 ```
-Job:            <name> (Score <x.xx>, Cooldown <n>d)
-Uebersprungen:  <jobs mit offenem PR oder Score < 1>
-Ergebnis:       <n Befunde, davon m im PR>
-PR:             <url oder "kein PR - nur Report">
-Naechster Job:  <name> (faellig ab <datum>)
+Job:       <name> (score <x.xx>, cooldown <n>d)
+Skipped:   <jobs with an open PR or score < 1>
+Result:    <n findings, m of them in the PR>
+PR:        <url or "no PR - report only">
+Next job:  <name> (due from <date>)
 ```
 
-## Was dieser Skill nicht tut
+## What this skill does not do
 
-- Mehrere Jobs pro Lauf.
-- Verhalten aendern, um einen Befund zu beheben.
-- Befunde melden, fuer die es keinen Beleg gibt.
-- Scanner nachbauen, die im CI-Gate bereits laufen.
-- Auf den Default-Branch committen.
+- Several jobs per run.
+- Change behavior to fix a finding.
+- Report findings without evidence.
+- Rebuild scanners that already run in the CI gate.
+- Commit to the default branch.
 
-## Herkunft und Abbaubedingung
+## Origin and sunset condition
 
-Quelle: Prompt-Idee Fabian Distler, 2026-09-01, verarbeitet mit `idee-zu-artefakt`.
+Source: prompt idea by Fabian Distler, 2026-09-01, developed with `idee-zu-artefakt`.
 
-Stichtag 2026-12-01: weniger als vier Laeufe oder kein einziger gemergter maintenance-PR ->
-Mechanismus greift nicht. Auf eine manuelle Checkliste zurueckbauen und dieses Plugin
-deinstallieren. Ein Wartungsagent, dessen PRs liegen bleiben, erzeugt nur Rauschen.
+Review date 2026-12-01: fewer than four runs or not a single merged maintenance PR ->
+the mechanism is not working. Replace it with a manual checklist and uninstall this plugin.
+A maintenance agent whose PRs go unmerged only creates noise.

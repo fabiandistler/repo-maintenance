@@ -37,14 +37,15 @@ In the target repo, start from a clean working tree on the default branch, then 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
 ```
-Job:            <name> (Score <x.xx>, Cooldown <n>d)
-Uebersprungen:  <jobs with an open PR or score < 1>
-Ergebnis:       <n findings, m of them in the PR>
-PR:             <url or "kein PR - nur Report">
-Naechster Job:  <name> (faellig ab <date>)
+Job:       <name> (score <x.xx>, cooldown <n>d)
+Skipped:   <jobs with an open PR or score < 1>
+Result:    <n findings, m of them in the PR>
+PR:        <url or "no PR - report only">
+Next job:  <name> (due from <date>)
 ```
 
-The summary labels are German because the skill itself is still written in German.
+Catalogs bootstrapped before v0.2.0 keep their German headings. The skill reads both, so
+there is nothing to migrate.
 
 ## How a job is chosen
 
