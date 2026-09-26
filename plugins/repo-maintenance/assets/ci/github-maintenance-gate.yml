@@ -1,9 +1,9 @@
-# roomba-gate - blockt, was ein Werkzeug abschliessend entscheiden kann.
+# maintenance-gate - blockt, was ein Werkzeug abschliessend entscheiden kann.
 # Diese Checks ersetzen die frueheren Katalog-Jobs `security-footguns` und
 # `dead-code` (lokale Variablen/Imports). Was hier gruen ist, braucht keinen Agentenlauf.
 #
-# Ablage: .github/workflows/roomba-gate.yml
-name: roomba-gate
+# Ablage: .github/workflows/maintenance-gate.yml
+name: maintenance-gate
 
 on:
   pull_request:

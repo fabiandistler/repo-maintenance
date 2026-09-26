@@ -9,7 +9,7 @@ ein CI-Gate. Fuer jeden Job gilt: Befund ohne Beleg wird nicht berichtet.
 
 **Rest-Frage:** Machen mich diese Updates kaputt?
 
-`scripts/roomba-scan.sh deps-audit` liefert veraltete und verwundbare Pakete
+`scripts/maintenance-scan.sh deps-audit` liefert veraltete und verwundbare Pakete
 (`renv::vulns()` gegen die Posit-PM-API, `oysteR`, `old.packages()`,
 `uv pip list --outdated`, `pip-audit`).
 
@@ -50,7 +50,7 @@ Lokale ungenutzte Variablen und Imports sind Sache des CI-Gates (`ruff F401/F841
 `lintr::object_usage_linter`). Dieser Job behandelt nur den Rest: exportierte Funktionen,
 die kein Linter beurteilen kann, weil die Nutzung ausserhalb der Datei liegt.
 
-`scripts/roomba-scan.sh dead-exports` liefert Kandidaten (NAMESPACE bzw. `__all__` gegen
+`scripts/maintenance-scan.sh dead-exports` liefert Kandidaten (NAMESPACE bzw. `__all__` gegen
 Referenzen in tests/, vignettes/, inst/, man/).
 
 Jeden Kandidaten einzeln belegen, bevor er faellt:
@@ -90,7 +90,7 @@ Report mit Datei/Zeile, Auswirkung im Fehlerfall, Vorschlag.
 
 **Rest-Frage:** Ist diese Zeit-/Zufalls-/Netzabhaengigkeit im Test Absicht?
 
-`scripts/roomba-scan.sh test-flakiness` liefert Kandidaten per grep (Sys.time, sample ohne
+`scripts/maintenance-scan.sh test-flakiness` liefert Kandidaten per grep (Sys.time, sample ohne
 set.seed, sleep, echte HTTP-Calls) samt Gegenprobe auf gesetzte Seeds.
 
 Nur die Quelle des Nichtdeterminismus ersetzen:

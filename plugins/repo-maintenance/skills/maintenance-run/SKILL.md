@@ -1,17 +1,17 @@
 ---
-name: roomba-run
+name: maintenance-run
 description: >-
-  Fuehrt in einem Repo genau EINEN faelligen Wartungsjob aus dem Katalog in ROOMBA.md aus
-  und liefert das Ergebnis als Report oder als kleinen PR auf einem roomba-Branch zurueck.
+  Fuehrt in einem Repo genau EINEN faelligen Wartungsjob aus dem Katalog in MAINTENANCE.md aus
+  und liefert das Ergebnis als Report oder als kleinen PR auf einem maintenance-Branch zurueck.
   Waehlt den Job nach relativer Ueberfaelligkeit, haelt den Diff unter 300 Zeilen und aendert
-  nie Verhalten. Legt ROOMBA.md, den Scanner und das CI-Gate an, wenn das Repo sie noch nicht hat.
-  Nutze diesen Skill bei "roomba", "Roomba-Lauf", "Wartungslauf", "ROOMBA.md",
+  nie Verhalten. Legt MAINTENANCE.md, den Scanner und das CI-Gate an, wenn das Repo sie noch nicht hat.
+  Nutze diesen Skill bei "maintenance", "Maintenance-Lauf", "Wartungslauf", "MAINTENANCE.md",
   "naechster faelliger Wartungsjob", "Repo-Hygiene", "Wartungsjob ausfuehren" - und wenn ein
   Scheduled Task einen Wartungslauf fuer ein Repo anstoesst. Nicht fuer Ad-hoc-Reviews eines
   Branches oder PRs verwenden.
 ---
 
-# roomba-run
+# maintenance-run
 
 Ein Lauf = ein Job = ein PR. Alles andere ist ein Fehler dieses Skills.
 
@@ -25,7 +25,7 @@ Rotationsslots.
 | Ebene | Wer | Beispiele |
 |---|---|---|
 | CI-Gate (blockt) | Werkzeug | gitleaks, semgrep/bandit, ruff F401, lintr object_usage |
-| Vorstufe (findet) | `roomba-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep-Kandidaten |
+| Vorstufe (findet) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep-Kandidaten |
 | Katalog (urteilt) | dieser Skill | Breaking-Change-Risiko, Export wirklich tot, Doku-Drift, Fehlerraender |
 
 Kommt der Wunsch auf, einen Job aufzunehmen, den ein Werkzeug abschliessend beantwortet:
@@ -36,29 +36,29 @@ ablehnen und stattdessen die CI-Regel vorschlagen.
 1. Git-Repo, Working Tree sauber, auf dem Default-Branch, `git fetch` gelaufen.
 2. Baseline erfasst: `R CMD check` bzw. `pytest` VOR dem Lauf. Status notieren.
    Rote oder fehlende Baseline -> nur Report-Jobs, keine Codeaenderung.
-3. `ROOMBA.md` existiert. Wenn nicht: Bootstrap (siehe unten) und HIER ENDEN.
+3. `MAINTENANCE.md` existiert. Wenn nicht: Bootstrap (siehe unten) und HIER ENDEN.
 
-## Bootstrap (nur wenn ROOMBA.md fehlt)
+## Bootstrap (nur wenn MAINTENANCE.md fehlt)
 
-Branch `roomba/init-<YYYY-MM-DD>`, ein PR, dann Ende. Katalog-Setup ist kein Wartungslauf.
+Branch `maintenance/init-<YYYY-MM-DD>`, ein PR, dann Ende. Katalog-Setup ist kein Wartungslauf.
 
 ```bash
-cp "${CLAUDE_PLUGIN_ROOT}/assets/ROOMBA.template.md" ./ROOMBA.md
-mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/roomba-scan.sh" scripts/
-chmod +x scripts/roomba-scan.sh
+cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
+mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-scan.sh" scripts/
+chmod +x scripts/maintenance-scan.sh
 ```
 
 CI-Gate dazulegen, aber nur was fehlt - vorhandene Gates nicht ueberschreiben:
 
-- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-roomba-gate.yml` nach `.github/workflows/`
-- Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-roomba-gate.yml` in die Repo-Wurzel
+- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` nach `.github/workflows/`
+- Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` in die Repo-Wurzel
 - pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` nach `.pre-commit-config.yaml`
 
 Im PR-Text auflisten, welche Gates schon existierten und deshalb unangetastet blieben.
 
 ## Schritt 1 - Job waehlen
 
-Aus der Job-Tabelle in ROOMBA.md:
+Aus der Job-Tabelle in MAINTENANCE.md:
 
 ```
 score = (heute - zuletzt_gelaufen) / cooldown_tage
@@ -67,8 +67,8 @@ score = (heute - zuletzt_gelaufen) / cooldown_tage
 - `zuletzt_gelaufen = -` -> Score unendlich.
 - Hoechster Score gewinnt, Gleichstand nach Katalogreihenfolge.
 - Score < 1 -> nicht faellig.
-- Jobs mit offenem roomba-PR ueberspringen:
-  `gh pr list --state open --search "head:roomba/"`. Sie gelten als in Arbeit.
+- Jobs mit offenem maintenance-PR ueberspringen:
+  `gh pr list --state open --search "head:maintenance/"`. Sie gelten als in Arbeit.
 - Kein Job faellig -> melden und enden. Ein Lauf ohne faelligen Job ist ein
   erfolgreicher Lauf, kein Anlass, etwas zu suchen.
 
@@ -82,13 +82,13 @@ Job-Details, Belegpflichten und Abbruchkriterien stehen in
 Hat der Job eine Vorstufe, diese zuerst laufen lassen und NICHT selbst suchen:
 
 ```bash
-scripts/roomba-scan.sh <job>
+scripts/maintenance-scan.sh <job>
 ```
 
 ## Schritt 3 - Diff-Budget
 
 Ueber 300 Zeilen Diff wird nicht geliefert. Wertvollste Teilmenge umsetzen, Rest unter
-*Backlog* in ROOMBA.md. Ein grosser Wartungs-PR wird nicht gelesen und damit nicht gemergt.
+*Backlog* in MAINTENANCE.md. Ein grosser Wartungs-PR wird nicht gelesen und damit nicht gemergt.
 
 ## Schritt 4 - Verhalten verifizieren
 
@@ -97,10 +97,10 @@ identisch zur Baseline sein. Abweichung -> Aenderung verwerfen, Befund als Repor
 
 ## Schritt 5 - PR und Statusfortschreibung
 
-Branch `roomba/<job>-<YYYY-MM-DD>`, ein PR, auch bei reinen Report-Jobs. Inhalt:
+Branch `maintenance/<job>-<YYYY-MM-DD>`, ein PR, auch bei reinen Report-Jobs. Inhalt:
 
-1. Aenderung bzw. Report unter `roomba/reports/<YYYY-MM-DD>-<job>.md`
-2. Fortschreibung in ROOMBA.md: `Zuletzt gelaufen` des Jobs, Statusblock, Zeile in der
+1. Aenderung bzw. Report unter `maintenance/reports/<YYYY-MM-DD>-<job>.md`
+2. Fortschreibung in MAINTENANCE.md: `Zuletzt gelaufen` des Jobs, Statusblock, Zeile in der
    Lauf-Historie
 
 Kein Commit auf den Default-Branch. Der Cooldown greift erst mit dem Merge - bewusst so;
@@ -133,6 +133,6 @@ Naechster Job:  <name> (faellig ab <datum>)
 
 Quelle: Prompt-Idee Fabian Distler, 2026-09-01, verarbeitet mit `idee-zu-artefakt`.
 
-Stichtag 2026-12-01: weniger als vier Laeufe oder kein einziger gemergter roomba-PR ->
+Stichtag 2026-12-01: weniger als vier Laeufe oder kein einziger gemergter maintenance-PR ->
 Mechanismus greift nicht. Auf eine manuelle Checkliste zurueckbauen und dieses Plugin
 deinstallieren. Ein Wartungsagent, dessen PRs liegen bleiben, erzeugt nur Rauschen.

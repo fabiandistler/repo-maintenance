@@ -1,9 +1,9 @@
-# roomba-gate fuer Azure Pipelines.
+# maintenance-gate fuer Azure Pipelines.
 # Blockt, was ein Werkzeug abschliessend entscheiden kann - Secrets, Injection-Muster,
 # ungenutzte lokale Variablen und Imports. Ersetzt die Katalog-Jobs `security-footguns`
 # und `dead-code` (lokal).
 #
-# Ablage: azure-roomba-gate.yml in der Repo-Wurzel, als Pipeline einbinden.
+# Ablage: azure-maintenance-gate.yml in der Repo-Wurzel, als Pipeline einbinden.
 trigger:
   branches:
     include: [main, master]

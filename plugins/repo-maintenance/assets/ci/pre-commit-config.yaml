@@ -1,5 +1,5 @@
 # Ablage: .pre-commit-config.yaml in der Repo-Wurzel, danach `pre-commit install`.
-# Faengt lokal ab, was das roomba-gate sonst erst im PR blockt.
+# Faengt lokal ab, was das maintenance-gate sonst erst im PR blockt.
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.21.2

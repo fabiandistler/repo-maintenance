@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# roomba-scan.sh - deterministische Vorstufe fuer die Katalog-Jobs mit Werkzeugunterbau.
+# maintenance-scan.sh - deterministische Vorstufe fuer die Katalog-Jobs mit Werkzeugunterbau.
 #
 # Zweck: Rohbefunde erzeugen, damit der Agent NUR die Rest-Frage beantwortet
 # (Breaking-Change-Risiko, Export wirklich tot, Nichtdeterminismus Absicht?).
@@ -9,9 +9,9 @@
 # abschliessend maschinell entscheidbar sind. Siehe assets/ci/.
 #
 # Quelle: Prompt-Idee Fabian Distler, 2026-09-01, via Skill `idee-zu-artefakt`.
-# Gehoert zu: Plugin `roomba`, Skill `roomba-run`, Katalog ROOMBA.md.
+# Gehoert zu: Plugin `repo-maintenance`, Skill `maintenance-run`, Katalog MAINTENANCE.md.
 #
-# Aufruf:  scripts/roomba-scan.sh <deps-audit|dead-exports|test-flakiness>
+# Aufruf:  scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness>
 
 set -uo pipefail
 

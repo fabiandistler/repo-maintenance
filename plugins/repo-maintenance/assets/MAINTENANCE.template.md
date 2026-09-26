@@ -1,8 +1,8 @@
-# ROOMBA - Wartungs-Katalog
+# MAINTENANCE - Wartungs-Katalog
 
 <!--
 Quelle: Prompt-Idee Fabian Distler, 2026-09-01, verarbeitet mit Skill `idee-zu-artefakt`.
-Ausfuehrung: Plugin `roomba`, Skill `roomba-run`.
+Ausfuehrung: Plugin `repo-maintenance`, Skill `maintenance-run`.
 Pruefdatum: 2026-12-01 - siehe Abbaubedingung unten.
 -->
 
@@ -13,7 +13,7 @@ Pruefdatum: 2026-12-01 - siehe Abbaubedingung unten.
 | Letzter Lauf | *(noch keiner)* |
 | Letzter Job | - |
 | Naechster faelliger Job | `deps-audit` (kein Job je gelaufen -> Katalogreihenfolge) |
-| Offene roomba-PRs | - |
+| Offene maintenance-PRs | - |
 
 ## Regeln
 
@@ -21,8 +21,8 @@ Pruefdatum: 2026-12-01 - siehe Abbaubedingung unten.
 2. **Jobauswahl nach relativer Ueberfaelligkeit:** `score = (heute - zuletzt) / cooldown`.
    Hoechster Score gewinnt, `-` zaehlt als unendlich, Gleichstand nach Katalogreihenfolge.
    Grund: ein 7-Tage-Job wuerde bei Auswahl nach absolutem Datum alle Slots fressen.
-3. **Job mit offenem roomba-PR wird uebersprungen** und gilt als in Arbeit.
-4. **Jeder Lauf endet in genau einem PR** auf `roomba/<job>-<YYYY-MM-DD>`, auch reine
+3. **Job mit offenem maintenance-PR wird uebersprungen** und gilt als in Arbeit.
+4. **Jeder Lauf endet in genau einem PR** auf `maintenance/<job>-<YYYY-MM-DD>`, auch reine
    Report-Jobs. Kein Commit auf den Default-Branch.
 5. **Diff-Budget < 300 Zeilen.** Rest unter *Backlog*.
 6. **Verhalten wird nie geaendert.** Aenderungen nur an Doku, toten Exporten und
@@ -83,5 +83,5 @@ Rest-Frage je Job (Details im Skill unter `references/jobs.md`):
 
 ## Abbaubedingung
 
-Stichtag 2026-12-01. Weniger als vier Laeufe oder kein einziger gemergter roomba-PR ->
+Stichtag 2026-12-01. Weniger als vier Laeufe oder kein einziger gemergter maintenance-PR ->
 zurueckbauen auf eine manuelle Checkliste, Plugin deinstallieren.
