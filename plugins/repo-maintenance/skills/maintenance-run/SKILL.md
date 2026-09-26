@@ -6,9 +6,8 @@ description: >-
   overdueness, keeps the diff under 300 lines, and never changes behavior. Sets up
   MAINTENANCE.md, the scanner, and the CI gate if the repo does not have them yet.
   Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
-  "MAINTENANCE.md", "repo hygiene", "Maintenance-Lauf", "Wartungslauf", "naechster faelliger
-  Wartungsjob", "Repo-Hygiene", "Wartungsjob ausfuehren" - and when a scheduled task triggers
-  a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
+  "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
+  triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
 ---
 
 # maintenance-run
@@ -36,20 +35,6 @@ CI rule instead.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, no code changes.
 3. `MAINTENANCE.md` exists. If not: bootstrap (see below) and STOP THERE.
-
-## Catalogs with German headings
-
-Catalogs bootstrapped before the English template use German headings and labels. Treat
-them as equivalent and do not rewrite them:
-
-| German | English |
-|---|---|
-| `Letzter Lauf` / `Letzter Job` / `Naechster faelliger Job` / `Offene maintenance-PRs` | `Last run` / `Last job` / `Next due job` / `Open maintenance PRs` |
-| `Vorstufe` (`ja`/`nein`), `Zuletzt gelaufen` | `Scanner` (`yes`/`no`), `Last run` |
-| `Lauf-Historie`, `Datum` | `Run history`, `Date` |
-
-`Jobs`, `Backlog`, `Output`, `Cooldown`, `Job`, `PR` are the same in both. Update an existing
-catalog in its own language.
 
 ## Bootstrap (only if MAINTENANCE.md is missing)
 

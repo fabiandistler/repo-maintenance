@@ -44,9 +44,6 @@ PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
 
-Catalogs bootstrapped before v0.2.0 keep their German headings. The skill reads both, so
-there is nothing to migrate.
-
 ## How a job is chosen
 
 ```
