@@ -10,7 +10,7 @@
     {
       "name": "repo-maintenance",
       "source": "./plugins/repo-maintenance",
-      "description": "Wartungslaeufe fuer Repos: genau ein faelliger Job pro Lauf aus einem ROOMBA.md-Katalog, als Report oder kleiner PR."
+      "description": "Wartungslaeufe fuer Repos: genau ein faelliger Job pro Lauf aus einem MAINTENANCE.md-Katalog, als Report oder kleiner PR."
     }
   ]
 }
