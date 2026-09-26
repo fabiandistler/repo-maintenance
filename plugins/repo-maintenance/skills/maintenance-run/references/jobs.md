@@ -1,124 +1,124 @@
-# Job-Details
+# Job details
 
-Sechs Jobs. Jeder hat eine Rest-Frage, die kein Werkzeug beantwortet - sonst waere er
-ein CI-Gate. Fuer jeden Job gilt: Befund ohne Beleg wird nicht berichtet.
+Six jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+For every job: a finding without evidence is not reported.
 
 ---
 
-## 1 - deps-audit  (Vorstufe: ja, Output: Report, Cooldown 7d)
+## 1 - deps-audit  (scanner: yes, output: report, cooldown 7d)
 
-**Rest-Frage:** Machen mich diese Updates kaputt?
+**Open question:** Will these updates break me?
 
-`scripts/maintenance-scan.sh deps-audit` liefert veraltete und verwundbare Pakete
-(`renv::vulns()` gegen die Posit-PM-API, `oysteR`, `old.packages()`,
+`scripts/maintenance-scan.sh deps-audit` lists outdated and vulnerable packages
+(`renv::vulns()` against the Posit PM API, `oysteR`, `old.packages()`,
 `uv pip list --outdated`, `pip-audit`).
 
-Pro Eintrag ergaenzen:
+Add per entry:
 
-- Breaking-Change-Risiko - NEWS.md bzw. Changelog **gelesen**, nicht geraten. Quelle nennen.
-- Betroffene Aufrufstellen im Repo (`git grep`).
-- Migrationsaufwand grob.
-- Empfehlung: `jetzt` / `mit naechstem Feature` / `lassen`.
+- Breaking-change risk - NEWS.md or changelog **read**, not guessed. Cite the source.
+- Affected call sites in the repo (`git grep`).
+- Rough migration effort.
+- Recommendation: `now` / `with next feature` / `leave`.
 
-Ist weder Renovate noch Dependabot konfiguriert, das als eigene Empfehlung aufnehmen:
-der reine Update-Teil gehoert dorthin, nicht in einen Agentenlauf.
+If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
+the plain update work belongs there, not in an agent run.
 
-**Nicht tun:** Versionen anheben. Dieser Job liefert nur den Report.
-
----
-
-## 2 - doc-drift  (Vorstufe: nein, Output: PR, Cooldown 14d)
-
-**Rest-Frage:** Beschreibt die Doku noch, was der Code tut?
-
-README, Vignetten, roxygen2-Bloecke, Docstrings gegen tatsaechliches Verhalten:
-Argumentnamen, Defaults, Rueckgabetypen, Beispiele die nicht mehr laufen.
-
-Belegen durch **Ausfuehren** der Beispiele, nicht durch Lesen. In R:
-`devtools::run_examples()`, Vignetten bauen. In Python: doctest bzw. Codebloecke ausfuehren.
-
-**Nur Doku wird angefasst, nie Code.** Ein Code-Fix zur Rettung der Doku ist eine
-Verhaltensaenderung - der Befund wandert dann in den Report statt in den PR.
+**Do not:** bump versions. This job delivers only the report.
 
 ---
 
-## 3 - dead-exports  (Vorstufe: ja, Output: PR, Cooldown 14d)
+## 2 - doc-drift  (scanner: no, output: PR, cooldown 14d)
 
-**Rest-Frage:** Ist dieser Export ueber die Paketgrenze hinweg wirklich tot?
+**Open question:** Do the docs still describe what the code does?
 
-Lokale ungenutzte Variablen und Imports sind Sache des CI-Gates (`ruff F401/F841`,
-`lintr::object_usage_linter`). Dieser Job behandelt nur den Rest: exportierte Funktionen,
-die kein Linter beurteilen kann, weil die Nutzung ausserhalb der Datei liegt.
+README, vignettes, roxygen2 blocks, docstrings against actual behavior:
+argument names, defaults, return types, examples that no longer run.
 
-`scripts/maintenance-scan.sh dead-exports` liefert Kandidaten (NAMESPACE bzw. `__all__` gegen
-Referenzen in tests/, vignettes/, inst/, man/).
+Prove it by **running** the examples, not by reading them. In R:
+`devtools::run_examples()`, build the vignettes. In Python: doctest or run the code blocks.
 
-Jeden Kandidaten einzeln belegen, bevor er faellt:
+**Only docs are touched, never code.** A code fix to rescue the docs is a behavior change -
+the finding then goes into the report instead of the PR.
 
-- `git grep -n <name>` ueber das ganze Repo
+---
+
+## 3 - dead-exports  (scanner: yes, output: PR, cooldown 14d)
+
+**Open question:** Is this export really dead across the package boundary?
+
+Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
+`lintr::object_usage_linter`). This job handles only the rest: exported functions that no
+linter can judge, because their use lies outside the file.
+
+`scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
+references in tests/, vignettes/, inst/, demo/).
+
+Prove each candidate individually before removing it:
+
+- `git grep -n <name>` across the whole repo
 - NAMESPACE / `__all__` / re-exports
-- Vignetten, Tests, `inst/`, Beispiele
-- Reverse-Dependencies (`tools::dependsOnPkgs`, bei internen Paketen: Konsumenten-Repos)
-- `git log -S<name>` - kuerzlich hinzugefuegt heisst vermutlich Absicht, nicht streichen
-- dynamische Aufrufe: `do.call`, `getExportedValue`, `match.fun`, `getattr`, Registry-Muster
+- vignettes, tests, `inst/`, examples
+- reverse dependencies (`tools::dependsOnPkgs`; for internal packages: consumer repos)
+- `git log -S<name>` - recently added probably means intentional, do not remove
+- dynamic calls: `do.call`, `getExportedValue`, `match.fun`, `getattr`, registry patterns
 
-Ohne Beleg keine Streichung. Nachweis pro Streichung in den PR-Text.
+No evidence, no removal. Put the evidence for each removal in the PR description.
 
-**Abbruch:** Keine Testsuite oder rote Baseline -> Report statt PR.
-
----
-
-## 4 - error-edges  (Vorstufe: nein, Output: Report, Cooldown 14d)
-
-**Rest-Frage:** Wo schluckt der Code einen Fehler, den jemand sehen muesste?
-
-API- und IO-Raender ohne Fehlerbehandlung oder mit stillem Schlucken:
-
-- `try(..., silent = TRUE)` ohne Auswertung des Ergebnisses
-- leeres `except:` / `except Exception: pass`
-- unbehandelte HTTP-Statuscodes, fehlendes `stop_for_status()`
-- Dateizugriff ohne Existenz- oder Rechtepruefung
-- `warning()` statt `stop()` an Stellen, an denen weitergerechnet wird
-
-Report mit Datei/Zeile, Auswirkung im Fehlerfall, Vorschlag.
-
-**Kein PR** - jede Korrektur aendert Verhalten.
+**Abort:** no test suite or red baseline -> report instead of PR.
 
 ---
 
-## 5 - test-flakiness  (Vorstufe: ja, Output: PR, Cooldown 30d)
+## 4 - error-edges  (scanner: no, output: report, cooldown 14d)
 
-**Rest-Frage:** Ist diese Zeit-/Zufalls-/Netzabhaengigkeit im Test Absicht?
+**Open question:** Where does the code swallow an error someone should see?
 
-`scripts/maintenance-scan.sh test-flakiness` liefert Kandidaten per grep (Sys.time, sample ohne
-set.seed, sleep, echte HTTP-Calls) samt Gegenprobe auf gesetzte Seeds.
+API and IO edges without error handling, or that swallow errors silently:
 
-Nur die Quelle des Nichtdeterminismus ersetzen:
+- `try(..., silent = TRUE)` without checking the result
+- bare `except:` / `except Exception: pass`
+- unhandled HTTP status codes, missing `stop_for_status()`
+- file access without an existence or permission check
+- `warning()` instead of `stop()` where computation continues
 
-- Zufall -> `withr::local_seed()`, `set.seed()` im Test, fester Seed in pytest-Fixture
-- Zeit -> eingefrorene Zeit, injizierter Clock, Fixture-Datum
-- Netz -> `httptest2`/`vcr`, `responses`/`respx`, lokale Fixture
+Report with file/line, impact when it fails, proposal.
 
-**Assertions bleiben unveraendert.** Ein Test, der danach etwas anderes prueft, ist kein Fix,
-sondern ein neuer Test - und gehoert nicht in diesen PR.
+**No PR** - every fix changes behavior.
 
 ---
 
-## 6 - perf-quickwins  (Vorstufe: nein, Output: Report, Cooldown 30d)
+## 5 - test-flakiness  (scanner: yes, output: PR, cooldown 30d)
 
-**Rest-Frage:** Ist das messbar langsam oder sieht es nur unschoen aus?
+**Open question:** Is this time, randomness, or network dependency in the test intentional?
 
-N+1-Muster und Kopier-Orgien. In R besonders:
+`scripts/maintenance-scan.sh test-flakiness` lists candidates via grep (Sys.time, sample
+without set.seed, sleep, real HTTP calls) plus a cross-check for seeds that are set.
 
-- `rbind`/`cbind` in Schleifen statt `rbindlist` / Vorallokation
-- `data.frame`-Kopien statt `data.table`-Referenzsemantik (`:=`, `set()`)
-- `for` ueber Zeilen statt vektorisierter Operation oder `by`-Gruppierung
-- wiederholte `merge`/`join` in Schleifen statt eines Joins mit Key
+Replace only the source of nondeterminism:
 
-In Python: Query in der Schleife, `pd.concat` in der Schleife, `.apply` wo vektorisiert geht.
+- randomness -> `withr::local_seed()`, `set.seed()` in the test, fixed seed in a pytest fixture
+- time -> frozen time, injected clock, fixture date
+- network -> `httptest2`/`vcr`, `responses`/`respx`, local fixture
 
-Jede Behauptung braucht eine **Messung** (`bench::mark`, `system.time`, `timeit`) oder
-mindestens ein Komplexitaetsargument mit Groessenordnung. "Wirkt langsam" ist kein Befund
-und kommt nicht in den Report.
+**Assertions stay unchanged.** A test that checks something different afterwards is not a fix
+but a new test - and does not belong in this PR.
 
-**Kein PR** - Performance-Aenderungen sind Verhaltensaenderungen, bis sie gemessen sind.
+---
+
+## 6 - perf-quickwins  (scanner: no, output: report, cooldown 30d)
+
+**Open question:** Is this measurably slow, or does it just look ugly?
+
+N+1 patterns and excessive copying. In R especially:
+
+- `rbind`/`cbind` in loops instead of `rbindlist` / preallocation
+- `data.frame` copies instead of `data.table` reference semantics (`:=`, `set()`)
+- `for` over rows instead of a vectorized operation or `by` grouping
+- repeated `merge`/`join` in loops instead of one keyed join
+
+In Python: query in a loop, `pd.concat` in a loop, `.apply` where vectorization works.
+
+Every claim needs a **measurement** (`bench::mark`, `system.time`, `timeit`) or at least a
+complexity argument with an order of magnitude. "Seems slow" is not a finding and does not
+go into the report.
+
+**No PR** - performance changes are behavior changes until they are measured.

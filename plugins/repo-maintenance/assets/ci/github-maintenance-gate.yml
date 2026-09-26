@@ -1,8 +1,8 @@
-# maintenance-gate - blockt, was ein Werkzeug abschliessend entscheiden kann.
-# Diese Checks ersetzen die frueheren Katalog-Jobs `security-footguns` und
-# `dead-code` (lokale Variablen/Imports). Was hier gruen ist, braucht keinen Agentenlauf.
+# maintenance-gate - blocks what a tool can decide conclusively.
+# These checks replace the former catalog jobs `security-footguns` and
+# `dead-code` (local variables/imports). What is green here needs no agent run.
 #
-# Ablage: .github/workflows/maintenance-gate.yml
+# Location: .github/workflows/maintenance-gate.yml
 name: maintenance-gate
 
 on:
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-      - name: ruff (ungenutzte Imports/Variablen, unsichere Muster)
+      - name: ruff (unused imports/variables, unsafe patterns)
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
         run: uvx ruff check --select E,F,B,S .
       - name: bandit

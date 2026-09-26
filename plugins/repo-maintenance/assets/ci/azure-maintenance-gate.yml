@@ -1,9 +1,9 @@
-# maintenance-gate fuer Azure Pipelines.
-# Blockt, was ein Werkzeug abschliessend entscheiden kann - Secrets, Injection-Muster,
-# ungenutzte lokale Variablen und Imports. Ersetzt die Katalog-Jobs `security-footguns`
-# und `dead-code` (lokal).
+# maintenance-gate for Azure Pipelines.
+# Blocks what a tool can decide conclusively - secrets, injection patterns,
+# unused local variables and imports. Replaces the catalog jobs `security-footguns`
+# and `dead-code` (local).
 #
-# Ablage: azure-maintenance-gate.yml in der Repo-Wurzel, als Pipeline einbinden.
+# Location: azure-maintenance-gate.yml in the repo root, registered as a pipeline.
 trigger:
   branches:
     include: [main, master]
@@ -33,7 +33,7 @@ steps:
         uvx ruff check --select E,F,B,S .
         uvx bandit -r . -q
       else
-        echo "kein Python-Projekt - uebersprungen"
+        echo "not a Python project - skipped"
       fi
     displayName: "ruff + bandit (Python)"
 
@@ -43,6 +43,6 @@ steps:
         Rscript -e 'install.packages("lintr", repos = "https://cloud.r-project.org")'
         Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
       else
-        echo "kein R-Paket - uebersprungen"
+        echo "not an R package - skipped"
       fi
     displayName: "lintr (R)"

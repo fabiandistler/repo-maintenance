@@ -1,68 +1,113 @@
 # repo-maintenance
 
-> Install: `claude plugin marketplace add fabiandistler/repo-maintenance`, dann
-> `claude plugin install repo-maintenance@repo-maintenance`.
-> Skill (`maintenance-run`), Skript (`maintenance-scan.sh`) und Branch-Praefix (`maintenance/…`).
+Maintenance runs for R and Python repos. Each run of `/maintenance-run` executes exactly
+one due job from the `MAINTENANCE.md` catalog in the target repo and opens one pull request
+on `maintenance/<job>-<YYYY-MM-DD>`, containing either a small change or a report.
 
-Wartungslaeufe fuer Repos. Pro Lauf genau ein faelliger Job aus dem Katalog in `MAINTENANCE.md`,
-Ergebnis als Report oder als kleiner PR auf `maintenance/<job>-<datum>`.
+The plugin never changes behavior. It edits only docs, dead exports, and test
+infrastructure, keeps every diff under 300 lines, and never commits to the default branch.
 
-## Aufbau
+## Quick start
+
+Requirements:
+
+- `git` and `gh`, authenticated for the target repo. `gh` opens PRs and detects open
+  maintenance PRs.
+- R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
+- Python projects: `uv` / `uvx` for `pip-audit`, `ruff`, `vulture`, and `bandit`.
+
+The scanner reports missing tools instead of silently skipping them.
+
+```bash
+claude plugin marketplace add fabiandistler/repo-maintenance
+claude plugin install repo-maintenance@repo-maintenance
+```
+
+In the target repo, start from a clean working tree on the default branch, then run
+`/maintenance-run` in Claude Code.
+
+**First run (bootstrap).** If `MAINTENANCE.md` does not exist, the run opens one PR on
+`maintenance/init-<YYYY-MM-DD>` and stops. The PR adds:
+
+- `MAINTENANCE.md`, the catalog, copied from
+  [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
+- `scripts/maintenance-scan.sh`, the scanner
+- the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
+
+**Every later run** picks one due job, runs it, and ends with this summary:
 
 ```
-repo-maintenance/
-  skills/maintenance-run/SKILL.md          Ablauf: Jobauswahl, Diff-Budget, PR, Status
-  skills/maintenance-run/references/jobs.md Job-Details und Belegpflichten
-  assets/MAINTENANCE.template.md            Katalog, wird beim ersten Lauf ins Repo kopiert
-  assets/maintenance-scan.sh                deterministische Vorstufe (deps, exports, flaky)
-  assets/ci/                           CI-Gate: GitHub Actions, Azure Pipelines, pre-commit
+Job:       <name> (score <x.xx>, cooldown <n>d)
+Skipped:   <jobs with an open PR or score < 1>
+Result:    <n findings, m of them in the PR>
+PR:        <url or "no PR - report only">
+Next job:  <name> (due from <date>)
 ```
 
-## Nutzung
+## How a job is chosen
 
-`/maintenance-run` im Repo. Fehlt `MAINTENANCE.md`, legt der erste Lauf Katalog, Scanner und die
-fehlenden CI-Gates als Init-PR an und endet dort. Jeder weitere Lauf fuehrt genau einen
-Job aus.
+```
+score = (today - last_run) / cooldown_days
+```
 
-## Die Trennlinie
+The highest score wins. A job that has never run scores infinity. Ties go to catalog
+order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
+as in progress. When nothing is due, the run reports that and ends. That counts as a
+successful run.
 
-Ein Job gehoert nur dann in den Katalog, wenn nach dem Werkzeug noch eine Frage offen ist.
+Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
+take every slot.
 
-| Ebene | Wer entscheidet | Beispiele |
+The cooldown starts when the PR is merged. Until then, the skip rule keeps an unmerged PR
+from being duplicated.
+
+## The dividing line: CI gate, scanner, or agent
+
+A job belongs in the catalog only if a question is still open after the tools have run.
+
+| Layer | Decides | Examples |
 |---|---|---|
-| CI-Gate (blockt) | Werkzeug | gitleaks, semgrep/bandit, ruff F401, lintr object_usage |
-| Vorstufe (findet) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep |
-| Katalog (urteilt) | `maintenance-run` | Breaking-Change-Risiko, Export wirklich tot, Doku-Drift |
+| CI gate (blocks) | The tool | gitleaks, ruff `E,F,B,S`, bandit, lintr `object_usage` / `unused_import` |
+| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit, vulture, grep candidates |
+| Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
-Deshalb enthaelt der Katalog sechs statt der urspruenglich gedachten sieben Jobs:
-`security-footguns` ist vollstaendig ins CI-Gate gewandert, und `dead-code` ist auf
-`dead-exports` verengt - den Teil, den kein Linter ueber die Paketgrenze hinweg beurteilen kann.
+This is why the catalog has six jobs, not the seven first planned. `security-footguns` moved
+entirely into the CI gate. `dead-code` was narrowed to `dead-exports`, the part no linter can
+judge across the package boundary.
 
-## Katalog
+## Job catalog
 
-| Job | Vorstufe | Output | Cooldown | Rest-Frage |
-|---|---|---|---|---|
-| `deps-audit` | ja | Report | 7d | Machen mich diese Updates kaputt? |
-| `doc-drift` | nein | PR | 14d | Beschreibt die Doku noch, was der Code tut? |
-| `dead-exports` | ja | PR | 14d | Ist dieser Export wirklich tot? |
-| `error-edges` | nein | Report | 14d | Wo schluckt der Code einen Fehler still? |
-| `test-flakiness` | ja | PR | 30d | Ist die Zeit-/Zufalls-/Netzabhaengigkeit Absicht? |
-| `perf-quickwins` | nein | Report | 30d | Messbar langsam oder nur unschoen? |
+| Job | Open question the run answers |
+|---|---|
+| `deps-audit` | Will these updates break me? |
+| `doc-drift` | Do the docs still describe what the code does? |
+| `dead-exports` | Is this export really dead outside the package? |
+| `error-edges` | Where does the code swallow an error silently? |
+| `test-flakiness` | Is the time, randomness, or network dependency intentional? |
+| `perf-quickwins` | Measurably slow, or just ugly? |
 
-Jobauswahl nach relativer Ueberfaelligkeit `(heute - zuletzt) / cooldown`, nicht nach
-absolutem Datum - sonst belegt der 7-Tage-Job jeden Slot.
+The template is the source of truth for cooldowns and output type (PR or report):
+[`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
+criteria per job are in
+[`skills/maintenance-run/references/jobs.md`](skills/maintenance-run/references/jobs.md).
+Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill reads.
 
-## Voraussetzungen
+## Plugin layout
 
-- `git`, `gh` (fuer PR-Anlage und die Skip-Regel bei offenen maintenance-PRs)
-- R-Projekte: `renv` + `curl` fuer `renv::vulns()`, optional `oysteR`, `lintr`
-- Python-Projekte: `uv` / `uvx` fuer `pip-audit`, `ruff`, `vulture`, `bandit`
+```
+plugins/repo-maintenance/
+  skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
+  skills/maintenance-run/references/jobs.md  per-job details and evidence rules
+  assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
+  assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
+  assets/ci/                                 CI gates: GitHub Actions, Azure Pipelines, pre-commit
+```
 
-Fehlende Werkzeuge werden vom Scanner gemeldet, nicht verschwiegen.
+## Sunset condition
 
-## Herkunft und Abbaubedingung
+Review date: 2026-12-01. If there have been fewer than four runs by then, or not a single
+merged maintenance PR, the plugin is not earning its keep. At that point, replace it with a
+manual checklist and uninstall it. A maintenance agent whose PRs go unmerged only creates
+noise.
 
-Prompt-Idee Fabian Distler, 2026-09-01, verarbeitet mit dem Skill `idee-zu-artefakt`.
-
-Stichtag 2026-12-01: weniger als vier Laeufe oder kein einziger gemergter maintenance-PR ->
-auf eine manuelle Checkliste zurueckbauen und dieses Plugin deinstallieren.
+Origin: prompt idea by Fabian Distler, 2026-09-01, developed with the `idee-zu-artefakt` skill.

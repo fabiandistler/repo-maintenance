@@ -1,87 +1,86 @@
-# MAINTENANCE - Wartungs-Katalog
+# MAINTENANCE - maintenance catalog
 
 <!--
-Quelle: Prompt-Idee Fabian Distler, 2026-09-01, verarbeitet mit Skill `idee-zu-artefakt`.
-Ausfuehrung: Plugin `repo-maintenance`, Skill `maintenance-run`.
-Pruefdatum: 2026-12-01 - siehe Abbaubedingung unten.
+Source: prompt idea by Fabian Distler, 2026-09-01, developed with skill `idee-zu-artefakt`.
+Run by: plugin `repo-maintenance`, skill `maintenance-run`.
+Review date: 2026-12-01 - see sunset condition below.
 -->
 
 ## Status
 
-| Feld | Wert |
+| Field | Value |
 |---|---|
-| Letzter Lauf | *(noch keiner)* |
-| Letzter Job | - |
-| Naechster faelliger Job | `deps-audit` (kein Job je gelaufen -> Katalogreihenfolge) |
-| Offene maintenance-PRs | - |
+| Last run | *(none yet)* |
+| Last job | - |
+| Next due job | `deps-audit` (no job has run yet -> catalog order) |
+| Open maintenance PRs | - |
 
-## Regeln
+## Rules
 
-1. **Genau ein Job pro Lauf.**
-2. **Jobauswahl nach relativer Ueberfaelligkeit:** `score = (heute - zuletzt) / cooldown`.
-   Hoechster Score gewinnt, `-` zaehlt als unendlich, Gleichstand nach Katalogreihenfolge.
-   Grund: ein 7-Tage-Job wuerde bei Auswahl nach absolutem Datum alle Slots fressen.
-3. **Job mit offenem maintenance-PR wird uebersprungen** und gilt als in Arbeit.
-4. **Jeder Lauf endet in genau einem PR** auf `maintenance/<job>-<YYYY-MM-DD>`, auch reine
-   Report-Jobs. Kein Commit auf den Default-Branch.
-5. **Diff-Budget < 300 Zeilen.** Rest unter *Backlog*.
-6. **Verhalten wird nie geaendert.** Aenderungen nur an Doku, toten Exporten und
-   Testinfrastruktur - und nur bei identischem Check-Status vor und nach dem Lauf.
+1. **Exactly one job per run.**
+2. **Job choice by relative overdueness:** `score = (today - last_run) / cooldown`.
+   Highest score wins, `-` counts as infinite, ties go to catalog order.
+   Reason: picking by absolute date, a 7-day job would take every slot.
+3. **A job with an open maintenance PR is skipped** and counts as in progress.
+4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
+   too. No commit to the default branch.
+5. **Diff budget < 300 lines.** The rest goes under *Backlog*.
+6. **Behavior is never changed.** Changes only to docs, dead exports, and test
+   infrastructure - and only with identical check status before and after the run.
 
-## Was NICHT in diesen Katalog gehoert
+## What does NOT belong in this catalog
 
-Alles, was ein Werkzeug abschliessend beantwortet, gehoert ins CI-Gate, nicht in einen
-Agentenlauf. Ein Job, der bei gruenem CI regelmaessig nichts findet, verbrennt nur
-Rotationsslots.
+Anything a tool answers conclusively belongs in the CI gate, not in an agent run. A job that
+regularly finds nothing when CI is green only burns rotation slots.
 
-| Frueher als Job gedacht | Laeuft stattdessen im CI |
+| Once planned as a job | Runs in CI instead |
 |---|---|
-| security-footguns | gitleaks, semgrep, bandit + pre-commit |
-| dead-code (lokale Vars/Imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
+| security-footguns | gitleaks, ruff `S`, bandit + pre-commit |
+| dead-code (local vars/imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
 
-Im Katalog bleibt nur die Rest-Frage: `dead-exports` (Export ueber die Paketgrenze).
+Only the open question stays in the catalog: `dead-exports` (exports across the package boundary).
 
-## Vorbedingungen je Lauf
+## Preconditions per run
 
-- Working Tree sauber, auf dem Default-Branch, `git fetch` gelaufen.
-- Baseline erfasst: `R CMD check` / `pytest` **vor** dem Lauf.
-- Rote oder fehlende Baseline -> nur Report-Jobs.
+- Clean working tree, on the default branch, `git fetch` has run.
+- Baseline recorded: `R CMD check` / `pytest` **before** the run.
+- Red or missing baseline -> report jobs only.
 
 ## Jobs
 
-| # | Job | Vorstufe | Output | Cooldown | Zuletzt gelaufen |
+| # | Job | Scanner | Output | Cooldown | Last run |
 |---|---|---|---|---|---|
-| 1 | `deps-audit` | ja | Report | 7d | - |
-| 2 | `doc-drift` | nein | PR | 14d | - |
-| 3 | `dead-exports` | ja | PR | 14d | - |
-| 4 | `error-edges` | nein | Report | 14d | - |
-| 5 | `test-flakiness` | ja | PR | 30d | - |
-| 6 | `perf-quickwins` | nein | Report | 30d | - |
+| 1 | `deps-audit` | yes | Report | 7d | - |
+| 2 | `doc-drift` | no | PR | 14d | - |
+| 3 | `dead-exports` | yes | PR | 14d | - |
+| 4 | `error-edges` | no | Report | 14d | - |
+| 5 | `test-flakiness` | yes | PR | 30d | - |
+| 6 | `perf-quickwins` | no | Report | 30d | - |
 
-Rest-Frage je Job (Details im Skill unter `references/jobs.md`):
+Open question per job (details in the skill under `references/jobs.md`):
 
-1. **deps-audit** - Machen mich diese Updates kaputt? Scanner liefert die Liste, der Lauf
-   liefert Breaking-Change-Risiko aus gelesenen Changelogs und eine Empfehlung.
-2. **doc-drift** - Beschreibt die Doku noch, was der Code tut? Belegt durch Ausfuehren der
-   Beispiele. Nur Doku wird angefasst.
-3. **dead-exports** - Ist dieser Export ueber die Paketgrenze wirklich tot? Nachweis pro
-   Streichung: git grep, NAMESPACE/`__all__`, Vignetten, Reverse-Deps, `git log -S`.
-4. **error-edges** - Wo schluckt der Code einen Fehler still? Report, kein PR.
-5. **test-flakiness** - Ist die Zeit-/Zufalls-/Netzabhaengigkeit Absicht? Nur die Quelle
-   des Nichtdeterminismus wird ersetzt, nie die Assertion.
-6. **perf-quickwins** - Messbar langsam oder nur unschoen? Ohne Messung kein Befund.
+1. **deps-audit** - Will these updates break me? The scanner delivers the list, the run
+   delivers breaking-change risk from changelogs it has read, and a recommendation.
+2. **doc-drift** - Do the docs still describe what the code does? Proven by running the
+   examples. Only docs are touched.
+3. **dead-exports** - Is this export really dead across the package boundary? Evidence per
+   removal: git grep, NAMESPACE/`__all__`, vignettes, reverse deps, `git log -S`.
+4. **error-edges** - Where does the code swallow an error silently? Report, no PR.
+5. **test-flakiness** - Is the time, randomness, or network dependency intentional? Only the
+   source of nondeterminism is replaced, never the assertion.
+6. **perf-quickwins** - Measurably slow, or just ugly? No measurement, no finding.
 
 ## Backlog
 
-*(leer)*
+*(empty)*
 
-## Lauf-Historie
+## Run history
 
-| Datum | Job | Output | PR |
+| Date | Job | Output | PR |
 |---|---|---|---|
 | - | - | - | - |
 
-## Abbaubedingung
+## Sunset condition
 
-Stichtag 2026-12-01. Weniger als vier Laeufe oder kein einziger gemergter maintenance-PR ->
-zurueckbauen auf eine manuelle Checkliste, Plugin deinstallieren.
+Review date 2026-12-01. Fewer than four runs or not a single merged maintenance PR ->
+replace with a manual checklist and uninstall the plugin.
