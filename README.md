@@ -1,25 +1,52 @@
 # repo-maintenance
 
-Claude-Plugin-Marketplace (privat): Wartungslaeufe fuer Repos. Pro Lauf genau ein
-faelliger Job aus dem Katalog in `MAINTENANCE.md`, Ergebnis als Report oder kleiner PR.
+A private Claude Code plugin marketplace with one plugin, `repo-maintenance`. It runs
+maintenance on R and Python repos. Each run picks exactly one due job from a
+`MAINTENANCE.md` catalog in the target repo and delivers the result as a report or a small
+pull request.
 
-## Installation
+It does not replace linters or security scanners. Anything a tool can decide on its own
+belongs in CI, and the plugin ships a CI gate for it. The agent only handles the question
+a tool leaves open, such as "will this dependency update break me?"
+
+## Quick start
+
+Requires the Claude Code CLI, plus `git` and an authenticated `gh` in the target repo.
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance
 claude plugin install repo-maintenance@repo-maintenance
 ```
 
-## Inhalt
+Then, in a clean checkout of the target repo on its default branch, run
+`/maintenance-run` in Claude Code. The first run only opens a setup PR on
+`maintenance/init-<YYYY-MM-DD>` that adds `MAINTENANCE.md`, `scripts/maintenance-scan.sh`,
+and any missing CI gates. Merge it, then every later run executes one job.
 
-- `plugins/repo-maintenance/` — das Plugin (siehe [Plugin-README](plugins/repo-maintenance/README.md))
-- Skill: `maintenance-run` (`/maintenance-run` im Zielrepo)
-- Scanner: `assets/maintenance-scan.sh`, Katalog-Template: `assets/MAINTENANCE.template.md`
+Details, the job catalog, and requirements: [plugin README](plugins/repo-maintenance/README.md).
 
-Umbenannt von `roomba` → `repo-maintenance` (v0.1.0, reiner Move). Skill-, Skript- und
-Branch-Namen (`roomba-run`, `roomba-scan.sh`, `roomba/<job>-<datum>`) blieben damals vorerst
-unveraendert, damit existierende `ROOMBA.md`-Kataloge weiter funktionierten. Mit #5 (hard rename,
-keine Compat-Aliase) sind auch diese in `maintenance-*` umbenannt (`maintenance-run`,
-`maintenance-scan.sh`, `maintenance/<job>-<datum>`, `MAINTENANCE.md`, `maintenance-gate`).
-Zielrepos stellen `MAINTENANCE.md`-Kataloge, `maintenance-gate.yml`-Workflows und den
-Branch-Praefix manuell um.
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `.claude-plugin/marketplace.json` | Marketplace manifest |
+| `plugins/repo-maintenance/` | The plugin: skill, scanner, catalog template, CI gates |
+| `docs/agents/` | Conventions for coding agents working on this repo (issues, labels, domain docs) |
+
+## Migrating from `roomba`
+
+The plugin was called `roomba` until v0.1.0. Issue #5 renamed everything with no
+compatibility aliases, so repos that used the old names need a manual update:
+
+| Old | New |
+|---|---|
+| `ROOMBA.md` | `MAINTENANCE.md` |
+| `/roomba-run` | `/maintenance-run` |
+| `scripts/roomba-scan.sh` | `scripts/maintenance-scan.sh` |
+| `roomba/<job>-<date>` branches | `maintenance/<job>-<date>` |
+| `roomba-gate.yml` (GitHub / Azure CI) | `maintenance-gate.yml` |
+
+## Contributing
+
+Issues are tracked on GitHub. See [`AGENTS.md`](AGENTS.md) for triage labels and
+conventions. Licensed under [MIT](LICENSE).
