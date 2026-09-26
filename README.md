@@ -33,19 +33,6 @@ Details, the job catalog, and requirements: [plugin README](plugins/repo-mainten
 | `plugins/repo-maintenance/` | The plugin: skill, scanner, catalog template, CI gates |
 | `docs/agents/` | Conventions for coding agents working on this repo (issues, labels, domain docs) |
 
-## Migrating from `roomba`
-
-The plugin was called `roomba` until v0.1.0. Issue #5 renamed everything with no
-compatibility aliases, so repos that used the old names need a manual update:
-
-| Old | New |
-|---|---|
-| `ROOMBA.md` | `MAINTENANCE.md` |
-| `/roomba-run` | `/maintenance-run` |
-| `scripts/roomba-scan.sh` | `scripts/maintenance-scan.sh` |
-| `roomba/<job>-<date>` branches | `maintenance/<job>-<date>` |
-| `roomba-gate.yml` (GitHub / Azure CI) | `maintenance-gate.yml` |
-
 ## Contributing
 
 Issues are tracked on GitHub. See [`AGENTS.md`](AGENTS.md) for triage labels and
