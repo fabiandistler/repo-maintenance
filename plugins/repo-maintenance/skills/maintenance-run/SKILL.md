@@ -22,7 +22,8 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 
 | Layer | Who | Examples |
 |---|---|---|
-| CI gate (blocks) | Tool | gitleaks, ruff `E,F,B,S`, bandit, lintr object_usage, zizmor, uv audit |
+| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr object_usage, zizmor, uv audit |
+| CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit (no uv.lock), vulture, grep candidates |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
@@ -44,6 +45,9 @@ Branch `maintenance/init-<YYYY-MM-DD>`, one PR, then stop. Catalog setup is not 
 cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
 mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-scan.sh" scripts/
 chmod +x scripts/maintenance-scan.sh
+# Only with GitHub Actions and pyproject.toml / requirements.txt / DESCRIPTION:
+cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-new-deps.py" scripts/
+chmod +x scripts/maintenance-new-deps.py
 ```
 
 Add the CI gate, but only what is missing - never overwrite existing gates:
@@ -51,6 +55,9 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
 - GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` to `.github/workflows/maintenance-gate.yml`
 - GitHub Actions + `uv.lock` -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-deps-audit.yml` to
   `.github/workflows/maintenance-deps-audit.yml`
+- GitHub Actions + `pyproject.toml` / `requirements.txt` / `DESCRIPTION` ->
+  `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-new-deps.yml` to
+  `.github/workflows/maintenance-new-deps.yml` (needs `scripts/maintenance-new-deps.py`)
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
 - pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` to `.pre-commit-config.yaml`
 
@@ -60,6 +67,11 @@ The GitHub gate runs zizmor over all workflows, so existing workflows with tag-p
 will fail it. Run `uvx zizmor --persona=regular --min-severity=medium .github/workflows/`
 before opening the PR and list the findings in the PR description. `zizmor --fix` repairs
 some of them; SHA pins are for the repo owner to decide, not for the bootstrap PR.
+
+The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
+`--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
+and `uvx bandit -r . -q` before opening the PR and list the findings in the PR description.
+Fixing them is not part of the bootstrap PR.
 
 ## Step 1 - Pick the job
 

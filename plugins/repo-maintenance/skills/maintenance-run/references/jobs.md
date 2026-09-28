@@ -1,6 +1,6 @@
 # Job details
 
-Six jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+Seven jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
 For every job: a finding without evidence is not reported.
 
 ---
@@ -43,6 +43,10 @@ Known gaps of the tools - the reason this job exists at all:
 - File-level PyPI yanks are not reported.
 - Neither check looks into package contents; both rely on names and versions already
   registered in OSV.
+
+Newly added dependencies are checked per PR, not here: the workflow `maintenance-new-deps`
+flags direct dependencies that are not in PyPI/CRAN or are brand-new there (slopsquatting on
+hallucinated package names). If a flagged package was merged anyway, re-check it in this job.
 
 **Do not:** bump versions. This job delivers only the report.
 
@@ -105,7 +109,9 @@ No evidence, no removal. Put the evidence for each removal in the PR description
 API and IO edges without error handling, or that swallow errors silently:
 
 - `try(..., silent = TRUE)` without checking the result
-- bare `except:` / `except Exception: pass`
+- `except Exception` that swallows the error in a way ruff's `BLE001` (CI gate) does not
+  see: a narrow `except` that still hides the failure, or a `# noqa: BLE001` whose reason no
+  longer holds
 - unhandled HTTP status codes, missing `stop_for_status()`
 - file access without an existence or permission check
 - `warning()` instead of `stop()` where computation continues
@@ -152,3 +158,38 @@ complexity argument with an order of magnitude. "Seems slow" is not a finding an
 go into the report.
 
 **No PR** - performance changes are behavior changes until they are measured.
+
+---
+
+## 7 - semantic-duplication  (scanner: no, output: report, cooldown 30d)
+
+**Open question:** Does this logic already exist elsewhere in a different shape?
+
+Agent-written code accumulates the same logic written differently in several places.
+Token-based duplicate detectors do not see it, and a diff review only sees one side of it.
+
+Scope: functions added or changed since the job's last run, compared against the rest of
+the package.
+
+```bash
+git log --since=<last_run> --name-only --pretty=format: -- '*.R' '*.py' | sort -u
+```
+
+Report two kinds of findings:
+
+- **Semantic duplicates** - two functions that compute the same result for the same input,
+  even with different names, structure, or libraries.
+- **Speculative abstraction** - parameters no caller passes (other than the default),
+  abstractions with exactly one implementation, wrappers that only forward to one call.
+  Check every caller with `git grep -n <name>`, including tests and vignettes.
+
+Evidence per finding:
+
+- both locations (file:line), or for speculative abstraction every call site
+- why the behavior is equivalent: a shared test case, or the same input run through both
+  and producing the same output. "Looks similar" is not evidence.
+
+**No evidence, no finding.** Similar code that handles a different edge case is not a
+duplicate - name the difference in the report instead.
+
+**No PR** - merging duplicates changes call sites.

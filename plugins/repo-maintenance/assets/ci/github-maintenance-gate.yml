@@ -63,9 +63,13 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-      - name: ruff (unused imports/variables, unsafe patterns)
+      # No --select: it would replace the project's rule set and ruff's defaults
+      # (BLE001 blind except, ASYNC blocking calls, ...). A CLI --extend-select S
+      # would override the project's own ignores (e.g. S101 in tests) - the S rules
+      # stay with bandit, which ruff's S set is a port of.
+      - name: ruff (default rules + project config)
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx ruff check --select E,F,B,S .
+        run: uvx ruff check .
       - name: bandit
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
         run: uvx bandit -r . -q
