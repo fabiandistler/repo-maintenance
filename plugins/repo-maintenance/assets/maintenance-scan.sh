@@ -58,8 +58,20 @@ deps-audit)
     hdr "Python: outdated packages (uv)"
     if has uv; then uv pip list --outdated 2>&1 || skip "uv pip list --outdated"; else skip "uv not installed"; fi
 
-    hdr "Python: Vulnerabilities (pip-audit)"
-    if has uvx; then uvx pip-audit 2>&1 || true; else skip "uvx not available -> pip-audit"; fi
+    hdr "Python: Vulnerabilities"
+    if [ -f uv.lock ] && [ -f .github/workflows/maintenance-deps-audit.yml ]; then
+      echo "Scanned in CI (uv audit, workflow maintenance-deps-audit). Triage its latest"
+      echo "weekly report: artifact 'uv-audit' of the last scheduled run."
+      if has gh; then
+        gh run list --workflow maintenance-deps-audit.yml --event schedule --limit 1 2>&1 || true
+      fi
+    elif [ -f uv.lock ] && has uv; then
+      uv audit --locked --preview-features audit-command 2>&1 || true
+    elif [ -f requirements.txt ] && has uvx; then
+      uvx pip-audit -r requirements.txt 2>&1 || true
+    else
+      skip "uv.lock + uv or requirements.txt + uvx missing -> vulnerability scan"
+    fi
   fi
 
   hdr "Changelog sources for the risk assessment"

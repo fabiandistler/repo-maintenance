@@ -22,8 +22,8 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 
 | Layer | Who | Examples |
 |---|---|---|
-| CI gate (blocks) | Tool | gitleaks, ruff `E,F,B,S`, bandit, lintr object_usage |
-| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit, vulture, grep candidates |
+| CI gate (blocks) | Tool | gitleaks, ruff `E,F,B,S`, bandit, lintr object_usage, zizmor, uv audit |
+| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit (no uv.lock), vulture, grep candidates |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
 If someone asks to add a job that a tool answers conclusively: decline and propose the
@@ -48,11 +48,18 @@ chmod +x scripts/maintenance-scan.sh
 
 Add the CI gate, but only what is missing - never overwrite existing gates:
 
-- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` to `.github/workflows/`
+- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` to `.github/workflows/maintenance-gate.yml`
+- GitHub Actions + `uv.lock` -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-deps-audit.yml` to
+  `.github/workflows/maintenance-deps-audit.yml`
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
 - pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` to `.pre-commit-config.yaml`
 
 List in the PR description which gates already existed and were therefore left untouched.
+
+The GitHub gate runs zizmor over all workflows, so existing workflows with tag-pinned actions
+will fail it. Run `uvx zizmor --persona=regular --min-severity=medium .github/workflows/`
+before opening the PR and list the findings in the PR description. `zizmor --fix` repairs
+some of them; SHA pins are for the repo owner to decide, not for the bootstrap PR.
 
 ## Step 1 - Pick the job
 
