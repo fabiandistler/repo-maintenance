@@ -35,10 +35,11 @@ regularly finds nothing when CI is green only burns rotation slots.
 
 | Once planned as a job | Runs in CI instead |
 |---|---|
-| security-footguns | gitleaks, ruff `S`, bandit + pre-commit |
+| security-footguns | gitleaks, bandit, ruff default rules (`BLE001`, `S110`, `ASYNC`) + pre-commit |
 | dead-code (local vars/imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
 | workflow security | zizmor (GitHub Actions) |
 | deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
+| new dependencies (slopsquatting) | `maintenance-new-deps`: report on PRs that add a dependency |
 
 Only the open question stays in the catalog: `dead-exports` (exports across the package boundary)
 and the triage half of `deps-audit`.
@@ -59,6 +60,7 @@ and the triage half of `deps-audit`.
 | 4 | `error-edges` | no | Report | 14d | - |
 | 5 | `test-flakiness` | yes | PR | 30d | - |
 | 6 | `perf-quickwins` | no | Report | 30d | - |
+| 7 | `semantic-duplication` | no | Report | 30d | - |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -73,6 +75,9 @@ Open question per job (details in the skill under `references/jobs.md`):
 5. **test-flakiness** - Is the time, randomness, or network dependency intentional? Only the
    source of nondeterminism is replaced, never the assertion.
 6. **perf-quickwins** - Measurably slow, or just ugly? No measurement, no finding.
+7. **semantic-duplication** - Does this logic already exist elsewhere in a different shape?
+   Also parameters no caller passes, single-implementation abstractions, pure wrappers.
+   Evidence: both locations and a shared input with the same output. Report, no PR.
 
 ## Backlog
 

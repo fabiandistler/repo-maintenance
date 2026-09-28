@@ -34,8 +34,9 @@ In the target repo, start from a clean working tree on the default branch, then 
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
-  On GitHub that is `maintenance-gate` (plus zizmor for workflow security) and, for uv
-  projects, `maintenance-deps-audit`.
+  On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
+  `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
+  and, for uv projects, `maintenance-deps-audit`.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -70,13 +71,24 @@ A job belongs in the catalog only if a question is still open after the tools ha
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff `E,F,B,S`, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs |
+| CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit (no `uv.lock`), vulture, grep candidates |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
-This is why the catalog has six jobs, not the seven first planned. `security-footguns` moved
-entirely into the CI gate. `dead-code` was narrowed to `dead-exports`, the part no linter can
-judge across the package boundary.
+`security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
+`dead-exports`, the part no linter can judge across the package boundary.
+
+The ruff step has no `--select`: that would replace ruff's default rule set (blind
+`except Exception` as `BLE001`, blocking calls in `async def` as `ASYNC2xx`) and the repo's own
+config. The `S` rules stay with bandit, because a CLI `--extend-select S` would override a
+repo's own ignores such as `S101` in tests.
+
+Newly added dependencies get their own report workflow, `maintenance-new-deps`. Agents invent
+package names, and a name someone registered after the fact ("slopsquatting") passes every
+advisory scan because it has no advisory yet. The workflow looks each new direct dependency up
+on PyPI or CRAN and warns when it is missing, younger than 90 days, or has fewer than three
+releases. It never fails the PR: whether a young package is legitimate is judgment.
 
 `deps-audit` is split the same way. For uv projects the scan runs in CI
 (`maintenance-deps-audit`): it blocks a PR that touches `uv.lock` or `pyproject.toml`, and a
@@ -94,6 +106,7 @@ job triages that weekly report.
 | `error-edges` | Where does the code swallow an error silently? |
 | `test-flakiness` | Is the time, randomness, or network dependency intentional? |
 | `perf-quickwins` | Measurably slow, or just ugly? |
+| `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
 
 The template is the source of truth for cooldowns and output type (PR or report):
 [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
@@ -109,7 +122,8 @@ plugins/repo-maintenance/
   skills/maintenance-run/references/jobs.md  per-job details and evidence rules
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
-  assets/ci/                                 CI gates: GitHub Actions (gate + deps audit), Azure Pipelines, pre-commit
+  assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
+  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps), Azure Pipelines, pre-commit
 ```
 
 ## Sunset condition
