@@ -30,7 +30,8 @@ steps:
       if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
         curl -LsSf https://astral.sh/uv/install.sh | sh
         export PATH="$HOME/.local/bin:$PATH"
-        uvx ruff check --select E,F,B,S .
+        # No --select: see github-maintenance-gate.yml (keeps ruff defaults + project ignores)
+        uvx ruff check .
         uvx bandit -r . -q
       else
         echo "not a Python project - skipped"

@@ -7,11 +7,13 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.4
+    # v0.16+ ships the larger default rule set (BLE001, ASYNC2xx, ...). No --select:
+    # it would replace that set and the project's own [tool.ruff.lint] config.
+    rev: v0.16.9
     hooks:
       - id: ruff
         files: \.py$
-        args: [--select, "E,F,B,S", --fix]
+        args: [--fix]
       - id: ruff-format
         files: \.py$
 
