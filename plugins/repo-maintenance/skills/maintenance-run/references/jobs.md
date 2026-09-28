@@ -7,23 +7,53 @@ For every job: a finding without evidence is not reported.
 
 ## 1 - deps-audit  (scanner: yes, output: report, cooldown 7d)
 
-**Open question:** Will these updates break me?
+**Open question:** Will these updates break me, and does this advisory hit code we call?
 
-`scripts/maintenance-scan.sh deps-audit` lists outdated and vulnerable packages
-(`renv::vulns()` against the Posit PM API, `oysteR`, `old.packages()`,
-`uv pip list --outdated`, `pip-audit`).
+**Where the scan runs:**
 
-Add per entry:
+- uv projects (`uv.lock`) with GitHub Actions: in CI, workflow `maintenance-deps-audit`
+  (`uv audit`). It blocks PRs that touch `uv.lock` / `pyproject.toml` and uploads a weekly
+  SARIF report (artifact `uv-audit`). This job triages the latest weekly report.
+- Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
+  Posit PM API, `oysteR`, `old.packages()`, `uv pip list --outdated`, and `uv audit` locally
+  (uv projects without the workflow) or `pip-audit -r requirements.txt`.
 
-- Breaking-change risk - NEWS.md or changelog **read**, not guessed. Cite the source.
-- Affected call sites in the repo (`git grep`).
-- Rough migration effort.
-- Recommendation: `now` / `with next feature` / `leave`.
+What a tool decides conclusively (is package X in version Y affected) does not belong in this
+job. Add per finding:
+
+- Reachability - does the advisory hit a code path we actually call? `uv audit` and
+  `pip-audit` know only package + version, not usage. Check with `git grep` against the
+  affected API named in the advisory.
+- Breaking-change risk of the fix version - NEWS.md or changelog **read**, not guessed.
+  Cite the source.
+- Affected call sites in the repo (`git grep`) and rough migration effort.
+- Decision: `upgrade now` / `pin` / `--ignore-until-fixed <ID>` with a review date /
+  `leave open` with a reason.
 
 If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
 the plain update work belongs there, not in an agent run.
 
+Known gaps of the tools - the reason this job exists at all:
+
+- `uv audit` and `pip-audit` both query OSV. Switching brings speed, native SARIF and
+  lockfile integration, not more coverage.
+- `uv audit` needs `uv.lock`; it does not read `requirements.txt` (as of uv 0.12).
+- The malware check (`UV_MALWARE_CHECK=1`) acts on `uv sync` / `uv add`, not on `uv audit`,
+  and skips Git dependencies, direct URLs, local paths and private mirrors.
+- File-level PyPI yanks are not reported.
+- Neither check looks into package contents; both rely on names and versions already
+  registered in OSV.
+
 **Do not:** bump versions. This job delivers only the report.
+
+**One-off check, not a job:** an `issue_comment` trigger that acts on any commenter (the npm
+"comment `publish`" pattern) has no zizmor rule - `dangerous-triggers` covers only
+`pull_request_target` and `workflow_run`. If a repo has such workflows, list them in the
+report:
+
+```bash
+grep -rl 'issue_comment' .github/workflows/ 2>/dev/null | xargs -r grep -L 'author_association'
+```
 
 ---
 

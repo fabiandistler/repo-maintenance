@@ -14,7 +14,8 @@ Requirements:
 - `git` and `gh`, authenticated for the target repo. `gh` opens PRs and detects open
   maintenance PRs.
 - R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
-- Python projects: `uv` / `uvx` for `pip-audit`, `ruff`, `vulture`, and `bandit`.
+- Python projects: `uv` / `uvx` for `uv audit` (uv 0.12+), `pip-audit` (projects without
+  `uv.lock`), `ruff`, `vulture`, and `bandit`.
 
 The scanner reports missing tools instead of silently skipping them.
 
@@ -33,6 +34,8 @@ In the target repo, start from a clean working tree on the default branch, then 
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
+  On GitHub that is `maintenance-gate` (plus zizmor for workflow security) and, for uv
+  projects, `maintenance-deps-audit`.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -67,19 +70,25 @@ A job belongs in the catalog only if a question is still open after the tools ha
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff `E,F,B,S`, bandit, lintr `object_usage` / `unused_import` |
-| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit, vulture, grep candidates |
+| CI gate (blocks) | The tool | gitleaks, ruff `E,F,B,S`, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs |
+| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit (no `uv.lock`), vulture, grep candidates |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
 This is why the catalog has six jobs, not the seven first planned. `security-footguns` moved
 entirely into the CI gate. `dead-code` was narrowed to `dead-exports`, the part no linter can
 judge across the package boundary.
 
+`deps-audit` is split the same way. For uv projects the scan runs in CI
+(`maintenance-deps-audit`): it blocks a PR that touches `uv.lock` or `pyproject.toml`, and a
+weekly scheduled run only reports. Advisories keep arriving for an unchanged lockfile, so a
+blocking scan on every PR would turn red for reasons the author did not cause. The catalog
+job triages that weekly report.
+
 ## Job catalog
 
 | Job | Open question the run answers |
 |---|---|
-| `deps-audit` | Will these updates break me? |
+| `deps-audit` | Will these updates break me? Does this advisory hit code we call? |
 | `doc-drift` | Do the docs still describe what the code does? |
 | `dead-exports` | Is this export really dead outside the package? |
 | `error-edges` | Where does the code swallow an error silently? |
@@ -100,7 +109,7 @@ plugins/repo-maintenance/
   skills/maintenance-run/references/jobs.md  per-job details and evidence rules
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
-  assets/ci/                                 CI gates: GitHub Actions, Azure Pipelines, pre-commit
+  assets/ci/                                 CI gates: GitHub Actions (gate + deps audit), Azure Pipelines, pre-commit
 ```
 
 ## Sunset condition
@@ -109,5 +118,8 @@ Review date: 2026-12-01. If there have been fewer than four runs by then, or not
 merged maintenance PR, the plugin is not earning its keep. At that point, replace it with a
 manual checklist and uninstall it. A maintenance agent whose PRs go unmerged only creates
 noise.
+
+The zizmor job has its own review date: 2027-03-01. If it has not produced a single finding
+in any target repo by then, raise it to `persona: pedantic` or remove it.
 
 Origin: prompt idea by Fabian Distler, 2026-09-01, developed with the `idee-zu-artefakt` skill.

@@ -1,0 +1,50 @@
+# maintenance-deps-audit - the scan half of the catalog job `deps-audit` for uv
+# projects. The triage half (upgrade, pin, ignore, leave) stays in the catalog.
+#
+# Why two modes: an unchanged uv.lock can be green today and red tomorrow once OSV
+# publishes a new advisory. On pull requests the paths filter makes red always a
+# consequence of what the author changed, so it blocks. The weekly schedule catches
+# the drift and only reports it - "upgrade or not" is judgment, not a tool verdict.
+#
+# Separate from maintenance-gate on purpose: a paths filter on that workflow would
+# also switch off gitleaks, ruff and zizmor for every other PR.
+#
+# Needs uv.lock. uv audit does not read requirements.txt (as of uv 0.12);
+# requirements-only projects keep pip-audit in scripts/maintenance-scan.sh.
+#
+# Location: .github/workflows/maintenance-deps-audit.yml
+name: maintenance-deps-audit
+
+on:
+  pull_request:
+    paths: ["uv.lock", "pyproject.toml"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deps-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        if: hashFiles('uv.lock') != ''
+      # --preview-features only silences the "experimental" warning.
+      # Exit 1 on findings. Exceptions: --ignore <ID>, --ignore-until-fixed <ID>.
+      - name: uv audit (blocking)
+        if: hashFiles('uv.lock') != '' && github.event_name == 'pull_request'
+        run: uv audit --locked --preview-features audit-command
+      - name: uv audit (report)
+        if: hashFiles('uv.lock') != '' && github.event_name != 'pull_request'
+        run: uv audit --locked --preview-features audit-command --output-format sarif > uv-audit.sarif || true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: hashFiles('uv.lock') != '' && github.event_name != 'pull_request'
+        with:
+          name: uv-audit
+          path: uv-audit.sarif
+          retention-days: 30

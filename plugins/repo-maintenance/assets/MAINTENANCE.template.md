@@ -37,8 +37,11 @@ regularly finds nothing when CI is green only burns rotation slots.
 |---|---|
 | security-footguns | gitleaks, ruff `S`, bandit + pre-commit |
 | dead-code (local vars/imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
+| workflow security | zizmor (GitHub Actions) |
+| deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
 
-Only the open question stays in the catalog: `dead-exports` (exports across the package boundary).
+Only the open question stays in the catalog: `dead-exports` (exports across the package boundary)
+and the triage half of `deps-audit`.
 
 ## Preconditions per run
 
@@ -59,8 +62,9 @@ Only the open question stays in the catalog: `dead-exports` (exports across the 
 
 Open question per job (details in the skill under `references/jobs.md`):
 
-1. **deps-audit** - Will these updates break me? The scanner delivers the list, the run
-   delivers breaking-change risk from changelogs it has read, and a recommendation.
+1. **deps-audit** - Will these updates break me, and does this advisory hit code we call?
+   The scanner or the weekly CI report delivers the list, the run delivers breaking-change
+   risk from changelogs it has read, and a decision per finding.
 2. **doc-drift** - Do the docs still describe what the code does? Proven by running the
    examples. Only docs are touched.
 3. **dead-exports** - Is this export really dead across the package boundary? Evidence per
