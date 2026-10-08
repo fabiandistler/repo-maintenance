@@ -1,0 +1,30 @@
+# maintenance-gate - blocks what a tool can decide conclusively, so no agent run
+# spends a rotation slot on it. Paired with MAINTENANCE.md, which lists under
+# "What does NOT belong in this catalog" the jobs these checks replace.
+#
+# Only the secrets job from the plugin template. Omitted deliberately:
+#   - python-lint / r-lint: gated on pyproject.toml / requirements.txt / DESCRIPTION,
+#     which this repo does not have, so they would never run.
+#   - workflow-security (zizmor): this file is the repo's only workflow.
+name: maintenance-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
