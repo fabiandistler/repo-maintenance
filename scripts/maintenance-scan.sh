@@ -1,0 +1,1 @@
+../plugins/repo-maintenance/assets/maintenance-scan.sh
