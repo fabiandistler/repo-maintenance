@@ -32,6 +32,10 @@ Details, the job catalog, and requirements: [plugin README](plugins/repo-mainten
 | `.claude-plugin/marketplace.json` | Marketplace manifest |
 | `plugins/repo-maintenance/` | The plugin: skill, scanner, catalog template, CI gates |
 | `docs/agents/` | Conventions for coding agents working on this repo (issues, labels, domain docs) |
+| `MAINTENANCE.md` | This repo's own maintenance catalog: job table, baseline, run history |
+| `scripts/maintenance-scan.sh` | Symlink to the plugin's scanner, so runs here use the scanner this repo ships |
+| `maintenance/reports/` | Reports from report-only maintenance runs on this repo |
+| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo |
 
 ## Contributing
 
