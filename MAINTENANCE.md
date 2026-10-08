@@ -11,9 +11,9 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-08 *(bootstrap - no job was run)* |
-| Last job | - |
-| Next due job | `deps-audit` (no job has run yet -> catalog order) |
+| Last run | 2026-10-08 |
+| Last job | `deps-audit` (report, PR pending merge) |
+| Next due job | `doc-drift` (never run -> catalog order) |
 | Baseline status | green, 2026-10-08, 6/6 (see *Baseline*) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
@@ -74,7 +74,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 
 | # | Job | Scanner | Output | Cooldown | Last run |
 |---|---|---|---|---|---|
-| 1 | `deps-audit` | yes | Report | 7d | - |
+| 1 | `deps-audit` | yes | Report | 7d | 2026-10-08 |
 | 2 | `doc-drift` | no | PR | 14d | - |
 | 3 | `dead-exports` | yes | PR | 14d | - |
 | 4 | `error-edges` | no | Report | 14d | - |
@@ -128,6 +128,7 @@ The catalog-relevant analogues in this repository are:
 | Date | Job | Output | PR |
 |---|---|---|---|
 | 2026-10-08 | *(bootstrap)* | catalog + scanner symlink + gitleaks gate | maintenance/init-2026-10-08 |
+| 2026-10-08 | `deps-audit` | report | maintenance/deps-audit-2026-10-08 |
 
 ## Sunset condition
 
