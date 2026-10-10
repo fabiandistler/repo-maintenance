@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-08 |
-| Last job | `doc-drift` (PR pending merge) |
-| Next due job | `dead-exports` (never run -> catalog order; `deps-audit` due again 2026-10-15) |
-| Baseline status | green, 2026-10-08, 6/6 (see *Baseline*) |
+| Last run | 2026-10-09 |
+| Last job | `dead-exports` (PR pending merge) |
+| Next due job | `error-edges` (never run -> catalog order; `deps-audit` due again 2026-10-15) |
+| Baseline status | green, 2026-10-09, 6/6, ruff 0.17.0 (see *Baseline*) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -76,7 +76,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 |---|---|---|---|---|---|
 | 1 | `deps-audit` | yes | Report | 7d | 2026-10-08 |
 | 2 | `doc-drift` | no | PR | 14d | 2026-10-08 |
-| 3 | `dead-exports` | yes | PR | 14d | - |
+| 3 | `dead-exports` | yes | PR | 14d | 2026-10-09 |
 | 4 | `error-edges` | no | Report | 14d | - |
 | 5 | `test-flakiness` | yes | PR | 30d | - |
 | 6 | `perf-quickwins` | no | Report | 30d | - |
@@ -130,6 +130,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-08 | *(bootstrap)* | catalog + scanner symlink + gitleaks gate | maintenance/init-2026-10-08 |
 | 2026-10-08 | `deps-audit` | report | maintenance/deps-audit-2026-10-08 |
 | 2026-10-08 | `doc-drift` | PR | maintenance/doc-drift-2026-10-08 |
+| 2026-10-09 | `dead-exports` | PR | maintenance/dead-exports-2026-10-09 |
 
 ## Sunset condition
 
