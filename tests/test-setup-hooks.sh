@@ -2,11 +2,41 @@
 # Acceptance test for the prek-hooks skill (issue #22): bootstraps hooks in a
 # temp R repo and a temp Python repo and checks the generated config and the
 # installed hook types. Needs git, prek and network access (prek update).
-#
-# Usage: tests/test-setup-hooks.sh
-# Exit codes: 0 all checks passed, 1 at least one check failed.
 
 set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: tests/test-setup-hooks.sh
+Bootstraps prek hooks in temp R and Python repos with the prek-hooks setup
+script and checks the generated config and installed hooks.
+Needs git, prek and network access (prek update). Takes no arguments.
+Exit codes:
+  0  all checks passed
+  1  at least one check failed
+  2  unknown argument
+  3  environment: git or prek not on PATH
+EOF
+}
+
+case "${1:-}" in
+  "") ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "Unknown argument: $1 (see --help)" >&2
+    exit 2
+    ;;
+esac
+
+for tool in git prek; do
+  command -v "$tool" >/dev/null 2>&1 || {
+    echo "$tool not on PATH." >&2
+    exit 3
+  }
+done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLUGIN="${REPO_ROOT}/plugins/repo-maintenance"
@@ -70,6 +100,14 @@ check "Python repo: config includes gitleaks with a real rev" has_gitleaks_rev "
 check "Python repo: config includes ruff" grep -q 'id: ruff-check' "$PY_REPO/.pre-commit-config.yaml"
 check "Python repo: pre-commit hook installed" test -f "$PY_REPO/.git/hooks/pre-commit"
 check "Python repo: no pre-push hook" test ! -e "$PY_REPO/.git/hooks/pre-push"
+
+# The maintenance-run bootstrap writes the config without installing hooks,
+# so the bootstrap commit itself does not run them.
+BOOT_REPO="${WORK}/bootstrap-repo"
+new_repo "$BOOT_REPO" pyproject.toml
+check "--no-install: setup exits 0" bash -c "cd '$BOOT_REPO' && '$SETUP' --no-install >/dev/null"
+check "--no-install: config includes gitleaks" has_gitleaks_rev "$BOOT_REPO/.pre-commit-config.yaml"
+check "--no-install: no pre-commit hook installed" test ! -e "$BOOT_REPO/.git/hooks/pre-commit"
 
 if [[ $failures -gt 0 ]]; then
   echo "${failures} check(s) failed." >&2

@@ -27,22 +27,24 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRAGMENTS="${SCRIPT_DIR}/fragments"
 BASE="base-compat.yaml"
 FORCE=0
+INSTALL=1
 
 usage() {
   cat <<'EOF'
-Usage: setup-hooks.sh [--builtin] [--force]
+Usage: setup-hooks.sh [--builtin] [--force] [--no-install]
 Assembles .pre-commit-config.yaml from fragments/ for the detected project
 type (Python, R and/or Shell) plus gitleaks, then runs
 `prek update --cooldown-days 7` and `prek install`. Run from anywhere inside
 the target Git repo.
-  --builtin   generic hooks as prek builtins (no clone, no Python env; prek-only)
-  --force     overwrite an existing .pre-commit-config.yaml / prek.toml
-  -h, --help  this text
+  --builtin     generic hooks as prek builtins (no clone, no Python env; prek-only)
+  --force       overwrite an existing .pre-commit-config.yaml / prek.toml
+  --no-install  write and pin the config only; skip `prek install`
+  -h, --help    this text
 Examples:
   setup-hooks.sh
   setup-hooks.sh --builtin --force
 Exit codes:
-  0  config written and hooks installed
+  0  config written (and hooks installed unless --no-install)
   2  unknown argument
   3  environment: fragments missing, not a Git repo, or prek not on PATH
   4  .pre-commit-config.yaml or prek.toml already exists (use --force)
@@ -58,6 +60,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --force)
       FORCE=1
+      shift
+      ;;
+    --no-install)
+      INSTALL=0
       shift
       ;;
     -h | --help)
@@ -140,6 +146,12 @@ echo "Written: ${ROOT}/${CONFIG} (python=${has_python}, r=${has_r}, shell=${has_
 if ! prek update --cooldown-days 7; then
   echo "WARNING: 'prek update' failed; revs stay at the fragment pins" >&2
   echo "         and may be outdated." >&2
+fi
+
+if [[ $INSTALL -eq 0 ]]; then
+  echo "Hooks not installed (--no-install). Install later with: prek install"
+  [[ $has_r -eq 1 ]] && echo "  plus --hook-type pre-commit --hook-type pre-push in R repos"
+  exit 0
 fi
 
 # lintr runs on pre-push; without --hook-type, prek install only creates the
