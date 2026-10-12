@@ -1,13 +1,12 @@
 
-  # Shell: Linting und Formatierung.
-  # shellcheck laeuft vor shfmt, damit --fix- aehnliche Korrekturen
-  # (shellcheck gibt nur Hinweise, formatiert nicht) noch formatiert werden.
-  # Flags aus Repo-Konventionen: -S warning wie in .github/workflows/ci.yml,
-  # -i 2 -ci wie in poc-spec-loop toolchains.md. shfmt-Default ist [--write],
-  # eigenes args muss --write daher erneut mitgeben.
-  # shellcheck-py statt koalaman/shellcheck-precommit: kein Docker,
-  # laeuft unter prek und pre-commit. scop/shfmt id shfmt: prebuilt Binary,
-  # kein Go-/Docker-Bedarf.
+  # Shell: linting and formatting.
+  # shellcheck runs before shfmt (shellcheck only reports, it does not
+  # format). -S warning gates on real problems and skips info/style notes;
+  # -i 2 -ci is two-space indent with indented case branches. The shfmt
+  # default args are [--write], so custom args must repeat --write.
+  # shellcheck-py instead of koalaman/shellcheck-precommit: no Docker, runs
+  # under prek and pre-commit. scop/shfmt id shfmt: prebuilt binary, no Go
+  # or Docker needed.
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1-1
     hooks:

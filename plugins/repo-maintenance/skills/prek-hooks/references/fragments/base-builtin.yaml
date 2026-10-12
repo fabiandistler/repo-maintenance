@@ -1,8 +1,8 @@
-# Basis: prek-eigene builtin-Hooks. Kein Klon, keine Python-venv, offline.
-# ACHTUNG: `repo: builtin` ist prek-only. Diese Config laeuft NICHT mehr
-# unter dem originalen pre-commit. Sinnvoll vor allem in reinen R-Repos,
-# wo sonst nur wegen der Whitespace-Hooks eine Python-Umgebung entsteht.
-# Verfuegbare IDs der installierten Version pruefen: prek util list-builtins -v
+# Base: prek's own builtin hooks. No clone, no Python venv, works offline.
+# WARNING: `repo: builtin` is prek-only. This config NO LONGER runs under
+# the original pre-commit. Most useful in pure R repos, where a Python
+# environment would otherwise exist only for the whitespace hooks.
+# Check the IDs available in the installed version: prek util list-builtins -v
 repos:
   - repo: builtin
     hooks:

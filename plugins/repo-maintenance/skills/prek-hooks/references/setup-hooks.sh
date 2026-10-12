@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-# setup-hooks.sh — richtet prek-Hooks in einem Repo ein (Python, R und/oder Shell).
+# setup-hooks.sh - sets up prek hooks in a repo (Python, R and/or shell).
 #
-# Aufruf, Flags und Exit-Codes: usage() unten bzw. --help.
+# Invocation, flags and exit codes: usage() below, or --help.
 #
-# Herkunft: Forge-Durchgang 09.09.2026, Rohmaterial https://prek.j178.dev/
-# Entscheidungen: air statt styler (Formatierung ohne R-Runtime), jarl im
-# Commit-Pfad, lintr auf pre-push (braucht System-R), ruff + ty auf der
-# Python-Seite, shellcheck-py + scop/shfmt auf der Shell-Seite
-# (kein Docker; Flags -S warning / -i 2 -ci aus CI- und Toolchain-Konventionen).
-# jarl ergaenzt am 01.10.2026 (Forge-Durchgang,
-# Rohmaterial https://jarl.etiennebacher.com/howto/precommit).
+# Origin: forge pass 2026-09-09, source material https://prek.j178.dev/
+# Decisions: air instead of styler (formatting without an R runtime), jarl on
+# commit, lintr on pre-push (needs system R), ruff + ty on the Python side,
+# the shellcheck-py and scop/shfmt hooks on the shell side (no Docker).
+# jarl added 2026-10-01 (forge pass, source material
+# https://jarl.etiennebacher.com/howto/precommit).
 #
 # Closed loop:
-#   Messung:   Existiert .git/hooks/pre-commit in den Repos, und meldet prek
-#              beim Commit reale Funde ("files were modified by this hook")?
-#   Latenz:    sofort, bei jedem Commit.
-#   Kriterium: nach 4 Wochen in >=2 Repos aktiv, mindestens 1 realer Fund.
-#   Anpassung: kein Fund -> Hookset kuerzen. Skript nie ein zweites Mal
-#              benutzt -> auf reine Templates zurueckstufen. jarl findet
-#              nichts, was lintr nicht auch findet -> jarl wieder entfernen.
-#   Review:    21.10.2026 (Todoist 6hg5rRMj8fX3qc28, inkl. jarl)
+#   Measure:   Does .git/hooks/pre-commit exist in the repos, and does prek
+#              report real findings on commit ("files were modified by this hook")?
+#   Latency:   immediate, on every commit.
+#   Criterion: active in >=2 repos after 4 weeks, at least 1 real finding.
+#   Adjust:    no finding -> trim the hook set. Script never used a second
+#              time -> downgrade to plain templates. jarl finds nothing lintr
+#              does not also find -> remove jarl again.
+#   Review:    2026-10-21 (Todoist 6hg5rRMj8fX3qc28, incl. jarl)
 
 set -euo pipefail
 
@@ -140,8 +139,8 @@ if ! prek update --cooldown-days 7; then
   echo "         and may be outdated." >&2
 fi
 
-# lintr laeuft auf pre-push; prek install legt ohne --hook-type nur den
-# pre-commit-Hook an, dann wuerde lintr nie feuern.
+# lintr runs on pre-push; without --hook-type, prek install only creates the
+# pre-commit hook, and lintr would never fire.
 if [[ $has_r -eq 1 ]]; then
   prek install --hook-type pre-commit --hook-type pre-push
 else
