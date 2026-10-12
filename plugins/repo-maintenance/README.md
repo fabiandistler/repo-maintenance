@@ -16,6 +16,7 @@ Requirements:
 - R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.12+), `pip-audit` (projects without
   `uv.lock`), `ruff`, `vulture`, and `bandit`.
+- Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
 The scanner reports missing tools instead of silently skipping them.
 
@@ -37,6 +38,8 @@ In the target repo, start from a clean working tree on the default branch, then 
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   and, for uv projects, `maintenance-deps-audit`.
+- `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, plus formatters and linters
+  for the detected languages), unless the repo already has a hook config.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -120,10 +123,12 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/jobs.md  per-job details and evidence rules
+  skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
+  skills/prek-hooks/references/              setup-hooks.sh and the hook fragments it assembles
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
-  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps), Azure Pipelines, pre-commit
+  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps), Azure Pipelines
 ```
 
 ## Sunset condition

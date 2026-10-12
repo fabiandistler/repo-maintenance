@@ -7,7 +7,8 @@ description: >-
   MAINTENANCE.md, the scanner, and the CI gate if the repo does not have them yet.
   Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
   "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
-  triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
+  triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR, or to
+  set up git hooks on their own (that is prek-hooks).
 ---
 
 # maintenance-run
@@ -59,7 +60,11 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-new-deps.yml` to
   `.github/workflows/maintenance-new-deps.yml` (needs `scripts/maintenance-new-deps.py`)
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
-- pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` to `.pre-commit-config.yaml`
+- Git hooks -> run `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh"` (the
+  prek-hooks skill; needs `prek` on PATH). It assembles `.pre-commit-config.yaml` from fragments,
+  gitleaks included, and refuses with exit 4 if `.pre-commit-config.yaml` or `prek.toml` already
+  exists: that counts as an existing gate. Never pass `--force` in a bootstrap. Do not run its
+  suggested `prek run --all-files` either: reformatting the repo is not part of the bootstrap PR.
 
 List in the PR description which gates already existed and were therefore left untouched.
 

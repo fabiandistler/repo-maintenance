@@ -6,9 +6,10 @@
 # Origin: forge pass 2026-09-09, source material https://prek.j178.dev/
 # Decisions: air instead of styler (formatting without an R runtime), jarl on
 # commit, lintr on pre-push (needs system R), ruff + ty on the Python side,
-# the shellcheck-py and scop/shfmt hooks on the shell side (no Docker).
-# jarl added 2026-10-01 (forge pass, source material
-# https://jarl.etiennebacher.com/howto/precommit).
+# the shellcheck-py and scop/shfmt hooks on the shell side (no Docker),
+# gitleaks for every project type. jarl added 2026-10-01 (forge pass, source
+# material https://jarl.etiennebacher.com/howto/precommit). Moved from
+# fabiandistler/agents into the repo-maintenance plugin 2026-10-12 (#22).
 #
 # Closed loop:
 #   Measure:   Does .git/hooks/pre-commit exist in the repos, and does prek
@@ -31,8 +32,9 @@ usage() {
   cat <<'EOF'
 Usage: setup-hooks.sh [--builtin] [--force]
 Assembles .pre-commit-config.yaml from fragments/ for the detected project
-type (Python, R and/or Shell), then runs `prek update --cooldown-days 7` and
-`prek install`. Run from anywhere inside the target Git repo.
+type (Python, R and/or Shell) plus gitleaks, then runs
+`prek update --cooldown-days 7` and `prek install`. Run from anywhere inside
+the target Git repo.
   --builtin   generic hooks as prek builtins (no clone, no Python env; prek-only)
   --force     overwrite an existing .pre-commit-config.yaml / prek.toml
   -h, --help  this text
@@ -130,6 +132,7 @@ fi
   [[ $has_python -eq 1 ]] && cat "${FRAGMENTS}/python.yaml"
   [[ $has_r -eq 1 ]] && cat "${FRAGMENTS}/r.yaml"
   [[ $has_shell -eq 1 ]] && cat "${FRAGMENTS}/shell.yaml"
+  cat "${FRAGMENTS}/secrets.yaml"
 } >"$CONFIG"
 
 echo "Written: ${ROOT}/${CONFIG} (python=${has_python}, r=${has_r}, shell=${has_shell}, base=${BASE})"

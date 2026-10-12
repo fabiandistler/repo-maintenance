@@ -35,7 +35,7 @@ regularly finds nothing when CI is green only burns rotation slots.
 
 | Once planned as a job | Runs in CI instead |
 |---|---|
-| security-footguns | gitleaks, bandit, ruff default rules (`BLE001`, `S110`, `ASYNC`) + pre-commit |
+| security-footguns | gitleaks, bandit, ruff default rules (`BLE001`, `S110`, `ASYNC`) + prek hooks (gitleaks on commit) |
 | dead-code (local vars/imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
 | workflow security | zizmor (GitHub Actions) |
 | deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
