@@ -146,7 +146,7 @@ merged maintenance PR, the plugin is not earning its keep. At that point, replac
 manual checklist and uninstall it. A maintenance agent whose PRs go unmerged only creates
 noise.
 
-The Python EOL gate has its own review date: 2027-02-09. If it has not flagged or blocked a
+The Python EOL gate has its own review date: 2027-06-28. If it has not flagged or blocked a
 single `requires-python` / `.python-version` bump in any target repo by then, demote it to a
 line in the `deps-audit` catalog job or remove it.
 
