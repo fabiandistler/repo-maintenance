@@ -1,0 +1,44 @@
+# maintenance-python-eol - flags a Python project whose requires-python lower bound or
+# .python-version still admits an end-of-life interpreter (EOL table: endoflife.date).
+#
+# Why two modes, like maintenance-deps-audit: the EOL date passes while the repo stays
+# unchanged, so a blocking check on every PR would turn red for a reason the author did
+# not cause. On pull requests the paths filter makes red a consequence of what the author
+# touched, so it blocks. The weekly schedule catches the calendar drift and only reports
+# it (warning annotation + job summary) - when to drop the version is the owner's call.
+#
+# Separate from maintenance-gate on purpose: a paths filter there would also switch off
+# gitleaks, ruff and zizmor for every other PR.
+#
+# Block mode fails with exit 2 when endoflife.date is unreachable: a gate that checked
+# nothing must not pass. Re-run the job.
+#
+# Needs scripts/maintenance-python-eol.py (copied by the bootstrap run).
+#
+# Location: .github/workflows/maintenance-python-eol.yml
+name: maintenance-python-eol
+
+on:
+  pull_request:
+    paths: ["pyproject.toml", ".python-version"]
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-eol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # ubuntu-latest ships Python 3.12; the script uses only the standard library.
+      - name: Python end of life (blocking)
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/maintenance-python-eol.py --mode block
+      - name: Python end of life (report)
+        if: github.event_name != 'pull_request'
+        run: python3 scripts/maintenance-python-eol.py --mode report

@@ -1,0 +1,113 @@
+"""Offline tests for plugins/repo-maintenance/assets/maintenance-python-eol.py.
+
+Run: python3 -m unittest tests/test_python_eol.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "plugins/repo-maintenance/assets/maintenance-python-eol.py"
+)
+spec = importlib.util.spec_from_file_location("python_eol", SCRIPT)
+eol_mod = importlib.util.module_from_spec(spec)
+sys.modules["python_eol"] = eol_mod  # dataclasses resolve the module by name
+spec.loader.exec_module(eol_mod)
+
+EOL_FIXTURE = {
+    "result": {
+        "releases": [
+            {"name": "3.15", "isEol": False, "eolFrom": "2031-10-31"},
+            {"name": "3.11", "isEol": False, "eolFrom": "2027-10-31"},
+            {"name": "3.10", "isEol": True, "eolFrom": "2026-10-01"},
+            {"name": "3.9", "isEol": True, "eolFrom": "2025-10-31"},
+        ]
+    }
+}
+
+
+class LowerBound(unittest.TestCase):
+    def test_specifiers(self):
+        cases = {
+            ">=3.10": "3.10",
+            ">=3.11,<3.16": "3.11",
+            "~=3.10": "3.10",
+            "==3.11.*": "3.11",
+            ">3.9": "3.9",
+            ">=3.9, !=3.10.*": "3.9",
+            "<3.14": None,
+        }
+        for spec_str, expected in cases.items():
+            with self.subTest(spec=spec_str):
+                self.assertEqual(eol_mod.lower_bound(spec_str), expected)
+
+
+class Run(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.data = self.root / "eol.json"
+        self.data.write_text(json.dumps(EOL_FIXTURE), encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_script(self, mode: str, data: str | None = None) -> tuple[int, str]:
+        out = StringIO()
+        with redirect_stdout(out):
+            code = eol_mod.main(
+                ["--mode", mode, "--root", str(self.root), "--eol-data", data or str(self.data)]
+            )
+        return code, out.getvalue()
+
+    def write_pyproject(self, requires: str) -> None:
+        (self.root / "pyproject.toml").write_text(
+            f'[project]\nname = "x"\nrequires-python = "{requires}"\n', encoding="utf-8"
+        )
+
+    def test_eol_lower_bound_blocks(self):
+        self.write_pyproject(">=3.10")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=pyproject.toml,line=3::", out)
+
+    def test_eol_lower_bound_reports_without_failing(self):
+        self.write_pyproject(">=3.10")
+        code, out = self.run_script("report")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning file=pyproject.toml", out)
+
+    def test_supported_lower_bound_passes(self):
+        self.write_pyproject(">=3.11")
+        code, _ = self.run_script("block")
+        self.assertEqual(code, 0)
+
+    def test_python_version_pin(self):
+        (self.root / ".python-version").write_text("cpython-3.9.18\n3.15\n", encoding="utf-8")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("file=.python-version,line=1", out)
+        self.assertNotIn("line=2", out)
+
+    def test_no_python_files_passes(self):
+        code, _ = self.run_script("block")
+        self.assertEqual(code, 0)
+
+    def test_unreadable_table_fails_block_mode_only(self):
+        self.write_pyproject(">=3.10")
+        missing = str(self.root / "missing.json")
+        self.assertEqual(self.run_script("block", missing)[0], 2)
+        self.assertEqual(self.run_script("report", missing)[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

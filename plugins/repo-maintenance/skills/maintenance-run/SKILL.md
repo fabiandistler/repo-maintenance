@@ -23,7 +23,7 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 
 | Layer | Who | Examples |
 |---|---|---|
-| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr object_usage, zizmor, uv audit |
+| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr object_usage, zizmor, uv audit, Python EOL |
 | CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit (no uv.lock), vulture, grep candidates |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
@@ -49,6 +49,9 @@ chmod +x scripts/maintenance-scan.sh
 # Only with GitHub Actions and pyproject.toml / requirements.txt / DESCRIPTION:
 cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-new-deps.py" scripts/
 chmod +x scripts/maintenance-new-deps.py
+# Only with GitHub Actions and pyproject.toml / .python-version:
+cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-python-eol.py" scripts/
+chmod +x scripts/maintenance-python-eol.py
 ```
 
 Add the CI gate, but only what is missing - never overwrite existing gates:
@@ -59,6 +62,9 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
 - GitHub Actions + `pyproject.toml` / `requirements.txt` / `DESCRIPTION` ->
   `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-new-deps.yml` to
   `.github/workflows/maintenance-new-deps.yml` (needs `scripts/maintenance-new-deps.py`)
+- GitHub Actions + `pyproject.toml` / `.python-version` ->
+  `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-python-eol.yml` to
+  `.github/workflows/maintenance-python-eol.yml` (needs `scripts/maintenance-python-eol.py`)
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
 - Git hooks -> run `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
   (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included.
