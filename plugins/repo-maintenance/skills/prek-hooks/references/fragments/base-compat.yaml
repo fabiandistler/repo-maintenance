@@ -1,0 +1,14 @@
+# Base: generic hooks via pre-commit/pre-commit-hooks.
+# prek recognizes this repo URL and runs its Rust implementation instead
+# (automatic fast path). The config still runs under the original pre-commit.
+# Cost: prek clones the repo anyway and creates a Python venv as a fallback.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+      - id: check-merge-conflict

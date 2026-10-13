@@ -10,7 +10,7 @@
     {
       "name": "repo-maintenance",
       "source": "./plugins/repo-maintenance",
-      "description": "Maintenance runs for repos: exactly one due job per run from a MAINTENANCE.md catalog, delivered as a report or a small PR."
+      "description": "Maintenance runs for repos: exactly one due job per run from a MAINTENANCE.md catalog, delivered as a report or a small PR. Plus prek git hook setup from pinned fragments."
     }
   ]
 }

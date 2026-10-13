@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Acceptance test for the prek-hooks skill (issue #22): bootstraps hooks in a
+# temp R repo and a temp Python repo and checks the generated config and the
+# installed hook types. Needs git, prek and network access (prek update).
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: tests/test-setup-hooks.sh
+Bootstraps prek hooks in temp R and Python repos with the prek-hooks setup
+script and checks the generated config and installed hooks.
+Needs git, prek and network access (prek update). Takes no arguments.
+Exit codes:
+  0  all checks passed
+  1  at least one check failed
+  2  unknown argument
+  3  environment: git or prek not on PATH
+EOF
+}
+
+case "${1:-}" in
+  "") ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "Unknown argument: $1 (see --help)" >&2
+    exit 2
+    ;;
+esac
+
+for tool in git prek; do
+  command -v "$tool" >/dev/null 2>&1 || {
+    echo "$tool not on PATH." >&2
+    exit 3
+  }
+done
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PLUGIN="${REPO_ROOT}/plugins/repo-maintenance"
+SETUP="${PLUGIN}/skills/prek-hooks/references/setup-hooks.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+failures=0
+
+check() {
+  local label="$1"
+  shift
+  if "$@"; then
+    echo "ok   - $label"
+  else
+    echo "FAIL - $label" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+new_repo() {
+  local dir="$1"
+  shift
+  mkdir -p "$dir"
+  git -C "$dir" init -q
+  git -C "$dir" config user.email test@example.com
+  git -C "$dir" config user.name test
+  for spec in "$@"; do
+    mkdir -p "$dir/$(dirname "$spec")"
+    echo "# ${spec}" >"$dir/$spec"
+  done
+  git -C "$dir" add -A
+  git -C "$dir" commit -qm init
+}
+
+# The gitleaks rev must come from `prek update`, so it has to be a tag, not empty.
+has_gitleaks_rev() {
+  grep -A1 'repo: https://github.com/gitleaks/gitleaks' "$1" | grep -Eq 'rev: v[0-9]+\.'
+}
+
+check "no static pre-commit config shipped under plugins/" \
+  bash -c "! find '$PLUGIN' -name 'pre-commit-config.yaml' | grep -q ."
+check "setup script is executable" test -x "$SETUP"
+
+R_REPO="${WORK}/r-repo"
+new_repo "$R_REPO" DESCRIPTION R/hello.R
+check "R repo: setup exits 0" bash -c "cd '$R_REPO' && '$SETUP' >/dev/null"
+check "R repo: config includes gitleaks with a real rev" has_gitleaks_rev "$R_REPO/.pre-commit-config.yaml"
+check "R repo: config includes lintr" grep -q 'id: lintr' "$R_REPO/.pre-commit-config.yaml"
+check "R repo: pre-commit hook installed" test -f "$R_REPO/.git/hooks/pre-commit"
+check "R repo: pre-push hook installed" test -f "$R_REPO/.git/hooks/pre-push"
+set +e
+(cd "$R_REPO" && "$SETUP" >/dev/null 2>&1)
+rerun_status=$?
+set -e
+check "R repo: existing config is never overwritten (exit 4)" test "$rerun_status" -eq 4
+
+PY_REPO="${WORK}/py-repo"
+new_repo "$PY_REPO" pyproject.toml src/pkg/__init__.py
+check "Python repo: setup exits 0" bash -c "cd '$PY_REPO' && '$SETUP' >/dev/null"
+check "Python repo: config includes gitleaks with a real rev" has_gitleaks_rev "$PY_REPO/.pre-commit-config.yaml"
+check "Python repo: config includes ruff" grep -q 'id: ruff-check' "$PY_REPO/.pre-commit-config.yaml"
+check "Python repo: pre-commit hook installed" test -f "$PY_REPO/.git/hooks/pre-commit"
+check "Python repo: no pre-push hook" test ! -e "$PY_REPO/.git/hooks/pre-push"
+
+# The maintenance-run bootstrap writes the config without installing hooks,
+# so the bootstrap commit itself does not run them.
+BOOT_REPO="${WORK}/bootstrap-repo"
+new_repo "$BOOT_REPO" pyproject.toml
+check "--no-install: setup exits 0" bash -c "cd '$BOOT_REPO' && '$SETUP' --no-install >/dev/null"
+check "--no-install: config includes gitleaks" has_gitleaks_rev "$BOOT_REPO/.pre-commit-config.yaml"
+check "--no-install: no pre-commit hook installed" test ! -e "$BOOT_REPO/.git/hooks/pre-commit"
+
+if [[ $failures -gt 0 ]]; then
+  echo "${failures} check(s) failed." >&2
+  exit 1
+fi
+echo "All checks passed."

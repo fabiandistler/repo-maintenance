@@ -1,7 +1,7 @@
 {
   "name": "repo-maintenance",
-  "version": "0.3.0",
-  "description": "Maintenance runs for repos: exactly one due job per run from a MAINTENANCE.md catalog, delivered as a report or a small PR.",
+  "version": "0.4.0",
+  "description": "Maintenance runs for repos: exactly one due job per run from a MAINTENANCE.md catalog, delivered as a report or a small PR. Plus prek git hook setup from pinned fragments.",
   "author": { "name": "Fabian Distler" },
   "keywords": ["maintenance", "repo-hygiene", "r", "python", "scheduled"],
   "license": "MIT"

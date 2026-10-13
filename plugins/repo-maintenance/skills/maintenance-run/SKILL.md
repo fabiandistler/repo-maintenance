@@ -8,6 +8,7 @@ description: >-
   Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
   "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
   triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
+  Setting up git hooks on their own is prek-hooks.
 ---
 
 # maintenance-run
@@ -59,7 +60,13 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-new-deps.yml` to
   `.github/workflows/maintenance-new-deps.yml` (needs `scripts/maintenance-new-deps.py`)
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
-- pre-commit -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/pre-commit-config.yaml` to `.pre-commit-config.yaml`
+- Git hooks -> run `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
+  (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included.
+  `--no-install` keeps the new hooks out of the bootstrap commit; installing them is the repo
+  owner's call. Never pass `--force`. Branch on the exit code from its `--help`: an existing
+  hook config counts as an existing gate; a missing `prek` or no detected language means no
+  hook config, listed as such in the PR. Do not run `prek run --all-files`: reformatting the
+  repo is not part of the bootstrap PR.
 
 List in the PR description which gates already existed and were therefore left untouched.
 

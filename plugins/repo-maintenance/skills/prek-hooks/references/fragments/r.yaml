@@ -1,0 +1,26 @@
+
+  # R formatting via air. Single binary, needs neither R nor renv.
+  # Formats only .R/.r; since air 0.9, .qmd and default excludes such as
+  # cpp11.R are skipped even when the hook passes them.
+  - repo: https://github.com/posit-dev/air-pre-commit
+    rev: 0.11.0
+    hooks:
+      - id: air-format
+
+  # Fast R linting via jarl on commit. Rust binary built on air, needs no R
+  # and no renv. The hook is language: python and installs jarl once into a
+  # hook venv. Also checks .Rmd/.qmd. Covers only part of lintr's rules (no
+  # semantic analysis, no formatting rules; air handles formatting).
+  - repo: https://github.com/etiennebacher/jarl-pre-commit
+    rev: 0.6.0
+    hooks:
+      - id: jarl-check
+
+  # Full R linting via lintr, only on push: needs a system Rscript and
+  # restores a renv environment, the slow part of the setup. Catches what
+  # jarl does not cover (yet). For lintr on commit, remove the stages line.
+  - repo: https://github.com/lorenzwalthert/precommit
+    rev: v0.4.3.9032
+    hooks:
+      - id: lintr
+        stages: [pre-push]
