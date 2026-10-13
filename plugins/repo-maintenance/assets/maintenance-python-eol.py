@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""maintenance-python-eol - flag a Python project that still admits an end-of-life interpreter.
+
+When a Python minor version reaches end of life, nothing in the repo changes, so nothing
+turns red: `requires-python = ">=3.10"` stays valid, `.python-version` keeps pinning 3.10,
+and the drift only surfaces when a dependency drops the old version. This check reads both
+and compares their minor versions against the release table on endoflife.date.
+
+Checked:
+
+- `[project].requires-python` in pyproject.toml: its LOWER bound (`>=`, `>`, `~=`, `==`).
+  An upper bound is not checked - "newest Python missing from the CI matrix" is a
+  different question with its own false positives.
+- `.python-version` in the repo root: every pinned version (uv / pyenv format,
+  `cpython-` prefix allowed).
+
+Not checked: the CI matrix, `tox.ini`, `noxfile.py`, Dockerfiles, `runtime.txt`.
+
+Exit codes:
+  0  no finding, or --mode report (findings become warning annotations)
+  1  --mode block and at least one finding
+  2  bad arguments, or --mode block and the EOL table could not be loaded
+     (fail loudly instead of passing a gate that checked nothing - re-run the job)
+
+Source: forge pass 2026-10-13 on Simon Willison's newsletter of 2026-10-12
+("Hello Python 3.15, goodbye 3.10"), approved as candidate 3.
+Part of: plugin `repo-maintenance`; run by the workflow `maintenance-python-eol`.
+
+Usage:   scripts/maintenance-python-eol.py [--mode block|report] [--eol-data <file.json>]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import tomllib
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+EOL_URL = "https://endoflife.date/api/v1/products/python"
+TIMEOUT_S = 20
+
+# A specifier that sets a lower bound. `<`, `<=` and `!=` do not.
+LOWER_BOUND_RE = re.compile(r"(>=|~=|==|>)\s*(\d+)\.(\d+)")
+VERSION_RE = re.compile(r"^(?:cpython-)?(\d+)\.(\d+)")
+
+
+@dataclass(frozen=True)
+class Finding:
+    file: str
+    line: int
+    version: str
+    eol_from: str
+    detail: str
+
+
+def load_eol_table(path: str | None) -> dict[str, str]:
+    """Map minor version ("3.10") to its EOL date for every release marked EOL."""
+    if path:
+        raw = Path(path).read_text(encoding="utf-8")
+    else:
+        # Fixed https URL, no user input: bandit B310 does not apply.
+        req = urllib.request.Request(EOL_URL, headers={"User-Agent": "maintenance-python-eol"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
+            raw = resp.read().decode("utf-8")
+    releases = json.loads(raw)["result"]["releases"]
+    return {r["name"]: r.get("eolFrom") or "?" for r in releases if r.get("isEol")}
+
+
+def lower_bound(spec: str) -> str | None:
+    """Lowest minor version admitted by a requires-python specifier, or None."""
+    bounds = [(int(major), int(minor)) for _, major, minor in LOWER_BOUND_RE.findall(spec)]
+    if not bounds:
+        return None
+    major, minor = min(bounds)
+    return f"{major}.{minor}"
+
+
+def line_of(text: str, needle: str) -> int:
+    for i, line in enumerate(text.splitlines(), start=1):
+        if needle in line:
+            return i
+    return 1
+
+
+def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
+    path = root / "pyproject.toml"
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8")
+    spec = tomllib.loads(text).get("project", {}).get("requires-python")
+    if not spec:
+        return []
+    bound = lower_bound(spec)
+    if bound is None or bound not in eol:
+        return []
+    return [
+        Finding(
+            file="pyproject.toml",
+            line=line_of(text, "requires-python"),
+            version=bound,
+            eol_from=eol[bound],
+            detail=f'requires-python = "{spec}" still admits Python {bound}',
+        )
+    ]
+
+
+def check_python_version(root: Path, eol: dict[str, str]) -> list[Finding]:
+    path = root / ".python-version"
+    if not path.is_file():
+        return []
+    findings = []
+    for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        m = VERSION_RE.match(line.strip())
+        if not m:
+            continue
+        minor = f"{m.group(1)}.{m.group(2)}"
+        if minor in eol:
+            findings.append(
+                Finding(
+                    file=".python-version",
+                    line=i,
+                    version=minor,
+                    eol_from=eol[minor],
+                    detail=f"pins Python {line.strip()}",
+                )
+            )
+    return findings
+
+
+def write_summary(findings: list[Finding], mode: str) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    lines = ["## Python end of life", ""]
+    if not findings:
+        lines.append("No end-of-life Python version admitted.")
+    else:
+        lines += ["| File | Finding | EOL since |", "|---|---|---|"]
+        lines += [f"| `{f.file}:{f.line}` | {f.detail} | {f.eol_from} |" for f in findings]
+        lines += ["", f"Mode: `{mode}`. Raise the lower bound to the oldest supported version."]
+    with open(summary, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--mode", choices=("block", "report"), default="report")
+    ap.add_argument("--eol-data", help="local copy of the endoflife.date JSON (tests, offline)")
+    ap.add_argument("--root", default=".", help="repo root (default: current directory)")
+    args = ap.parse_args(argv)
+
+    try:
+        eol = load_eol_table(args.eol_data)
+    except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as exc:
+        level = "error" if args.mode == "block" else "warning"
+        print(
+            f"::{level}::maintenance-python-eol: EOL table not loaded ({exc}). Nothing was checked."
+        )
+        return 2 if args.mode == "block" else 0
+
+    root = Path(args.root)
+    findings = check_pyproject(root, eol) + check_python_version(root, eol)
+
+    level = "error" if args.mode == "block" else "warning"
+    for f in findings:
+        print(f"::{level} file={f.file},line={f.line}::{f.detail} - end of life since {f.eol_from}")
+    if not findings:
+        print("No end-of-life Python version admitted.")
+    write_summary(findings, args.mode)
+
+    return 1 if findings and args.mode == "block" else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

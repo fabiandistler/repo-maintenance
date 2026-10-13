@@ -37,6 +37,7 @@ In the target repo, start from a clean working tree on the default branch, then 
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
+  `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
   and, for uv projects, `maintenance-deps-audit`.
 - `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, plus formatters and linters
   for the detected languages), unless the repo already has a hook config.
@@ -74,7 +75,7 @@ A job belongs in the catalog only if a question is still open after the tools ha
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit (no `uv.lock`), vulture, grep candidates |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
@@ -98,6 +99,12 @@ releases. It never fails the PR: whether a young package is legitimate is judgme
 weekly scheduled run only reports. Advisories keep arriving for an unchanged lockfile, so a
 blocking scan on every PR would turn red for reasons the author did not cause. The catalog
 job triages that weekly report.
+
+`maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
+`.python-version` pin that still admits an end-of-life Python (table: endoflife.date). It blocks
+a PR that touches either file; the weekly scheduled run only reports, because the EOL date
+passes while the repo stays unchanged. If endoflife.date is unreachable, the blocking mode
+fails instead of passing a gate that checked nothing.
 
 ## Job catalog
 
@@ -128,7 +135,8 @@ plugins/repo-maintenance/
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
-  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps), Azure Pipelines
+  assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
+  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
 ```
 
 ## Sunset condition
@@ -137,6 +145,10 @@ Review date: 2026-12-01. If there have been fewer than four runs by then, or not
 merged maintenance PR, the plugin is not earning its keep. At that point, replace it with a
 manual checklist and uninstall it. A maintenance agent whose PRs go unmerged only creates
 noise.
+
+The Python EOL gate has its own review date: 2027-06-28. If it has not flagged or blocked a
+single `requires-python` / `.python-version` bump in any target repo by then, demote it to a
+line in the `deps-audit` catalog job or remove it.
 
 The zizmor job has its own review date: 2027-03-01. If it has not produced a single finding
 in any target repo by then, raise it to `persona: pedantic` or remove it.
