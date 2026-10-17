@@ -11,7 +11,8 @@ a tool leaves open, such as "will this dependency update break me?"
 
 ## Quick start
 
-Requires the Claude Code CLI, plus `git` and an authenticated `gh` in the target repo.
+Requires the Claude Code CLI, plus `git` and either the GitHub MCP tools or an authenticated
+`gh` for the target repo.
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance

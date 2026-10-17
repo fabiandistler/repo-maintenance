@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live as GitHub issues (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues (via the GitHub MCP tools, or the `gh` CLI where the session has none). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
