@@ -37,10 +37,34 @@ CI rule instead.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, no code changes.
 3. `MAINTENANCE.md` exists. If not: bootstrap (see below) and STOP THERE.
+4. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
+   no branch pushed, no PR, no file changed. Report one line instead of the step 6 block:
+   `Aborted: open maintenance PR check failed - <reason>`.
+
+## Open maintenance PR check
+
+Operation: list the repo's open PRs whose head branch starts with `maintenance/`. The job of
+such a PR is its branch name between `maintenance/` and the trailing `-<YYYY-MM-DD>`.
+
+Use the GitHub MCP tools if the session has them; otherwise `gh api` against the REST
+pulls endpoint (`gh` fills `{owner}/{repo}` from the clone's remote):
+
+```bash
+gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" \
+  --jq '.[] | select(.head.ref | startswith("maintenance/")) | .head.ref'
+```
+
+- Follow every page, with the MCP tools too. The default page size cuts the list short.
+- Filter on the head ref yourself; REST pull listing does not take GitHub's search syntax.
+- Avoid `gh pr list`: it is GraphQL-backed and fails with HTTP 403 in sessions where
+  GitHub's GraphQL endpoint is blocked.
+- An empty list counts only from a call that succeeded on every page. An error, a 403,
+  missing auth, or a page not fetched means the check failed, never "no open PRs".
 
 ## Bootstrap (only if MAINTENANCE.md is missing)
 
 Branch `maintenance/init-<YYYY-MM-DD>`, one PR, then stop. Catalog setup is not a maintenance run.
+Open the PR the same way as in step 5.
 
 ```bash
 cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
@@ -97,8 +121,8 @@ score = (today - last_run) / cooldown_days
 - `last_run = -` -> score is infinite.
 - Highest score wins, ties go to catalog order.
 - Score < 1 -> not due.
-- Skip jobs with an open maintenance PR:
-  `gh pr list --state open --search "head:maintenance/"`. They count as in progress.
+- Skip jobs with an open maintenance PR (run the open maintenance PR check). They count as
+  in progress.
 - No job due -> report that and stop. A run with no due job is a successful run,
   not a reason to go looking for something.
 
@@ -128,7 +152,22 @@ the baseline. Any difference -> discard the change and deliver the finding as a 
 
 ## Step 5 - PR and status update
 
-Branch `maintenance/<job>-<YYYY-MM-DD>`, one PR, also for report-only jobs. Contents:
+Re-run the open maintenance PR check immediately before pushing the branch, not only in
+step 1: another run or a person may have opened a PR for this job since. If it now lists one
+for this job, or the check fails, abort with no side effect and one report line naming the
+reason (`Aborted: open maintenance PR for <job> appeared during the run` or the precondition 4
+line).
+
+Branch `maintenance/<job>-<YYYY-MM-DD>`, one PR, also for report-only jobs. Open the PR: use
+the GitHub MCP tools if the session has them; otherwise `gh api` against the REST endpoint
+(`gh pr create` is GraphQL-backed and fails where GraphQL is blocked):
+
+```bash
+gh api --method POST "repos/{owner}/{repo}/pulls" \
+  -f head="<branch>" -f base="<default branch>" -f title="<title>" -F body=@<body file>
+```
+
+Contents:
 
 1. The change, or the report under `maintenance/reports/<YYYY-MM-DD>-<job>.md`
 2. Update of MAINTENANCE.md: the job's `Last run`, the status block, a row in the run history

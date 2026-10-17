@@ -11,8 +11,10 @@ infrastructure, keeps every diff under 300 lines, and never commits to the defau
 
 Requirements:
 
-- `git` and `gh`, authenticated for the target repo. `gh` opens PRs and detects open
-  maintenance PRs.
+- `git`, plus the GitHub MCP tools or `gh` authenticated for the target repo. They open PRs
+  and detect open maintenance PRs; `gh` is used through `gh api` (REST), so it also works
+  where GitHub's GraphQL endpoint is blocked. A run that cannot list open maintenance PRs
+  aborts without a PR.
 - R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.12+), `pip-audit` (projects without
   `uv.lock`), `ruff`, `vulture`, and `bandit`.
