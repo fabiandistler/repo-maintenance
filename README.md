@@ -35,8 +35,9 @@ Details, the job catalog, and requirements: [plugin README](plugins/repo-mainten
 | `docs/agents/` | Conventions for coding agents working on this repo (issues, labels, domain docs) |
 | `MAINTENANCE.md` | This repo's own maintenance catalog: job table, baseline, run history |
 | `scripts/maintenance-scan.sh` | Symlink to the plugin's scanner, so runs here use the scanner this repo ships |
+| `scripts/maintenance-baseline.sh` | This repo's baseline checks with pinned tool versions, run by maintenance runs and CI |
 | `maintenance/reports/` | Reports from report-only maintenance runs on this repo |
-| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo |
+| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline |
 
 ## Contributing
 
