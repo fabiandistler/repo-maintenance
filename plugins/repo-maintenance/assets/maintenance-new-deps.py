@@ -36,12 +36,11 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
+import tomllib
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-
-import tomllib
 
 PYPI_URL = "https://pypi.org/pypi/{name}/json"
 CRAN_DESCRIPTION_URL = "https://cloud.r-project.org/web/packages/{name}/DESCRIPTION"
@@ -246,7 +245,7 @@ def check_pypi(name: str) -> Result:
     data = json.loads(body)
     uploads = {
         version: [
-            dt.datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00"))
+            dt.datetime.fromisoformat(f["upload_time_iso_8601"])
             for f in files
         ]
         for version, files in data.get("releases", {}).items()
@@ -354,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    today = dt.datetime.now(dt.timezone.utc).date()
+    today = dt.datetime.now(dt.UTC).date()
     results = [check_pypi(n) for n in sorted(new_python_deps(args.base))]
     r_new, r_remote = new_r_deps(args.base)
     for name in sorted(r_new):

@@ -14,7 +14,7 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 | Last run | 2026-10-18 |
 | Last job | `error-edges` (PR pending merge) |
 | Next due job | `deps-audit` (due since 2026-10-15) |
-| Baseline status | **red**, 2026-10-18, 5/6, ruff 0.17.1: `ruff check .` fails (3 findings in `maintenance-new-deps.py`: I001, FURB162, UP017) - report jobs only until fixed (see *Baseline*) |
+| Baseline status | green, 2026-10-20, 6/6, ruff 0.17.1 (fixed in #28) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
