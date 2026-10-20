@@ -16,7 +16,7 @@ Requirements:
   where GitHub's GraphQL endpoint is blocked. A run that cannot list open maintenance PRs
   aborts without a PR.
 - R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
-- Python projects: `uv` / `uvx` for `uv audit` (uv 0.12+), `pip-audit` (projects without
+- Python projects: `uv` / `uvx` for `uv audit` (uv 0.11.22+, the first release with SARIF output), `pip-audit` (projects without
   `uv.lock`), `ruff`, `vulture`, and `bandit`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
