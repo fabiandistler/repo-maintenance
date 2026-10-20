@@ -14,7 +14,7 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 | Last run | 2026-10-20 |
 | Last job | `test-flakiness` (PR pending merge) |
 | Next due job | `perf-quickwins` (never run) |
-| Baseline status | green, 2026-10-20, 6/6, ruff 0.17.1 (fixed in #28) |
+| Baseline status | green, 2026-10-20, 7/7, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -52,18 +52,15 @@ regularly finds nothing when CI is green only burns rotation slots.
 Captured before the run and reproduced identically afterwards:
 
 ```bash
-A=plugins/repo-maintenance/assets
-uvx ruff@latest check .
-uvx --from shellcheck-py shellcheck -S warning $A/maintenance-scan.sh
-python3 -m py_compile $A/maintenance-new-deps.py
-uvx zizmor --offline --persona=regular --min-severity=medium $A/ci/github-*.yml
-uvx --from actionlint-py actionlint $A/ci/github-*.yml
-python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-python3 -m unittest tests/test_python_eol.py
+scripts/maintenance-baseline.sh
 ```
 
-Seven checks. Record the ruff version the baseline resolved to and reproduce with that exact
-`ruff@X.Y.Z`. `zizmor --offline` because online audits need a GitHub token.
+Seven checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
+zizmor and actionlint on the shipped gates, the two manifests as JSON, and
+`tests/test_python_eol.py`. The script pins every tool version, so a tool release cannot turn
+the baseline red without a code change. The `baseline` job in `maintenance-gate` runs the
+same script on every PR. Record the summary line (`baseline: N/7 passed`) in the status block.
+`zizmor --offline` because online audits need a GitHub token.
 
 `scripts/maintenance-scan.sh` is a symlink to `plugins/repo-maintenance/assets/maintenance-scan.sh`,
 so the scanner the runs use is always the one this repo ships.
