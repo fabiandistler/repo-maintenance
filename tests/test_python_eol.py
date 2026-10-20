@@ -45,6 +45,7 @@ class LowerBound(unittest.TestCase):
             ">3.9": "3.9",
             ">=3.9, !=3.10.*": "3.9",
             "<3.14": None,
+            ">=3": "3.0",
         }
         for spec_str, expected in cases.items():
             with self.subTest(spec=spec_str):
@@ -101,6 +102,32 @@ class Run(unittest.TestCase):
     def test_no_python_files_passes(self):
         code, _ = self.run_script("block")
         self.assertEqual(code, 0)
+
+    def test_bare_major_lower_bound_blocks(self):
+        self.write_pyproject(">=3")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("still admits Python 3.10", out)
+
+    def test_no_lower_bound_blocks(self):
+        self.write_pyproject("<3.16")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("still admits Python 3.10", out)
+
+    def test_bound_below_table_blocks(self):
+        self.write_pyproject(">=3.4")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("still admits Python 3.10", out)
+
+    def test_table_without_eol_entries_fails_block_mode(self):
+        self.write_pyproject(">=3.10")
+        empty = self.root / "empty.json"
+        empty.write_text(json.dumps({"result": {"releases": []}}), encoding="utf-8")
+        code, out = self.run_script("block", str(empty))
+        self.assertEqual(code, 2)
+        self.assertIn("Nothing was checked", out)
 
     def test_unreadable_table_fails_block_mode_only(self):
         self.write_pyproject(">=3.10")
