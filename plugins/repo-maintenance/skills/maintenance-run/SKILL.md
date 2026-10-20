@@ -181,6 +181,24 @@ the skip rule in step 1 catches the PR that is left lying around.
 PR description: job, findings with evidence, what was changed and what deliberately was not,
 baseline status before/after, diff lines.
 
+## Step 5b - One issue per actionable report finding
+
+A report nobody acts on is noise. After the PR is open, file each report finding whose
+proposal changes code, config or a gate as its own issue. Findings that conclude "leave as
+is" or "no fix needed" get none.
+
+- Title: the finding's heading. Body: where, evidence, proposal, and a link to the report in
+  the PR (`maintenance/reports/<YYYY-MM-DD>-<job>.md`).
+- Label `needs-triage` if the repo has it. Fixing the finding is not part of this run.
+- Duplicate check immediately before each create, not once at the start: search open issues
+  for the finding's file and heading. A match gets no new issue; name it in the PR instead.
+- If the search or the create fails, stop filing, keep the issues already created, and list
+  the remaining findings under *Not filed* in the PR description. The run still counts.
+- Then update the PR description: one line per finding with its issue number, the matching
+  existing issue, or *Not filed*.
+
+Change jobs do not file issues: their findings are in the diff.
+
 ## Step 6 - Report completion
 
 Exactly these five lines:
@@ -188,7 +206,7 @@ Exactly these five lines:
 ```
 Job:       <name> (score <x.xx>, cooldown <n>d)
 Skipped:   <jobs with an open PR or score < 1>
-Result:    <n findings, m of them in the PR>
+Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
@@ -198,6 +216,7 @@ Next job:  <name> (due from <date>)
 - Several jobs per run.
 - Change behavior to fix a finding.
 - Report findings without evidence.
+- Fix a report finding in the same run. It becomes an issue (step 5b).
 - Rebuild scanners that already run in the CI gate.
 - Commit to the default branch.
 

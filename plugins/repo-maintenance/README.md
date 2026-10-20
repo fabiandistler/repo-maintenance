@@ -3,6 +3,8 @@
 Maintenance runs for R and Python repos. Each run of `/maintenance-run` executes exactly
 one due job from the `MAINTENANCE.md` catalog in the target repo and opens one pull request
 on `maintenance/<job>-<YYYY-MM-DD>`, containing either a small change or a report.
+Report findings that call for a change are filed as one issue each, so they do not stay
+buried in the report.
 
 The plugin never changes behavior. It edits only docs, dead exports, and test
 infrastructure, keeps every diff under 300 lines, and never commits to the default branch.
@@ -49,7 +51,7 @@ In the target repo, start from a clean working tree on the default branch, then 
 ```
 Job:       <name> (score <x.xx>, cooldown <n>d)
 Skipped:   <jobs with an open PR or score < 1>
-Result:    <n findings, m of them in the PR>
+Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
