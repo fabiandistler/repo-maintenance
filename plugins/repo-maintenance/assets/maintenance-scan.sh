@@ -47,7 +47,7 @@ deps-audit)
       hdr "R: oysteR::audit_description()  [Sonatype OSS Index]"
       Rscript -e 'if (!requireNamespace("oysteR", quietly = TRUE)) { cat("oysteR not installed\n"); quit(status = 0) }
                   res <- try(oysteR::audit_description(dir = "."), silent = TRUE)
-                  if (inherits(res, "try-error")) cat("oysteR failed\n") else print(res)'
+                  if (inherits(res, "try-error")) cat("oysteR failed:", conditionMessage(attr(res, "condition")), "\n") else print(res)'
 
       hdr "R: outdated packages (old.packages)"
       Rscript -e 'op <- old.packages(); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])'
