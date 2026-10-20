@@ -59,9 +59,10 @@ python3 -m py_compile $A/maintenance-new-deps.py
 uvx zizmor --offline --persona=regular --min-severity=medium $A/ci/github-*.yml
 uvx --from actionlint-py actionlint $A/ci/github-*.yml
 python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
+python3 -m unittest tests/test_python_eol.py
 ```
 
-Six checks. Record the ruff version the baseline resolved to and reproduce with that exact
+Seven checks. Record the ruff version the baseline resolved to and reproduce with that exact
 `ruff@X.Y.Z`. `zizmor --offline` because online audits need a GitHub token.
 
 `scripts/maintenance-scan.sh` is a symlink to `plugins/repo-maintenance/assets/maintenance-scan.sh`,
@@ -115,7 +116,7 @@ The catalog-relevant analogues in this repository are:
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh` and `maintenance-new-deps.py` paths that turn a failure into an empty result |
-| `test-flakiness` | none: there are no tests. Report "no tooling coverage" |
+| `test-flakiness` | `tests/test_python_eol.py` (offline unittest, part of the baseline) and `tests/test-setup-hooks.sh` (acceptance test, needs `prek` and network, so not in the baseline) |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 
