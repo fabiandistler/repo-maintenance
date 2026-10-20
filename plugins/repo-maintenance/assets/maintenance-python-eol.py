@@ -9,6 +9,7 @@ and compares their minor versions against the release table on endoflife.date.
 Checked:
 
 - `[project].requires-python` in pyproject.toml: its LOWER bound (`>=`, `>`, `~=`, `==`).
+  Flagged when any EOL version lies at or above it; no lower bound admits every version.
   An upper bound is not checked - "newest Python missing from the CI matrix" is a
   different question with its own false positives.
 - `.python-version` in the repo root: every pinned version (uv / pyenv format,
@@ -45,8 +46,9 @@ from pathlib import Path
 EOL_URL = "https://endoflife.date/api/v1/products/python"
 TIMEOUT_S = 20
 
-# A specifier that sets a lower bound. `<`, `<=` and `!=` do not.
-LOWER_BOUND_RE = re.compile(r"(>=|~=|==|>)\s*(\d+)\.(\d+)")
+# A specifier that sets a lower bound. `<`, `<=` and `!=` do not. A bare major
+# (`>=3`) counts as minor 0.
+LOWER_BOUND_RE = re.compile(r"(>=|~=|==|>)\s*(\d+)(?:\.(\d+))?")
 VERSION_RE = re.compile(r"^(?:cpython-)?(\d+)\.(\d+)")
 
 
@@ -69,16 +71,32 @@ def load_eol_table(path: str | None) -> dict[str, str]:
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
             raw = resp.read().decode("utf-8")
     releases = json.loads(raw)["result"]["releases"]
-    return {r["name"]: r.get("eolFrom") or "?" for r in releases if r.get("isEol")}
+    eol = {r["name"]: r.get("eolFrom") or "?" for r in releases if r.get("isEol")}
+    if not eol:
+        # The real table always has EOL releases; none means the format changed.
+        raise ValueError("no release marked EOL")
+    return eol
 
 
 def lower_bound(spec: str) -> str | None:
     """Lowest minor version admitted by a requires-python specifier, or None."""
-    bounds = [(int(major), int(minor)) for _, major, minor in LOWER_BOUND_RE.findall(spec)]
+    bounds = [(int(major), int(minor or 0)) for _, major, minor in LOWER_BOUND_RE.findall(spec)]
     if not bounds:
         return None
     major, minor = min(bounds)
     return f"{major}.{minor}"
+
+
+def minor_key(version: str) -> tuple[int, int]:
+    major, minor = version.split(".")[:2]
+    return int(major), int(minor)
+
+
+def newest_admitted_eol(bound: str | None, eol: dict[str, str]) -> str | None:
+    """Newest EOL minor version at or above the lower bound. No bound admits every version."""
+    floor = minor_key(bound) if bound else (0, 0)
+    admitted = [v for v in eol if minor_key(v) >= floor]
+    return max(admitted, key=minor_key) if admitted else None
 
 
 def line_of(text: str, needle: str) -> int:
@@ -96,16 +114,16 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
     spec = tomllib.loads(text).get("project", {}).get("requires-python")
     if not spec:
         return []
-    bound = lower_bound(spec)
-    if bound is None or bound not in eol:
+    admitted = newest_admitted_eol(lower_bound(spec), eol)
+    if admitted is None:
         return []
     return [
         Finding(
             file="pyproject.toml",
             line=line_of(text, "requires-python"),
-            version=bound,
-            eol_from=eol[bound],
-            detail=f'requires-python = "{spec}" still admits Python {bound}',
+            version=admitted,
+            eol_from=eol[admitted],
+            detail=f'requires-python = "{spec}" still admits Python {admitted}',
         )
     ]
 
