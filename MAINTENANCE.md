@@ -11,9 +11,9 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-18 |
-| Last job | `error-edges` (PR pending merge) |
-| Next due job | `deps-audit` (due since 2026-10-15) |
+| Last run | 2026-10-20 |
+| Last job | `test-flakiness` (PR pending merge) |
+| Next due job | `perf-quickwins` (never run) |
 | Baseline status | green, 2026-10-20, 6/6, ruff 0.17.1 (fixed in #28) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
@@ -79,7 +79,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 | 2 | `doc-drift` | no | PR | 14d | 2026-10-08 |
 | 3 | `dead-exports` | yes | PR | 14d | 2026-10-09 |
 | 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
-| 5 | `test-flakiness` | yes | PR | 30d | - |
+| 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
 | 6 | `perf-quickwins` | no | Report | 30d | - |
 | 7 | `semantic-duplication` | no | Report | 30d | - |
 
@@ -133,6 +133,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-08 | `doc-drift` | PR | maintenance/doc-drift-2026-10-08 |
 | 2026-10-09 | `dead-exports` | PR | maintenance/dead-exports-2026-10-09 |
 | 2026-10-18 | `error-edges` | report | maintenance/error-edges-2026-10-18 |
+| 2026-10-20 | `test-flakiness` | report (0 findings) | maintenance/test-flakiness-2026-10-20 |
 
 ## Sunset condition
 
