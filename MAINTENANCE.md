@@ -39,6 +39,7 @@ regularly finds nothing when CI is green only burns rotation slots.
 |---|---|
 | security-footguns (secrets) | `maintenance-gate` -> gitleaks |
 | workflow security of the shipped gates | baseline below -> zizmor over `assets/ci/` |
+| pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown). It does not read `assets/ci/`; those pins stay with `deps-audit` |
 
 ## Preconditions per run
 

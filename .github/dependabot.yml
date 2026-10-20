@@ -1,0 +1,13 @@
+# Bumps the SHA-pinned actions in .github/workflows/ and their version comments.
+# cooldown matches the 7-day dependency cooldown used elsewhere (uv exclude-newer).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
