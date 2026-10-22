@@ -110,9 +110,24 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
 List in the PR description which gates already existed and were therefore left untouched.
 
 The GitHub gate runs zizmor over all workflows, so existing workflows with tag-pinned actions
-will fail it. Run `uvx zizmor --persona=regular --min-severity=medium .github/workflows/`
-before opening the PR and list the findings in the PR description. `zizmor --fix` repairs
-some of them; SHA pins are for the repo owner to decide, not for the bootstrap PR.
+will fail it. Run zizmor before opening the PR and list the findings in the PR description.
+zizmor's online audits need a GitHub token: pass `GH_TOKEN` (or `--gh-token`) if the session
+has one.
+
+```bash
+GH_TOKEN="$(gh auth token)" uvx zizmor --persona=regular --min-severity=medium .github/workflows/
+```
+
+Without a token, or behind the session proxy, the online audits fail with HTTP 401 and zizmor
+aborts with no findings. Then run with `--offline` and note in the PR description that
+online audits were skipped locally; the CI gate runs them with the workflow token.
+
+```bash
+uvx zizmor --offline --persona=regular --min-severity=medium .github/workflows/
+```
+
+`zizmor --fix` repairs some of the findings; SHA pins are for the repo owner to decide, not
+for the bootstrap PR.
 
 The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
 `--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
