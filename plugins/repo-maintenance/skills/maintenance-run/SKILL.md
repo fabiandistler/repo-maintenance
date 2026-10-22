@@ -35,8 +35,11 @@ CI rule instead.
 
 1. Git repo, clean working tree, on the default branch, `git fetch` has run.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
-   Red or missing baseline -> report jobs only, no code changes.
-3. `MAINTENANCE.md` exists. If not: bootstrap (see below) and STOP THERE.
+   Red or missing baseline -> report jobs only, no code changes. Evaluated after
+   precondition 3: the bootstrap is allowed on a red or missing baseline because it
+   changes no package code, and the baseline status goes into the bootstrap PR description.
+3. `MAINTENANCE.md` exists. Checked BEFORE precondition 2. If not: bootstrap (see below)
+   and STOP THERE.
 4. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
    no branch pushed, no PR, no file changed. Report one line instead of the step 6 block:
    `Aborted: open maintenance PR check failed - <reason>`.
@@ -90,10 +93,16 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-python-eol.yml` to
   `.github/workflows/maintenance-python-eol.yml` (needs `scripts/maintenance-python-eol.py`)
 - Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
-- Git hooks -> run `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
+- Git hooks -> skip if the repo already has `.pre-commit-config.yaml` or `prek.toml`, or if
+  the user sets up hooks via the standalone prek-hooks skill in a separate PR (bootstrap and
+  standalone run would otherwise fight over one hook config). List the skip reason in the PR
+  body. Otherwise run
+  `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
   (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included.
   `--no-install` keeps the new hooks out of the bootstrap commit; installing them is the repo
-  owner's call. Never pass `--force`. Branch on the exit code from its `--help`: an existing
+  owner's call. Never pass `--force`. Also never pass `--builtin` or `--compat`: the script
+  auto-selects the builtin base for pure R repos and compat otherwise (decision recorded in
+  #47, lands separately). Branch on the exit code from its `--help`: an existing
   hook config counts as an existing gate; a missing `prek` or no detected language means no
   hook config, listed as such in the PR. Do not run `prek run --all-files`: reformatting the
   repo is not part of the bootstrap PR.
@@ -144,6 +153,9 @@ scripts/maintenance-scan.sh <job>
 A diff over 300 lines is not delivered. Implement the most valuable subset and put the rest
 under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so it does not
 get merged.
+
+The budget applies to maintenance jobs. The bootstrap PR is exempt for vendored files copied
+unchanged from `assets/`; repo-specific edits inside the PR still count.
 
 ## Step 4 - Verify behavior
 
