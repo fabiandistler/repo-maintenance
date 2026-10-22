@@ -149,6 +149,13 @@ a code fix in the bootstrap PR. When the local machine has no R or no lintr, say
 PR description instead of skipping the check silently - the gate runs with a fresh R and
 `extra-packages: any::lintr, local::.`.
 
+One guard against the bootstrap itself in an R package: `R CMD build` now ships the
+top-level files the bootstrap created (`MAINTENANCE.md`, `scripts/`, `maintenance/`), and
+the NOTE `R CMD check` then reports makes step 4's post-run check differ from the recorded
+baseline. Add the usethis-style anchored lines `^MAINTENANCE\.md$`, `^scripts$`,
+`^maintenance$` - and `^\.lintr$` when a `.lintr` now exists in the repo - to
+`.Rbuildignore`, each only when that exact line is not already there.
+
 ## Step 1 - Pick the job
 
 From the job table in MAINTENANCE.md:
