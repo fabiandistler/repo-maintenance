@@ -157,11 +157,28 @@ check "R repo: default .lintr lints unused_import" grep -q 'unused_import_linter
 check "R repo: default .lintr disables brace_linter for air" grep -qF 'brace_linter = NULL' "$R_REPO/.lintr"
 check "R repo: default .lintr ships no exclusions" \
   bash -c "! grep -q 'exclusions' '$R_REPO/.lintr'"
+# Files the script itself creates must not become an R CMD check NOTE (#45).
+check "R repo: .Rbuildignore created when the repo had none" test -f "$R_REPO/.Rbuildignore"
+check "R repo: .Rbuildignore ignores the pre-commit config" \
+  grep -qF '^\.pre-commit-config\.yaml$' "$R_REPO/.Rbuildignore"
+check "R repo: .Rbuildignore ignores the default .lintr" \
+  grep -qF '^\.lintr$' "$R_REPO/.Rbuildignore"
+check "R repo: top-level exclude skips generated R files" \
+  grep -qxF "exclude: '^(R/RcppExports\.R|R/cpp11\.R|doc/|docs/)'" "$R_REPO/.pre-commit-config.yaml"
 set +e
 (cd "$R_REPO" && "$SETUP" >/dev/null 2>&1)
 rerun_status=$?
 set -e
 check "R repo: existing config is never overwritten (exit 4)" test "$rerun_status" -eq 4
+# A --force rerun runs the .Rbuildignore append again (issue #45): the entries
+# must stay single instead of piling up per run.
+set +e
+(cd "$R_REPO" && "$SETUP" --force --no-install >/dev/null 2>&1)
+force_rerun_status=$?
+set -e
+check "R repo: --force rerun exits 0" test "$force_rerun_status" -eq 0
+check "R repo: .Rbuildignore entry not duplicated on rerun" \
+  bash -c "test \"\$(grep -cF '^\.pre-commit-config\.yaml$' '$R_REPO/.Rbuildignore')\" = 1"
 
 PY_REPO="${WORK}/py-repo"
 new_repo "$PY_REPO" pyproject.toml src/pkg/__init__.py
@@ -172,6 +189,10 @@ check "Python repo: compat base auto-selected" grep -q 'pre-commit/pre-commit-ho
 check "Python repo: builtin base not auto-selected" bash -c "! grep -q 'repo: builtin' '$PY_REPO/.pre-commit-config.yaml'"
 check "Python repo: pre-commit hook installed" test -f "$PY_REPO/.git/hooks/pre-commit"
 check "Python repo: no pre-push hook" test ! -e "$PY_REPO/.git/hooks/pre-push"
+# Python-only repos guard the R additions against shooting outside their side (#45).
+check "Python repo: no .Rbuildignore created" test ! -e "$PY_REPO/.Rbuildignore"
+check "Python repo: no top-level exclude key" \
+  bash -c "! grep -q '^exclude:' '$PY_REPO/.pre-commit-config.yaml'"
 
 # The maintenance-run bootstrap writes the config without installing hooks,
 # so the bootstrap commit itself does not run them.
@@ -210,6 +231,11 @@ check "--compat in R repo: R hooks still included" grep -q 'id: lintr' "$COMPAT_
 check "--compat in R repo: existing .lintr byte-identical" cmp -s "$COMPAT_LINTR_REF" "$COMPAT_R_REPO/.lintr"
 check "--compat in R repo: no second linters key appended" \
   bash -c "test \"\$(grep -c '^linters:' '$COMPAT_R_REPO/.lintr')\" = 1"
+# An existing .lintr is "found" rather than written: the entry is still added (#45).
+check "--compat in R repo: .Rbuildignore ignores the pre-commit config" \
+  grep -qF '^\.pre-commit-config\.yaml$' "$COMPAT_R_REPO/.Rbuildignore"
+check "--compat in R repo: .Rbuildignore ignores the pre-existing .lintr" \
+  grep -qF '^\.lintr$' "$COMPAT_R_REPO/.Rbuildignore"
 
 FORCED_BUILTIN_REPO="${WORK}/forced-builtin-repo"
 new_repo "$FORCED_BUILTIN_REPO" pyproject.toml
