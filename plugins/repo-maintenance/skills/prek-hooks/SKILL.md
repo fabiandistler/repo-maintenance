@@ -35,6 +35,8 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
     ```bash
     prek run --all-files
     ```
+    - If the first run fails on lint findings, commit the formatter output alone first (`SKIP=jarl-check,ruff-check` on that commit), then fix or suppress the lint findings in a separate commit. The `--fix` / `--add-noqa` path is documented for ruff only; jarl and lintr findings need code edits or rule config.
+    - If a hook cannot install in this environment (gitleaks behind a proxy, lintr without `Rscript`), commit with `SKIP=<hook-id>` and list the skipped hooks as not verified in the PR description. Never skip a hook that did install and then failed.
 
 ## Decisions
 
