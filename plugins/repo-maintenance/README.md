@@ -79,7 +79,7 @@ A job belongs in the catalog only if a question is still open after the tools ha
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr `object_usage` / `unused_import`, zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit (no `uv.lock`), vulture, grep candidates |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |

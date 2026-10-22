@@ -42,6 +42,7 @@ steps:
       set -e
       if [ -f DESCRIPTION ]; then
         Rscript -e 'install.packages("lintr", repos = "https://cloud.r-project.org")'
+        # No inline `linters =`: see github-maintenance-gate.yml - the committed .lintr is the R lint scope.
         Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
       else
         echo "not an R package - skipped"

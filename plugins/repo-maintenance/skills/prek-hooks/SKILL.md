@@ -61,6 +61,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - gitleaks is a `language: golang` hook. On the first commit prek downloads a Go toolchain (unless a system Go satisfies gitleaks' `go.mod`) and builds gitleaks (the build alone takes about 30 seconds); later commits use the cache. Behind a proxy that blocks `go.dev`, the install fails. Its `rev` comes from `prek update`, never a guessed pin.
 - lintr is the expensive hook. renv restore on the first run, and an R version change invalidates the cache. That is why it runs on `pre-push`; the setup script installs that hook type for R repos (`prek install --hook-type pre-push`), plain `prek install` would skip it.
 - jarl covers a subset of lintr's rules (55+ as of 0.6.0) and deliberately no formatting rules. Its hook is `language: python`: no R needed, but prek creates a small venv on first run. It also checks `.Rmd`/`.qmd`. Rule selection goes in a `jarl.toml` at the repo root.
+- lintr has no hook args: its scope is the repo's committed `.lintr`, the single source of the R lint scope. setup-hooks.sh also writes it — the default (object_usage + unused_import, brace_linter disabled because air allows `{` on its own line after an infix) — only when the repo has none.
 - The compat path is not setup-free. prek clones `pre-commit-hooks` and creates a venv fallback even when execution runs natively.
 - Shell hooks create a small Python hook-venv (shellcheck-py) and download an shfmt binary even with `--builtin`; pure-shell repos are not venv-free. Both hooks filter by `types: [shell]` upstream — a tracked `*.sh`/`*.bash` without shell type match would be silently skipped.
 - CI can format against the hooks. A workflow, Makefile target or DESCRIPTION Suggests entry that formats (styler, style_pkg, black, autopep8, yapf) rewrites every push into a style the hook reverts; the setup script warns when it detects one. The step-5 decision — replace the CI formatter with a read-only hook check, or keep the CI formatter and drop the hook's — belongs in commits of their own before the step-6 reformatting commit.
@@ -71,6 +72,6 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - `references/fragments/base-compat.yaml` — generic hooks, pre-commit compatible (pinned `v6.0.0`).
 - `references/fragments/base-builtin.yaml` — same hooks as prek builtins, prek-only.
 - `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`, verified 2026-09-26).
-- `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push (pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`; jarl verified 2026-10-01).
+- `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`; jarl verified 2026-10-01).
 - `references/fragments/shell.yaml` — shellcheck `-S warning`, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`, verified 2026-10-04).
 - `references/fragments/secrets.yaml` — gitleaks, always included; its `rev` comes from `prek update`.

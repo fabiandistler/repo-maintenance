@@ -137,13 +137,26 @@ check "no CI formatter: no formatter WARNING" \
 
 R_REPO="${WORK}/r-repo"
 new_repo "$R_REPO" DESCRIPTION R/hello.R
-check "R repo: setup exits 0" bash -c "cd '$R_REPO' && '$SETUP' >/dev/null"
+# stdout is captured: the Written line reports the lintr config state (#49).
+set +e
+R_OUT="$(cd "$R_REPO" && "$SETUP" 2>/dev/null)"
+r_setup_status=$?
+set -e
+check "R repo: setup exits 0" test "$r_setup_status" -eq 0
+check "R repo: Written line names the lintr config state" \
+  grep -q 'lintr-config=default' <<<"$R_OUT"
 check "R repo: config includes gitleaks with a real rev" has_gitleaks_rev "$R_REPO/.pre-commit-config.yaml"
 check "R repo: config includes lintr" grep -q 'id: lintr' "$R_REPO/.pre-commit-config.yaml"
 check "R repo: builtin base auto-selected (pure R)" grep -q 'repo: builtin' "$R_REPO/.pre-commit-config.yaml"
 check "R repo: compat base not used for pure R" bash -c "! grep -q 'pre-commit/pre-commit-hooks' '$R_REPO/.pre-commit-config.yaml'"
 check "R repo: pre-commit hook installed" test -f "$R_REPO/.git/hooks/pre-commit"
 check "R repo: pre-push hook installed" test -f "$R_REPO/.git/hooks/pre-push"
+check "R repo: default .lintr written" grep -q 'linters: linters_with_defaults(' "$R_REPO/.lintr"
+check "R repo: default .lintr lints object_usage" grep -q 'object_usage_linter()' "$R_REPO/.lintr"
+check "R repo: default .lintr lints unused_import" grep -q 'unused_import_linter()' "$R_REPO/.lintr"
+check "R repo: default .lintr disables brace_linter for air" grep -qF 'brace_linter = NULL' "$R_REPO/.lintr"
+check "R repo: default .lintr ships no exclusions" \
+  bash -c "! grep -q 'exclusions' '$R_REPO/.lintr'"
 set +e
 (cd "$R_REPO" && "$SETUP" >/dev/null 2>&1)
 rerun_status=$?
@@ -177,16 +190,26 @@ check "--no-install: Written line reports the auto-selected base" \
 # The base auto-selection is the script's decision; --builtin and --compat
 # force a base in a repo of any type (issue #47). --no-install is enough to
 # test the written config.
+# An existing .lintr is the repo's own lint scope; setup must leave it
+# byte-identical, with no second linters key appended (#49).
+COMPAT_LINTR_REF="${WORK}/lintr-ref.dcf"
 COMPAT_R_REPO="${WORK}/compat-r-repo"
 new_repo "$COMPAT_R_REPO" DESCRIPTION
+printf 'linters: linters_with_defaults(any_is_na_linter())\n' >"$COMPAT_LINTR_REF"
+cp "$COMPAT_LINTR_REF" "$COMPAT_R_REPO/.lintr"
 set +e
-(cd "$COMPAT_R_REPO" && "$SETUP" --compat --no-install >/dev/null 2>&1)
+COMPAT_OUT="$(cd "$COMPAT_R_REPO" && "$SETUP" --compat --no-install 2>/dev/null)"
 compat_status=$?
 set -e
 check "--compat in R repo: setup exits 0" test "$compat_status" -eq 0
+check "--compat in R repo: Written line names the lintr config state" \
+  grep -q 'lintr-config=existing' <<<"$COMPAT_OUT"
 check "--compat in R repo: compat base used" grep -q 'pre-commit/pre-commit-hooks' "$COMPAT_R_REPO/.pre-commit-config.yaml"
 check "--compat in R repo: builtin base not used" bash -c "! grep -q 'repo: builtin' '$COMPAT_R_REPO/.pre-commit-config.yaml'"
 check "--compat in R repo: R hooks still included" grep -q 'id: lintr' "$COMPAT_R_REPO/.pre-commit-config.yaml"
+check "--compat in R repo: existing .lintr byte-identical" cmp -s "$COMPAT_LINTR_REF" "$COMPAT_R_REPO/.lintr"
+check "--compat in R repo: no second linters key appended" \
+  bash -c "test \"\$(grep -c '^linters:' '$COMPAT_R_REPO/.lintr')\" = 1"
 
 FORCED_BUILTIN_REPO="${WORK}/forced-builtin-repo"
 new_repo "$FORCED_BUILTIN_REPO" pyproject.toml

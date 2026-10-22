@@ -23,7 +23,7 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 
 | Layer | Who | Examples |
 |---|---|---|
-| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr object_usage, zizmor, uv audit, Python EOL |
+| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr (via the repo's .lintr), zizmor, uv audit, Python EOL |
 | CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit (no uv.lock), vulture, grep candidates |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
@@ -133,6 +133,21 @@ The same applies to ruff: the gate runs `ruff check .` with ruff's default rule 
 `--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
 and `uvx bandit -r . -q` before opening the PR and list the findings in the PR description.
 Fixing them is not part of the bootstrap PR.
+
+The r-lint gate runs bare `lintr::lint_package()` and reads the repo's committed `.lintr`
+as the lint scope; the setup script (above) wrote the default - object_usage +
+unused_import, brace_linter off - only when the repo had none. Run the same command before
+opening the PR and list pre-existing findings in the PR description:
+
+```bash
+Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
+```
+
+Scope a finding out in `.lintr` only when it is a false positive: an `exclusions: list()`
+entry (per file name as a list element, reason named as an R comment inside the list), never
+a code fix in the bootstrap PR. When the local machine has no R or no lintr, say so in the
+PR description instead of skipping the check silently - the gate runs with a fresh R and
+`extra-packages: any::lintr, local::.`.
 
 ## Step 1 - Pick the job
 

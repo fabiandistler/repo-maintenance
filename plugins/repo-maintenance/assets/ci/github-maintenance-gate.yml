@@ -92,7 +92,10 @@ jobs:
         with:
           # local::. installs pkg so object_usage_linter resolves cross-file refs via namespace
           extra-packages: any::lintr, local::.
-      - name: lintr (object_usage, unused_import)
+      # No inline `linters =`: the committed .lintr is the single source of the
+      # R lint scope; setup-hooks.sh writes the default .lintr (object_usage +
+      # unused_import, brace_linter off for air) when the repo has none.
+      - name: lintr
         if: hashFiles('DESCRIPTION') != ''
         run: |
-          Rscript -e 'l <- lintr::lint_package(linters = list(lintr::object_usage_linter(), lintr::unused_import_linter())); print(l); if (length(l)) quit(status = 1)'
+          Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
