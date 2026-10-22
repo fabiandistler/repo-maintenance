@@ -10,6 +10,9 @@
 # gitleaks for every project type. jarl added 2026-10-01 (forge pass, source
 # material https://jarl.etiennebacher.com/howto/precommit). Moved from
 # fabiandistler/agents into the repo-maintenance plugin 2026-10-12 (#22).
+# The base is selected by this script, not by the caller: pure R repos (R
+# detected, no Python) get the prek-only builtin base, everything else the
+# compat base; --builtin / --compat force one of them (#47).
 #
 # Closed loop:
 #   Measure:   Does .git/hooks/pre-commit exist in the repos, and does prek
@@ -25,27 +28,31 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRAGMENTS="${SCRIPT_DIR}/fragments"
-BASE="base-compat.yaml"
 FORCE=0
 INSTALL=1
+BUILTIN=0
+COMPAT=0
 
 usage() {
   cat <<'EOF'
-Usage: setup-hooks.sh [--builtin] [--force] [--no-install]
+Usage: setup-hooks.sh [--builtin|--compat] [--force] [--no-install]
 Assembles .pre-commit-config.yaml from fragments/ for the detected project
 type (Python, R and/or Shell) plus gitleaks, then runs
 `prek update --cooldown-days 7` and `prek install`. Run from anywhere inside
-the target Git repo.
-  --builtin     generic hooks as prek builtins (no clone, no Python env; prek-only)
+the target Git repo. The base is auto-selected: pure R repos (R detected,
+no Python) get the prek-only builtin base, everything else the compat base.
+  --builtin     force the prek-only builtin base (no clone, no Python env)
+  --compat      force the compat base, which also runs under pre-commit
   --force       overwrite an existing .pre-commit-config.yaml / prek.toml
   --no-install  write and pin the config only; skip `prek install`
   -h, --help    this text
 Examples:
   setup-hooks.sh
+  setup-hooks.sh --force
   setup-hooks.sh --builtin --force
 Exit codes:
   0  config written (and hooks installed unless --no-install)
-  2  unknown argument
+  2  unknown argument, or --builtin together with --compat
   3  environment: fragments missing, not a Git repo, or prek not on PATH
   4  .pre-commit-config.yaml or prek.toml already exists (use --force)
   5  neither Python, R nor shell detected
@@ -55,7 +62,11 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --builtin)
-      BASE="base-builtin.yaml"
+      BUILTIN=1
+      shift
+      ;;
+    --compat)
+      COMPAT=1
       shift
       ;;
     --force)
@@ -81,6 +92,11 @@ done
   echo "Fragments not found: $FRAGMENTS" >&2
   exit 3
 }
+
+if [[ $BUILTIN -eq 1 && $COMPAT -eq 1 ]]; then
+  echo "Use either --builtin or --compat, not both." >&2
+  exit 2
+fi
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "Not a Git repository." >&2
@@ -117,6 +133,25 @@ if [[ $has_python -eq 0 && $has_r -eq 0 && $has_shell -eq 0 ]]; then
   exit 5
 fi
 
+# The base is this script's decision, not the caller's: in a pure R repo (R
+# detected, no Python) the compat clone would create a Python venv that serves
+# only the whitespace hooks, so the prek-only builtin base is auto-selected;
+# everything else keeps the compat base. Both flags force their base, so a
+# caller can always opt out of the auto-selection.
+if [[ $BUILTIN -eq 1 ]]; then
+  BASE="base-builtin.yaml"
+  base_note="(forced --builtin)"
+elif [[ $COMPAT -eq 1 ]]; then
+  BASE="base-compat.yaml"
+  base_note="(forced --compat)"
+elif [[ $has_r -eq 1 && $has_python -eq 0 ]]; then
+  BASE="base-builtin.yaml"
+  base_note="(auto-selected: pure R repo)"
+else
+  BASE="base-compat.yaml"
+  base_note="(auto-selected: not pure R)"
+fi
+
 if [[ $has_r -eq 1 ]] && ! command -v Rscript >/dev/null 2>&1; then
   echo "WARNING: Rscript missing; the lintr pre-push hook will fail at run time." >&2
 fi
@@ -141,7 +176,7 @@ fi
   cat "${FRAGMENTS}/secrets.yaml"
 } >"$CONFIG"
 
-echo "Written: ${ROOT}/${CONFIG} (python=${has_python}, r=${has_r}, shell=${has_shell}, base=${BASE})"
+echo "Written: ${ROOT}/${CONFIG} (python=${has_python}, r=${has_r}, shell=${has_shell}, base=${BASE} ${base_note})"
 
 if ! prek update --cooldown-days 7; then
   echo "WARNING: 'prek update' failed; revs stay at the fragment pins" >&2
