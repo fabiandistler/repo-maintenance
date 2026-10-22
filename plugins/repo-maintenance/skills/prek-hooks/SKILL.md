@@ -23,7 +23,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 ## Workflow
 
 1. **Check prerequisites.** `prek` is in PATH (`uv tool install prek`), the target is a Git repo, and for the `lintr` hook a system `Rscript` exists. Without `Rscript` the lintr hook fails at run time. Shell hooks are self-installing (shellcheck-py venv, shfmt prebuilt binary); no system prerequisite like `Rscript`.
-2. **Pick the base.** Default is compat (`references/fragments/base-compat.yaml` via `pre-commit/pre-commit-hooks`), so the config also runs under original pre-commit while prek uses its native implementations. Use `--builtin` for `references/fragments/base-builtin.yaml` (`repo: builtin`) in pure R repos to skip the clone and Python fallback; that config is prek-only.
+2. **Pick the base.** Pure R repo (R detected, no Python) → builtin base, selected automatically; everything else → compat. Flags override (`--builtin` / `--compat`). Compat (`references/fragments/base-compat.yaml` via `pre-commit/pre-commit-hooks`) also runs under original pre-commit; builtin (`references/fragments/base-builtin.yaml`, `repo: builtin`) is prek-only and skips the clone and the Python fallback.
 3. **Run the setup script from anywhere inside the target repo.** Flags and exit codes are in `--help`. It moves to the repo root itself, refuses to overwrite an existing `.pre-commit-config.yaml` or a `prek.toml` unless `--force` is given, and detects the project type (`pyproject.toml`, `setup.py`, or tracked `*.py` files mean Python; `DESCRIPTION` or tracked `*.R`/`*.r` files mean R; tracked `*.sh`/`*.bash` files mean shell). With none of Python, R, shell present it stops (exit 5).
     ```bash
     "${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh"
@@ -44,14 +44,14 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 | jarl on commit, lintr on pre-push | jarl is a Rust binary and lints in milliseconds without R; lintr still covers the rules jarl lacks (semantic analysis, e.g. unreachable code) |
 | ruff-check before ruff-format | `--fix` results still get formatted |
 | ty as typechecker, not mypy | uv-native and fast |
-| Compat path as default | the config also runs under original pre-commit; prek still uses its native implementations |
+| Base auto-selected by the script | pure R repo → builtin, everything else → compat; the script decides so the two entry points cannot diverge |
 | shellcheck-py, not koalaman hook | the official koalaman hook is `language: docker_image` and requires Docker on every machine |
 | scop/shfmt prebuilt id, flags `-S warning` / `-i 2 -ci` | `-S warning` gates on real problems, not style notes; `args` must repeat `--write` since it replaces the hook default |
 | gitleaks for every project type, `language: golang` hook | the commit hook is the last point before a secret lands in history; `gitleaks-system` needs a binary on every machine, `gitleaks-docker` needs Docker |
 
 ## Known issues
 
-- `repo: builtin` is prek-only. With `--builtin` the config no longer runs under pre-commit. Most useful in pure R repos, where otherwise a Python environment exists only for whitespace checks. Available IDs per prek version: `prek util list-builtins -v`.
+- `repo: builtin` is prek-only. In pure R repos the script selects the builtin base itself; a builtin base config no longer runs under pre-commit. `--builtin` and `--compat` override the auto-selection. Available IDs per prek version: `prek util list-builtins -v`.
 - ty is at 0.0.x. Breaking changes between patch versions are expected. A mypy replacement block is included in `references/fragments/python.yaml`.
 - `lorenzwalthert/precommit` publishes only development tags (`v0.4.3.90xx`). The pin is the newest one as of 2026-09-26; `prek update` during setup moves it forward.
 - ruff ≥ 0.16 enables 413 rules by default (up from 59), so the first `prek run --all-files` in an existing repo reports many findings; the setup script warns when it finds no ruff config. A rule config does not prevent this: the baseline `[tool.ruff.lint] extend-select = ["S"]` adds to the default. Never narrow it with `select`, which replaces the default and silently loses `UP`/`DTZ`/`B`. Instead, let `ruff check --fix` clear the fixable part in the step-5 formatting commit and record the rest with `ruff check --add-noqa`, or with `per-file-ignores` for whole directories.

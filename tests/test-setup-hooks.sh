@@ -85,6 +85,8 @@ new_repo "$R_REPO" DESCRIPTION R/hello.R
 check "R repo: setup exits 0" bash -c "cd '$R_REPO' && '$SETUP' >/dev/null"
 check "R repo: config includes gitleaks with a real rev" has_gitleaks_rev "$R_REPO/.pre-commit-config.yaml"
 check "R repo: config includes lintr" grep -q 'id: lintr' "$R_REPO/.pre-commit-config.yaml"
+check "R repo: builtin base auto-selected (pure R)" grep -q 'repo: builtin' "$R_REPO/.pre-commit-config.yaml"
+check "R repo: compat base not used for pure R" bash -c "! grep -q 'pre-commit/pre-commit-hooks' '$R_REPO/.pre-commit-config.yaml'"
 check "R repo: pre-commit hook installed" test -f "$R_REPO/.git/hooks/pre-commit"
 check "R repo: pre-push hook installed" test -f "$R_REPO/.git/hooks/pre-push"
 set +e
@@ -98,6 +100,8 @@ new_repo "$PY_REPO" pyproject.toml src/pkg/__init__.py
 check "Python repo: setup exits 0" bash -c "cd '$PY_REPO' && '$SETUP' >/dev/null"
 check "Python repo: config includes gitleaks with a real rev" has_gitleaks_rev "$PY_REPO/.pre-commit-config.yaml"
 check "Python repo: config includes ruff" grep -q 'id: ruff-check' "$PY_REPO/.pre-commit-config.yaml"
+check "Python repo: compat base auto-selected" grep -q 'pre-commit/pre-commit-hooks' "$PY_REPO/.pre-commit-config.yaml"
+check "Python repo: builtin base not auto-selected" bash -c "! grep -q 'repo: builtin' '$PY_REPO/.pre-commit-config.yaml'"
 check "Python repo: pre-commit hook installed" test -f "$PY_REPO/.git/hooks/pre-commit"
 check "Python repo: no pre-push hook" test ! -e "$PY_REPO/.git/hooks/pre-push"
 
@@ -105,9 +109,47 @@ check "Python repo: no pre-push hook" test ! -e "$PY_REPO/.git/hooks/pre-push"
 # so the bootstrap commit itself does not run them.
 BOOT_REPO="${WORK}/bootstrap-repo"
 new_repo "$BOOT_REPO" pyproject.toml
-check "--no-install: setup exits 0" bash -c "cd '$BOOT_REPO' && '$SETUP' --no-install >/dev/null"
+set +e
+BOOT_OUT="$(cd "$BOOT_REPO" && "$SETUP" --no-install 2>/dev/null)"
+boot_status=$?
+set -e
+check "--no-install: setup exits 0" test "$boot_status" -eq 0
 check "--no-install: config includes gitleaks" has_gitleaks_rev "$BOOT_REPO/.pre-commit-config.yaml"
 check "--no-install: no pre-commit hook installed" test ! -e "$BOOT_REPO/.git/hooks/pre-commit"
+check "--no-install: Written line reports the auto-selected base" \
+  grep -q 'base=base-compat.yaml (auto-selected: not pure R)' <<<"$BOOT_OUT"
+
+# The base auto-selection is the script's decision; --builtin and --compat
+# force a base in a repo of any type (issue #47). --no-install is enough to
+# test the written config.
+COMPAT_R_REPO="${WORK}/compat-r-repo"
+new_repo "$COMPAT_R_REPO" DESCRIPTION
+set +e
+(cd "$COMPAT_R_REPO" && "$SETUP" --compat --no-install >/dev/null 2>&1)
+compat_status=$?
+set -e
+check "--compat in R repo: setup exits 0" test "$compat_status" -eq 0
+check "--compat in R repo: compat base used" grep -q 'pre-commit/pre-commit-hooks' "$COMPAT_R_REPO/.pre-commit-config.yaml"
+check "--compat in R repo: builtin base not used" bash -c "! grep -q 'repo: builtin' '$COMPAT_R_REPO/.pre-commit-config.yaml'"
+check "--compat in R repo: R hooks still included" grep -q 'id: lintr' "$COMPAT_R_REPO/.pre-commit-config.yaml"
+
+FORCED_BUILTIN_REPO="${WORK}/forced-builtin-repo"
+new_repo "$FORCED_BUILTIN_REPO" pyproject.toml
+set +e
+(cd "$FORCED_BUILTIN_REPO" && "$SETUP" --builtin --no-install >/dev/null 2>&1)
+forced_builtin_status=$?
+set -e
+check "--builtin in Python repo: setup exits 0" test "$forced_builtin_status" -eq 0
+check "--builtin in Python repo: builtin base used" grep -q 'repo: builtin' "$FORCED_BUILTIN_REPO/.pre-commit-config.yaml"
+
+BOTH_FLAGS_REPO="${WORK}/both-flags-repo"
+new_repo "$BOTH_FLAGS_REPO" pyproject.toml
+set +e
+(cd "$BOTH_FLAGS_REPO" && "$SETUP" --builtin --compat --no-install >/dev/null 2>&1)
+both_flags_status=$?
+set -e
+check "--builtin together with --compat: refused with exit 2" test "$both_flags_status" -eq 2
+check "--builtin together with --compat: no config written" test ! -e "$BOTH_FLAGS_REPO/.pre-commit-config.yaml"
 
 if [[ $failures -gt 0 ]]; then
   echo "${failures} check(s) failed." >&2
