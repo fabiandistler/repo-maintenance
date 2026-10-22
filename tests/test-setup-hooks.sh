@@ -80,6 +80,61 @@ check "no static pre-commit config shipped under plugins/" \
   bash -c "! find '$PLUGIN' -name 'pre-commit-config.yaml' | grep -q ."
 check "setup script is executable" test -x "$SETUP"
 
+# A formatter that runs in CI is warned about (workflow, Makefile, R
+# DESCRIPTION Suggests) without changing the exit code (issue #46).
+# --no-install is enough: the warning prints before any installation.
+CI_WORKFLOW_REPO="${WORK}/ci-workflow-repo"
+new_repo "$CI_WORKFLOW_REPO" DESCRIPTION R/hello.R .github/workflows/style.yaml
+mkdir -p "$CI_WORKFLOW_REPO/.github/workflows"
+printf 'on: push\njobs:\n  style:\n    steps:\n      - run: styler::style_pkg()\n' \
+  >"$CI_WORKFLOW_REPO/.github/workflows/style.yaml"
+set +e
+CI_WORKFLOW_ERR="$(cd "$CI_WORKFLOW_REPO" && "$SETUP" --no-install 2>&1 >/dev/null)"
+ci_workflow_status=$?
+set -e
+check "CI formatter workflow: setup exits 0" test "$ci_workflow_status" -eq 0
+check "CI formatter workflow: WARNING names the file" \
+  grep -q 'WARNING: .github/workflows/style.yaml' <<<"$CI_WORKFLOW_ERR"
+
+CI_MAKEFILE_REPO="${WORK}/ci-makefile-repo"
+new_repo "$CI_MAKEFILE_REPO" Makefile pyproject.toml
+printf 'style:\n\tblack .\n' >"$CI_MAKEFILE_REPO/Makefile"
+set +e
+CI_MAKEFILE_ERR="$(cd "$CI_MAKEFILE_REPO" && "$SETUP" --no-install 2>&1 >/dev/null)"
+set -e
+check "CI formatter Makefile: WARNING names the file" \
+  grep -q 'WARNING: Makefile' <<<"$CI_MAKEFILE_ERR"
+
+CI_DESCRIPTION_REPO="${WORK}/ci-description-repo"
+new_repo "$CI_DESCRIPTION_REPO" DESCRIPTION
+printf 'Package: probe\nTitle: A blackbox helper\nSuggests:\n    styler,\n    testthat\n' \
+  >"$CI_DESCRIPTION_REPO/DESCRIPTION"
+set +e
+CI_DESCRIPTION_ERR="$(cd "$CI_DESCRIPTION_REPO" && "$SETUP" --no-install 2>&1 >/dev/null)"
+set -e
+check "CI formatter DESCRIPTION Suggests: WARNING names the file" \
+  grep -q 'WARNING: DESCRIPTION' <<<"$CI_DESCRIPTION_ERR"
+
+# A formatter word outside the Suggests block (free text, e.g. the Title or
+# Description field) must not trigger the warning.
+CI_FREE_TEXT_REPO="${WORK}/ci-free-text-repo"
+new_repo "$CI_FREE_TEXT_REPO" DESCRIPTION
+printf 'Package: probe\nDescription: Formats like black, but only in words.\n' \
+  >"$CI_FREE_TEXT_REPO/DESCRIPTION"
+set +e
+CI_FREE_TEXT_ERR="$(cd "$CI_FREE_TEXT_REPO" && "$SETUP" --no-install 2>&1 >/dev/null)"
+set -e
+check "formatter word outside Suggests: no WARNING" \
+  bash -c "! grep -q formatter" <<<"$CI_FREE_TEXT_ERR"
+
+CI_NONE_REPO="${WORK}/ci-none-repo"
+new_repo "$CI_NONE_REPO" pyproject.toml
+set +e
+CI_NONE_ERR="$(cd "$CI_NONE_REPO" && "$SETUP" --no-install 2>&1 >/dev/null)"
+set -e
+check "no CI formatter: no formatter WARNING" \
+  bash -c "! grep -q formatter" <<<"$CI_NONE_ERR"
+
 R_REPO="${WORK}/r-repo"
 new_repo "$R_REPO" DESCRIPTION R/hello.R
 check "R repo: setup exits 0" bash -c "cd '$R_REPO' && '$SETUP' >/dev/null"
