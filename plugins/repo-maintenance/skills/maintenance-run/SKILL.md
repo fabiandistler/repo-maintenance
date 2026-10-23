@@ -35,9 +35,11 @@ CI rule instead.
 
 1. Git repo, clean working tree, on the default branch, `git fetch` has run.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
-   Red or missing baseline -> report jobs only, no code changes. Evaluated after
-   precondition 3: the bootstrap is allowed on a red or missing baseline because it
-   changes no package code, and the baseline status goes into the bootstrap PR description.
+   Red or missing baseline -> report jobs only, with no code or documentation corrections.
+   Record doc-drift findings in a report; report artifacts and catalog updates still follow
+   step 5. Evaluated after precondition 3: the bootstrap is allowed on a red or missing
+   baseline because it changes no package code, and the baseline status goes into the
+   bootstrap PR description.
 3. `MAINTENANCE.md` exists. Checked BEFORE precondition 2. If not: bootstrap (see below)
    and STOP THERE.
 4. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:

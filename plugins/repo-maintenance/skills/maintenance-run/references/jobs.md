@@ -65,6 +65,9 @@ grep -rl 'issue_comment' .github/workflows/ 2>/dev/null | xargs -r grep -L 'auth
 
 **Open question:** Do the docs still describe what the code does?
 
+**Baseline:** green, as required by precondition 2. Red or missing -> report the drift
+instead of correcting the documentation.
+
 README, vignettes, roxygen2 blocks, docstrings against actual behavior:
 argument names, defaults, return types, examples that no longer run.
 
