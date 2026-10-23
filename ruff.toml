@@ -1,0 +1,2 @@
+# Keep the pinned baseline's default rules independent of user-level settings.
+[lint]
