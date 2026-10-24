@@ -92,6 +92,20 @@ class Run(unittest.TestCase):
         code, _ = self.run_script("block")
         self.assertEqual(code, 0)
 
+    def test_conjunctive_lower_bounds_use_strongest_constraint(self):
+        for requires in (">=3.9,>=3.11", ">=3.11,>=3.9", ">=3,>=3.11"):
+            with self.subTest(requires=requires):
+                self.write_pyproject(requires)
+                code, out = self.run_script("block")
+                self.assertEqual(code, 0)
+                self.assertIn("No end-of-life Python version admitted.", out)
+
+    def test_conjunctive_lower_bounds_still_block_eol(self):
+        self.write_pyproject(">=3.9,>=3.10")
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("still admits Python 3.10", out)
+
     def test_python_version_pin(self):
         (self.root / ".python-version").write_text("cpython-3.9.18\n3.15\n", encoding="utf-8")
         code, out = self.run_script("block")

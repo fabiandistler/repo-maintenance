@@ -258,6 +258,12 @@ fi
   cat "${FRAGMENTS}/secrets.yaml"
 } >"$CONFIG"
 
+# prek prefers TOML over YAML, so --force must remove the superseded config
+# after its replacement has been written successfully.
+if [[ $FORCE -eq 1 && -e prek.toml ]]; then
+  rm -- prek.toml
+fi
+
 lintr_field=""
 [[ $has_r -eq 1 ]] && lintr_field=", lintr-config=${lintr_state}"
 echo "Written: ${ROOT}/${CONFIG} (python=${has_python}, r=${has_r}, shell=${has_shell}, base=${BASE} ${base_note}${lintr_field})"

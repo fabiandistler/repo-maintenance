@@ -47,3 +47,5 @@ jobs:
         run: pipx install uv==0.13.0
       - name: Baseline
         run: scripts/maintenance-baseline.sh
+      - name: Hook configuration regression
+        run: bash tests/test-setup-hooks-force.sh
