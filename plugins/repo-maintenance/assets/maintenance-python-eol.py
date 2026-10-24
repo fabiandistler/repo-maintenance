@@ -83,7 +83,7 @@ def lower_bound(spec: str) -> str | None:
     bounds = [(int(major), int(minor or 0)) for _, major, minor in LOWER_BOUND_RE.findall(spec)]
     if not bounds:
         return None
-    major, minor = min(bounds)
+    major, minor = max(bounds)
     return f"{major}.{minor}"
 
 
