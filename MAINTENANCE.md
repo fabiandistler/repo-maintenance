@@ -57,9 +57,9 @@ scripts/maintenance-baseline.sh
 ```
 
 Seven checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
-zizmor and actionlint on the shipped gates, the two manifests as JSON, and
-`tests/test_python_eol.py`. The script pins every tool version, so a tool release cannot turn
-the baseline red without a code change. The `baseline` job in `maintenance-gate` runs the
+zizmor and actionlint on the shipped gates, the two manifests as JSON, and the unittests
+`tests/test_python_eol.py` and `tests/test_plugin_manifests.py`. The script pins every tool
+version, so a tool release cannot turn the baseline red without a code change. The `baseline` job in `maintenance-gate` runs the
 same script on every PR. Record the summary line (`baseline: N/7 passed`) in the status block.
 `zizmor --offline` because online audits need a GitHub token.
 
@@ -114,7 +114,7 @@ The catalog-relevant analogues in this repository are:
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh` and `maintenance-new-deps.py` paths that turn a failure into an empty result |
-| `test-flakiness` | `tests/test_python_eol.py` (offline unittest, part of the baseline) and `tests/test-setup-hooks.sh` (acceptance test, needs `prek` and network, so not in the baseline) |
+| `test-flakiness` | `tests/test_python_eol.py` and `tests/test_plugin_manifests.py` (offline unittests, part of the baseline) and `tests/test-setup-hooks.sh` (acceptance test, needs `prek` and network, so not in the baseline) |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 

@@ -70,7 +70,7 @@ check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py"
 check "zizmor $ZIZMOR" uvx "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml
 check "actionlint" uvx --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-check "unittest" python3 -m unittest tests/test_python_eol.py
+check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py
 
 echo "baseline: $passed/$total passed"
 [ "$passed" -eq "$total" ]
