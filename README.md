@@ -26,6 +26,27 @@ and any missing CI gates. Merge it, then every later run executes one job.
 
 Details, the job catalog, and requirements: [plugin README](plugins/repo-maintenance/README.md).
 
+### Updates
+
+The plugin declares no `version`, so Claude Code versions an installed copy by the commit
+it came from, and every push to `main` reaches users at their next update. Background
+auto-update is off by default for marketplaces outside Anthropic's own. Either:
+
+- turn it on once: `/plugin` -> **Marketplaces** -> `repo-maintenance` -> **Enable auto-update**, or
+- update by hand: `claude plugin update repo-maintenance@repo-maintenance` in the shell, or
+  `/plugin marketplace update repo-maintenance` in a session.
+
+A running session keeps the copy it loaded; run `/reload-plugins` or restart to apply.
+
+The repository is private, and Claude Code runs `git` without prompts, so a background update
+needs a credential that works unattended: over HTTPS a stored one (`gh auth login`, then
+`gh auth setup-git`), over SSH a key loaded in `ssh-agent` with `github.com` in `known_hosts`.
+Without one, the update fails quietly and the installed copy stays as it is.
+
+Do not add `version` to `plugin.json` or to the marketplace entry: a pinned version that is
+not bumped keeps every user on their cached copy. `tests/test_plugin_manifests.py` fails if
+either gains one.
+
 ## Repository layout
 
 | Path | What it is |
