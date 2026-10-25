@@ -1,2 +1,6 @@
 # Keep the pinned baseline's default rules independent of user-level settings.
+# The vendored Bats submodules ship their own Python docs scripts; they are not
+# this repository's code (#73).
+extend-exclude = ["test/bats"]
+
 [lint]

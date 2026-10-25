@@ -1,0 +1,26 @@
+
+  # Shell tests: Bats on pre-push, not on commit, so commits stay fast.
+  # Runs the vendored bats-core over test/*.bats (not recursive, so the
+  # submodules' own tests under test/bats/ stay out). setup-hooks.sh adds the
+  # three submodules below under test/bats/ and checks out the pinned commit
+  # (release tag for reference); a submodule that already exists is kept.
+  # A clone without `git submodule update --init` fails the hook with that
+  # instruction. Fails with "Found no tests" until a test/*.bats exists.
+  # prek update and Dependabot do not move the pins (Dependabot's gitsubmodule
+  # updates track the branch head, not release tags). To bump one, check out a
+  # newer release tag in the submodule and update its line here.
+  # bats-submodule: bats-core v1.14.0 eb7f42f8d608ac693d7a4b67474f6714ea68cfc5
+  # bats-submodule: bats-assert v2.2.4 f1e9280eaae8f86cbe278a687e6ba755bc802c1a
+  # bats-submodule: bats-support v0.3.0 24a72e14349690bcbf7c151b9d2d1cdd32d36eb1
+  - repo: local
+    hooks:
+      - id: bats
+        name: bats
+        entry: >-
+          bash -c 'for lib in bats-core/bin/bats bats-support/load.bash bats-assert/load.bash;
+          do [ -e "test/bats/$lib" ] || { echo "test/bats/$lib missing: run git submodule update --init" >&2; exit 1; };
+          done; exec test/bats/bats-core/bin/bats test/'
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
