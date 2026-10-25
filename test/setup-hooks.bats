@@ -125,6 +125,9 @@ assert_gitleaks_rev() {
   # Python-only repos guard the R additions against shooting outside their side (#45).
   [ ! -e .Rbuildignore ]
   run ! grep -q '^exclude:' .pre-commit-config.yaml
+  # ... and the shell additions (#73).
+  run ! grep -q 'id: bats' .pre-commit-config.yaml
+  [ ! -e .gitmodules ]
 }
 
 # The maintenance-run bootstrap writes the config without installing hooks,
@@ -175,5 +178,91 @@ assert_gitleaks_rev() {
   cd "${BATS_TEST_TMPDIR}/repo"
   run "$SETUP_HOOKS" --builtin --compat --no-install
   assert_failure 2
+  [ ! -e .pre-commit-config.yaml ]
+}
+
+# bats_pins - the `<name> <tag> <commit>` lines of the Bats fragment.
+bats_pins() {
+  sed -n 's/^  # bats-submodule: //p' "${PLUGIN}/skills/prek-hooks/references/fragments/bats.yaml"
+}
+
+# Offline clones of the Bats submodules: rewrite the upstream URL to this
+# repo's vendored checkouts, which sit at the same commits (next test).
+use_vendored_bats_remotes() {
+  export GIT_CONFIG_COUNT=2
+  export GIT_CONFIG_KEY_0="url.${REPO_ROOT}/test/bats/.insteadOf"
+  export GIT_CONFIG_VALUE_0="https://github.com/bats-core/"
+  export GIT_CONFIG_KEY_1="protocol.file.allow"
+  export GIT_CONFIG_VALUE_1="always"
+}
+
+@test "the Bats fragment pins the commits this repo vendors under test/bats/" {
+  run bats_pins
+  assert_success
+  [ "${#lines[@]}" -eq 3 ]
+  local name commit
+  while read -r name _ commit; do
+    run git -C "$REPO_ROOT" ls-files -s -- "test/bats/${name}"
+    assert_output --regexp "^160000 ${commit} 0"$'\t'"test/bats/${name}$"
+  done < <(bats_pins)
+}
+
+@test "shell repo: Bats submodules at the pins, bats on pre-push, hook runs the suite" {
+  use_vendored_bats_remotes
+  new_repo "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run --separate-stderr "$SETUP_HOOKS"
+  assert_success
+  assert_output --partial 'Added Bats submodule test/bats/bats-core at v1.14.0'
+  grep -q 'id: shellcheck' .pre-commit-config.yaml
+  grep -A10 'id: bats$' .pre-commit-config.yaml | grep -qF 'stages: [pre-push]'
+  [ -f .git/hooks/pre-commit ]
+  [ -f .git/hooks/pre-push ]
+  local name commit
+  while read -r name _ commit; do
+    run git config -f .gitmodules "submodule.test/bats/${name}.url"
+    assert_output "https://github.com/bats-core/${name}"
+    run git ls-files -s -- "test/bats/${name}"
+    assert_output --partial "160000 ${commit} 0"
+  done < <(bats_pins)
+
+  # The installed hook runs the vendored bats over test/*.bats only.
+  printf '%s\n' 'setup() { load bats/bats-support/load; load bats/bats-assert/load; }' \
+    '@test "smoke" { run echo hi; assert_output hi; }' >test/smoke.bats
+  run prek run bats --hook-stage pre-push --verbose
+  assert_success
+  assert_output --partial 'ok 1 smoke'
+
+  # A rerun keeps the existing submodules instead of failing on them.
+  run --separate-stderr "$SETUP_HOOKS" --force --no-install
+  assert_success
+  assert_output --partial 'Kept existing test/bats/bats-core'
+  assert_output --partial 'plus --hook-type pre-commit --hook-type pre-push in R and shell repos'
+}
+
+@test "shell repo: the bats hook names the init command when submodules are missing" {
+  use_vendored_bats_remotes
+  new_repo "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run "$SETUP_HOOKS" --no-install
+  assert_success
+  git add -A
+  git commit -qm "hooks and Bats submodules"
+  git clone -q "${BATS_TEST_TMPDIR}/repo" "${BATS_TEST_TMPDIR}/clone"
+  cd "${BATS_TEST_TMPDIR}/clone"
+  run prek run bats --hook-stage pre-push
+  assert_failure
+  assert_output --partial 'test/bats/bats-core/bin/bats missing: run git submodule update --init'
+}
+
+@test "shell repo: an unreachable Bats remote exits 3 naming the submodule" {
+  export GIT_CONFIG_COUNT=1
+  export GIT_CONFIG_KEY_0="url.${BATS_TEST_TMPDIR}/nowhere/.insteadOf"
+  export GIT_CONFIG_VALUE_0="https://github.com/bats-core/"
+  new_repo "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run --separate-stderr "$SETUP_HOOKS" --no-install
+  assert_failure 3
+  assert_stderr --partial 'Could not add Bats submodule test/bats/bats-core at v1.14.0.'
   [ ! -e .pre-commit-config.yaml ]
 }

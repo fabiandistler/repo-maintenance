@@ -17,12 +17,12 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 
 - A Python repo, an R repo, a shell repo, or a mixed repo needs Git hooks from scratch.
 - An existing `.pre-commit-config.yaml` should be rebuilt from pinned fragments after drift.
-- Commits need formatting and linting on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck and shfmt for shell, plus generic whitespace and file checks and gitleaks secret scanning for every project type.
+- Commits need formatting and linting on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck and shfmt for shell (Bats tests on push), plus generic whitespace and file checks and gitleaks secret scanning for every project type.
 - A pure R repo should avoid a Python virtualenv just for whitespace checks.
 
 ## Workflow
 
-1. **Check prerequisites.** `prek` is in PATH (`uv tool install prek`), the target is a Git repo, and for the `lintr` hook a system `Rscript` exists. Without `Rscript` the lintr hook fails at run time. Shell hooks are self-installing (shellcheck-py venv, shfmt prebuilt binary); no system prerequisite like `Rscript`.
+1. **Check prerequisites.** `prek` is in PATH (`uv tool install prek`), the target is a Git repo, and for the `lintr` hook a system `Rscript` exists. Without `Rscript` the lintr hook fails at run time. Shell hooks are self-installing (shellcheck-py venv, shfmt prebuilt binary); no system prerequisite like `Rscript`. In a shell repo the script clones the Bats submodules from GitHub, so it needs network access.
 2. **Pick the base.** Pure R repo (R detected, no Python) → builtin base, selected automatically; everything else → compat. Flags override (`--builtin` / `--compat`). Compat (`references/fragments/base-compat.yaml` via `pre-commit/pre-commit-hooks`) also runs under original pre-commit; builtin (`references/fragments/base-builtin.yaml`, `repo: builtin`) is prek-only and skips the clone and the Python fallback.
 3. **Run the setup script from anywhere inside the target repo.** Flags and exit codes are in `--help`. It moves to the repo root itself, refuses to overwrite an existing `.pre-commit-config.yaml` or a `prek.toml` unless `--force` is given, and detects the project type (`pyproject.toml`, `setup.py`, or tracked `*.py` files mean Python; `DESCRIPTION` or tracked `*.R`/`*.r` files mean R; tracked `*.sh`/`*.bash` files mean shell). With none of Python, R, shell present it stops (exit 5).
     ```bash
@@ -30,7 +30,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
     "${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --builtin
     "${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --force
     ```
-4. **Let the script assemble and install.** It concatenates the base fragment with `references/fragments/python.yaml` and/or `references/fragments/r.yaml` and/or `references/fragments/shell.yaml`, always followed by `references/fragments/secrets.yaml`, into `.pre-commit-config.yaml` with a date header, then runs `prek update --cooldown-days 7` and `prek install` (in R repos for both the pre-commit and pre-push hook types). `--no-install` stops after pinning; the maintenance-run bootstrap uses it so its own commit does not run the new hooks.
+4. **Let the script assemble and install.** It concatenates the base fragment with `references/fragments/python.yaml` and/or `references/fragments/r.yaml` and/or `references/fragments/shell.yaml` plus `references/fragments/bats.yaml`, always followed by `references/fragments/secrets.yaml`, into `.pre-commit-config.yaml` with a date header, then runs `prek update --cooldown-days 7` and `prek install` (in R and shell repos for both the pre-commit and pre-push hook types). In a shell repo it first adds `bats-core`, `bats-assert` and `bats-support` as submodules under `test/bats/` at the commits pinned in `references/fragments/bats.yaml` and stages them; an existing path is kept. `--no-install` stops after pinning (submodules included); the maintenance-run bootstrap uses it so its own commit does not run the new hooks.
 5. **Resolve a CI formatter conflict.** The setup script warns when `.github/workflows/`, the `Makefile`, or R `DESCRIPTION` Suggests runs a formatter the hooks also provide (styler, style_pkg, black, autopep8, yapf): CI reformats every push and the hook reverts it. Either replace the CI formatter with a read-only check of the hook's formatter in a separate commit (`air format . --check` / `ruff format --check`, never auto-committing), or keep the CI formatter and drop the hook's formatter.
 6. **Format once in its own commit.** The script intentionally does not run the first pass. Run it manually; it reformats the whole repo and produces a large diff that does not belong in the next feature commit.
     ```bash
@@ -38,6 +38,8 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
     ```
     - If the first run fails on lint findings, commit the formatter output alone first (`SKIP=jarl-check,ruff-check` on that commit), then fix or suppress the lint findings in a separate commit. The `--fix` / `--add-noqa` path is documented for ruff only; jarl and lintr findings need code edits or rule config.
     - If a hook cannot install in this environment (gitleaks behind a proxy, lintr without `Rscript`), commit with `SKIP=<hook-id>` and list the skipped hooks as not verified in the PR description. Never skip a hook that did install and then failed.
+
+7. **Shell repo: give each entry point a Bats test.** Committed, executable entry-point scripts get a `test/<name>.bats` that loads `bats/bats-support/load` and `bats/bats-assert/load`; the pre-push hook fails with "Found no tests" until one exists. Templates and hooks are exempt; mark the exemption in the script itself with a comment such as `# bats-exempt: template, copied into target repos`. In CI, check out submodules (`actions/checkout` with `submodules: true`) and run `test/bats/bats-core/bin/bats test/`. With Dependabot, add `package-ecosystem: gitsubmodule` so the pins get update PRs.
 
 ## Decisions
 
@@ -50,6 +52,9 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 | Base auto-selected by the script | pure R repo → builtin, everything else → compat; the script decides so the two entry points cannot diverge |
 | shellcheck-py, not koalaman hook | the official koalaman hook is `language: docker_image` and requires Docker on every machine |
 | scop/shfmt prebuilt id, flags `-S warning` / `-i 2 -ci` | `-S warning` gates on real problems, not style notes; `args` must repeat `--write` since it replaces the hook default |
+| Bats from submodules under `test/bats/`, not a system `bats` | pinned and offline after the first clone; every clone runs the same Bats version |
+| Bats on pre-push, not on commit | the suite can take seconds to minutes; commits stay fast |
+| Bats pins as `# bats-submodule:` lines in the fragment | the fragment stays the single source: setup-hooks.sh reads the lines, the generated config keeps them as comments |
 | gitleaks for every project type, `language: golang` hook | the commit hook is the last point before a secret lands in history; `gitleaks-system` needs a binary on every machine, `gitleaks-docker` needs Docker |
 
 ## Known issues
@@ -65,6 +70,8 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - In an R package, `R CMD build` ships top-level files and `R CMD check` reports them as a NOTE, which makes the next run's check differ from the baseline. The script therefore appends `^\.pre-commit-config\.yaml$` and `^\.lintr$` to `.Rbuildignore` (created when absent, entries only added when missing) and puts a top-level `exclude: '^(R/RcppExports\.R|R/cpp11\.R|doc/|docs/)'` in the generated config so the R hooks skip Rcpp bridge files and vignette output.
 - The compat path is not setup-free. prek clones `pre-commit-hooks` and creates a venv fallback even when execution runs natively.
 - Shell hooks create a small Python hook-venv (shellcheck-py) and download an shfmt binary even with `--builtin`; pure-shell repos are not venv-free. Both hooks filter by `types: [shell]` upstream — a tracked `*.sh`/`*.bash` without shell type match would be silently skipped.
+- `prek update` does not move the Bats submodules. Dependabot's `gitsubmodule` ecosystem proposes the upstream default-branch head, not a release tag (bats-support has commits after its last tag v0.3.0); check the proposed commit against the releases, and in this plugin update the `# bats-submodule:` line in the same PR.
+- A clone without `git submodule update --init` fails the Bats hook with that instruction instead of a missing-file error; the hook does not init submodules itself, because that would reset a submodule someone is bumping.
 - CI can format against the hooks. A workflow, Makefile target or DESCRIPTION Suggests entry that formats (styler, style_pkg, black, autopep8, yapf) rewrites every push into a style the hook reverts; the setup script warns when it detects one. The step-5 decision — replace the CI formatter with a read-only hook check, or keep the CI formatter and drop the hook's — belongs in commits of their own before the step-6 reformatting commit.
 
 ## References
@@ -75,4 +82,5 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`, verified 2026-09-26).
 - `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`; jarl verified 2026-10-01).
 - `references/fragments/shell.yaml` — shellcheck `-S warning`, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`, verified 2026-10-04).
+- `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`, verified 2026-10-25).
 - `references/fragments/secrets.yaml` — gitleaks, always included; its `rev` comes from `prek update`.

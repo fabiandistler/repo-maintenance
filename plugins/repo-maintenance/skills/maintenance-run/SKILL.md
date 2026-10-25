@@ -100,7 +100,8 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   standalone run would otherwise fight over one hook config). List the skip reason in the PR
   body. Otherwise run
   `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
-  (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included.
+  (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included;
+  in a shell repo it also stages the Bats submodules under `test/bats/` for the pre-push hook.
   `--no-install` keeps the new hooks out of the bootstrap commit; installing them is the repo
   owner's call. Never pass `--force`. Also never pass `--builtin` or `--compat`: the script
   auto-selects the builtin base for pure R repos and compat otherwise (decision recorded in
