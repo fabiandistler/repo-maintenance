@@ -5,6 +5,10 @@
 # Actions are pinned to commit SHAs: zizmor's `unpinned-uses` audit (job
 # workflow-security) blocks tag refs, so the gate would otherwise fail itself.
 # Keep the pins current with Dependabot (`package-ecosystem: github-actions`).
+# The zizmor `version` input is pinned too (#71): without it, an action bump
+# silently moves zizmor and its new audits can turn the gate red. Dependabot
+# does not see that input; bump it on purpose, to the release the pinned action
+# lists as `zizmor-latest` in its support/pyproject.toml.
 #
 # Location: .github/workflows/maintenance-gate.yml
 name: maintenance-gate
@@ -34,6 +38,7 @@ jobs:
       - name: zizmor
         uses: zizmorcore/zizmor-action@53290badfa369cb0bf7ad16342cb62c2fa47ac7b # v0.8.0
         with:
+          version: 1.31.1
           persona: regular
           min-severity: medium
           # Without GitHub Advanced Security: fail the job and annotate the PR.
