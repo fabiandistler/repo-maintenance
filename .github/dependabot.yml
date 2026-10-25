@@ -1,4 +1,5 @@
-# Bumps the SHA-pinned actions in .github/workflows/ and their version comments.
+# Bumps the SHA-pinned actions in .github/workflows/ and their version comments,
+# and the Bats submodules under test/bats/.
 # cooldown matches the 7-day dependency cooldown used elsewhere (uv exclude-newer).
 version: 2
 updates:
@@ -10,4 +11,18 @@ updates:
       default-days: 7
     groups:
       actions:
+        patterns: ["*"]
+  # The vendored Bats submodules under test/bats/ (#73). Dependabot proposes the
+  # upstream default-branch head, not a release tag: check it against the
+  # releases, and update the matching `# bats-submodule:` pin in
+  # plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml
+  # in the same PR (test/setup-hooks.bats fails until both agree).
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      bats:
         patterns: ["*"]

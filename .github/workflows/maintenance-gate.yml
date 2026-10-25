@@ -8,7 +8,8 @@
 #   - workflow-security (zizmor): this file is the repo's only workflow.
 #
 # Added for this repo: the `baseline` job runs scripts/maintenance-baseline.sh,
-# the same checks a maintenance run records before and after a change (#33).
+# the same checks a maintenance run records before and after a change (#33),
+# including the Bats suite `bats test/` from the vendored submodules (#73).
 name: maintenance-gate
 
 on:
@@ -43,9 +44,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - name: Install uv
         run: pipx install uv==0.13.0
       - name: Baseline
         run: scripts/maintenance-baseline.sh
-      - name: Hook configuration regression
-        run: bash tests/test-setup-hooks-force.sh
