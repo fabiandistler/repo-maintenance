@@ -112,7 +112,7 @@ The catalog-relevant analogues in this repository are:
 
 | Job | What it means here |
 |---|---|
-| `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), and the minimum tool versions named in `README.md` (uv 0.12+ for `uv audit`) |
+| `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), the minimum tool versions named in `README.md` (uv 0.12+ for `uv audit`), and the Bats release tags pinned in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml` and vendored under `test/bats/` (newer tags via `git ls-remote --tags`; Dependabot does not cover them, its submodule updates track the branch head) |
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh` and `maintenance-new-deps.py` paths that turn a failure into an empty result |
