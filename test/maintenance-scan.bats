@@ -95,3 +95,17 @@ setup() {
   assert_stderr --partial "[skipped] no tests/ or test/ directory"
   assert_output ""
 }
+
+@test "test-flakiness skips vendored Bats libraries but scans the repo's own tests" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  mkdir -p test/bats/bats-core/lib test/test_helper/bats-assert
+  printf 'curl https://example.invalid/vendored-core\n' >test/bats/bats-core/lib/net.bash
+  printf 'curl https://example.invalid/vendored-assert\n' >test/test_helper/bats-assert/net.bash
+  printf 'curl https://example.invalid/own-test\n' >test/own.bats
+  run --separate-stderr "$SCAN" test-flakiness
+  assert_success
+  assert_output --partial "test/own.bats"
+  refute_output --partial "vendored"
+}

@@ -180,21 +180,25 @@ test-flakiness)
     exit 0
   fi
 
+  # Vendored Bats libraries (submodules under test/bats/ from the prek-hooks
+  # Bats fragment, or test/test_helper/) are not the repo's tests (#73).
+  vendored_excludes=(--exclude-dir=bats-core --exclude-dir=bats-assert --exclude-dir=bats-support)
+
   hdr "Candidates: time dependency"
-  grep -rnE 'Sys\.time|Sys\.Date|datetime\.now|time\.time|date\.today' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" 'Sys\.time|Sys\.Date|datetime\.now|time\.time|date\.today' "${tdirs[@]}" 2>/dev/null || echo "none"
 
   hdr "Candidates: randomness"
-  grep -rnE '\b(sample|runif|rnorm|rbinom|random\.|np\.random|uuid4|import[[:space:]]+random)\b' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" '\b(sample|runif|rnorm|rbinom|random\.|np\.random|uuid4|import[[:space:]]+random)\b' "${tdirs[@]}" 2>/dev/null || echo "none"
   echo "--- Cross-check: seeds that are set ---"
-  grep -rnE 'set\.seed|local_seed|random\.seed|seed *=' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" 'set\.seed|local_seed|random\.seed|seed *=' "${tdirs[@]}" 2>/dev/null || echo "none"
 
   hdr "Candidates: network dependency"
-  grep -rnE 'https?://|httr|curl|requests\.|urllib|httpx' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" 'https?://|httr|curl|requests\.|urllib|httpx' "${tdirs[@]}" 2>/dev/null || echo "none"
   echo "--- Cross-check: mocking/fixtures ---"
-  grep -rnE 'httptest|vcr|webmock|responses|respx|mock' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" 'httptest|vcr|webmock|responses|respx|mock' "${tdirs[@]}" 2>/dev/null || echo "none"
 
   hdr "Candidates: sleep / timing"
-  grep -rnE 'Sys\.sleep|time\.sleep' "${tdirs[@]}" 2>/dev/null || echo "none"
+  grep -rnE "${vendored_excludes[@]}" 'Sys\.sleep|time\.sleep' "${tdirs[@]}" 2>/dev/null || echo "none"
 
   hdr "Rule for the fix"
   echo "Replace only the source of nondeterminism (withr::local_seed, fixtures, mocks)."
