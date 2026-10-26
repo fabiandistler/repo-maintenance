@@ -11,18 +11,22 @@ RUFF=0.17.0
 SHELLCHECK_PY=0.11.0.1
 ZIZMOR=1.30.1
 ACTIONLINT_PY=1.7.12.25
+PREK=0.5.5
 
 usage() {
   cat <<'EOF'
 Usage: scripts/maintenance-baseline.sh
-Runs the 7 baseline checks from MAINTENANCE.md with pinned tool versions and
+Runs the 8 baseline checks from MAINTENANCE.md with pinned tool versions and
 prints one PASS/FAIL line per check plus a summary. Takes no arguments.
-Run from the repository root. Needs uvx and python3 >= 3.11.
+Run from the repository root. Needs uv, uvx, git, python3 >= 3.11 and the Bats
+submodules (git submodule update --init). The Bats suite runs `prek update`,
+which only warns without network access.
 Exit codes:
   0  all checks passed
   1  at least one check failed
   2  unknown argument
-  3  environment: uvx or python3 not on PATH
+  3  environment: uv, uvx, git or python3 not on PATH, or the Bats
+     submodules not checked out
 Examples:
   scripts/maintenance-baseline.sh
   scripts/maintenance-baseline.sh 2>/dev/null | tail -1
@@ -41,9 +45,15 @@ case "${1:-}" in
     ;;
 esac
 
-for tool in uvx python3; do
+for tool in uv uvx git python3; do
   command -v "$tool" >/dev/null || {
     echo "$tool not on PATH." >&2
+    exit 3
+  }
+done
+for bats_lib in bats-core/bin/bats bats-support/load.bash bats-assert/load.bash; do
+  [ -e "test/bats/$bats_lib" ] || {
+    echo "test/bats/$bats_lib missing: run git submodule update --init" >&2
     exit 3
   }
 done
@@ -71,6 +81,7 @@ check "zizmor $ZIZMOR" uvx "zizmor@$ZIZMOR" --offline --persona=regular --min-se
 check "actionlint" uvx --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
 check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py
+check "bats" uv run --no-project --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"
 [ "$passed" -eq "$total" ]
