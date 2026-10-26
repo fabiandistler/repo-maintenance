@@ -5,7 +5,8 @@
   # three submodules below under test/bats/ and checks out the pinned commit
   # (release tag for reference); a submodule that already exists is kept.
   # A clone without `git submodule update --init` fails the hook with that
-  # instruction. Fails with "Found no tests" until a test/*.bats exists.
+  # instruction. A repo without test/*.bats gets a first test/smoke.bats from
+  # setup-hooks.sh, since bats fails an empty suite with "Found no tests".
   # prek update and Dependabot do not move the pins (Dependabot's gitsubmodule
   # updates track the branch head, not release tags). To bump one, check out a
   # newer release tag in the submodule and update its line here.

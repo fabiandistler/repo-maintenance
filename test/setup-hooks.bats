@@ -207,13 +207,31 @@ use_vendored_bats_remotes() {
   done < <(bats_pins)
 }
 
+# commit_script REPO PATH [LINE...] - commits an executable Bash script whose
+# case statement answers --help with exit 0; extra lines go before the case.
+commit_script() {
+  local repo="$1" path="$2"
+  shift 2
+  mkdir -p "$repo/$(dirname "$path")"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf '%s\n' "$@"
+    printf 'case "${1:-}" in\n  -h | --help) echo "Usage: tool"; exit 0 ;;\nesac\n'
+  } >"$repo/$path"
+  chmod +x "$repo/$path"
+  git -C "$repo" add -- "$path"
+  git -C "$repo" commit -qm "add $path"
+}
+
 @test "shell repo: Bats submodules at the pins, bats on pre-push, hook runs the suite" {
   use_vendored_bats_remotes
-  new_repo "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
+  new_repo "${BATS_TEST_TMPDIR}/repo" README.md
+  commit_script "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
   cd "${BATS_TEST_TMPDIR}/repo"
   run --separate-stderr "$SETUP_HOOKS"
   assert_success
   assert_output --partial 'Added Bats submodule test/bats/bats-core at v1.14.0'
+  assert_output --partial 'Wrote test/smoke.bats: --help smoke test for bin/tool.sh'
   grep -q 'id: shellcheck' .pre-commit-config.yaml
   grep -A10 'id: bats$' .pre-commit-config.yaml | grep -qF 'stages: [pre-push]'
   [ -f .git/hooks/pre-commit ]
@@ -226,18 +244,51 @@ use_vendored_bats_remotes() {
     assert_output --partial "160000 ${commit} 0"
   done < <(bats_pins)
 
-  # The installed hook runs the vendored bats over test/*.bats only.
-  printf '%s\n' 'setup() { load bats/bats-support/load; load bats/bats-assert/load; }' \
-    '@test "smoke" { run echo hi; assert_output hi; }' >test/smoke.bats
+  # A repo without tests gets a staged --help smoke test for its executable
+  # script, and the installed hook runs it green over test/*.bats only.
+  run git diff --cached --name-only -- test/smoke.bats
+  assert_output test/smoke.bats
   run prek run bats --hook-stage pre-push --verbose
   assert_success
-  assert_output --partial 'ok 1 smoke'
+  assert_output --partial 'ok 1 bin/tool.sh --help exits 0'
 
-  # A rerun keeps the existing submodules instead of failing on them.
+  # A rerun keeps the existing submodules and the first test.
+  cp test/smoke.bats "${BATS_TEST_TMPDIR}/smoke-first-run.bats"
   run --separate-stderr "$SETUP_HOOKS" --force --no-install
   assert_success
   assert_output --partial 'Kept existing test/bats/bats-core'
+  assert_output --partial 'Kept existing Bats tests in test/'
   assert_output --partial 'plus --hook-type pre-commit --hook-type pre-push in R and shell repos'
+  cmp test/smoke.bats "${BATS_TEST_TMPDIR}/smoke-first-run.bats"
+}
+
+@test "shell repo without a --help script: skipped placeholder naming the rule, hook green" {
+  use_vendored_bats_remotes
+  # Not executable, and executable but exempt: neither may get a smoke test.
+  new_repo "${BATS_TEST_TMPDIR}/repo" lib/sourced.sh
+  commit_script "${BATS_TEST_TMPDIR}/repo" hooks/post-merge.sh '# bats-exempt: git hook'
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run --separate-stderr "$SETUP_HOOKS"
+  assert_success
+  assert_output --partial 'Wrote test/smoke.bats: placeholder, replace it with real tests'
+  grep -q 'TODO: committed, executable shell scripts need Bats tests' test/smoke.bats
+  run ! grep -q 'post-merge' test/smoke.bats
+  run prek run bats --hook-stage pre-push --verbose
+  assert_success
+  assert_output --partial '# skip'
+}
+
+@test "shell repo with Bats tests: existing tests untouched, no first test written" {
+  use_vendored_bats_remotes
+  new_repo "${BATS_TEST_TMPDIR}/repo" test/own.bats
+  commit_script "${BATS_TEST_TMPDIR}/repo" bin/tool.sh
+  cd "${BATS_TEST_TMPDIR}/repo"
+  cp test/own.bats "${BATS_TEST_TMPDIR}/own.bats"
+  run --separate-stderr "$SETUP_HOOKS" --no-install
+  assert_success
+  assert_output --partial 'Kept existing Bats tests in test/'
+  cmp test/own.bats "${BATS_TEST_TMPDIR}/own.bats"
+  [ ! -e test/smoke.bats ]
 }
 
 @test "shell repo: the bats hook names the init command when submodules are missing" {
