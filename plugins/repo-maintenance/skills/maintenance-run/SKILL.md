@@ -100,7 +100,8 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   standalone run would otherwise fight over one hook config). List the skip reason in the PR
   body. Otherwise run
   `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
-  (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks included;
+  (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks and the
+  5000-token file limit included, and stages the limit's script `scripts/hooks/check-file-tokens.sh`;
   in a shell repo it also stages the Bats submodules under `test/bats/` for the pre-push hook.
   `--no-install` keeps the new hooks out of the bootstrap commit; installing them is the repo
   owner's call. Never pass `--force`. Also never pass `--builtin` or `--compat`: the script
@@ -195,7 +196,8 @@ under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so 
 get merged.
 
 The budget applies to maintenance jobs. The bootstrap PR is exempt for vendored files copied
-unchanged from `assets/`; repo-specific edits inside the PR still count.
+unchanged from `assets/` or by setup-hooks.sh (`scripts/hooks/check-file-tokens.sh`);
+repo-specific edits inside the PR still count.
 
 ## Step 4 - Verify behavior
 
