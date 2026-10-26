@@ -17,7 +17,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 
 - A Python repo, an R repo, a shell repo, or a mixed repo needs Git hooks from scratch.
 - An existing `.pre-commit-config.yaml` should be rebuilt from pinned fragments after drift.
-- Commits need formatting and linting on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck and shfmt for shell (Bats tests on push), plus generic whitespace and file checks and gitleaks secret scanning for every project type.
+- Commits need formatting and linting on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck and shfmt for shell (Bats tests on push), plus generic whitespace and file checks, gitleaks secret scanning and a 5000-token file limit for every project type.
 - A pure R repo should avoid a Python virtualenv just for whitespace checks.
 
 ## Workflow
@@ -30,7 +30,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
     "${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --builtin
     "${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --force
     ```
-4. **Let the script assemble and install.** It concatenates the base fragment with `references/fragments/python.yaml` and/or `references/fragments/r.yaml` and/or `references/fragments/shell.yaml` plus `references/fragments/bats.yaml`, always followed by `references/fragments/secrets.yaml`, into `.pre-commit-config.yaml` with a date header, then runs `prek update --cooldown-days 7` and `prek install` (in R and shell repos for both the pre-commit and pre-push hook types). In a shell repo it first adds `bats-core`, `bats-assert` and `bats-support` as submodules under `test/bats/` at the commits pinned in `references/fragments/bats.yaml` and stages them; an existing path is kept. If the repo has no `test/*.bats` yet, it also writes and stages `test/smoke.bats` so the pre-push hook is green right away: a `--help` smoke test for the first committed, executable shell script whose case statement handles `--help` and that has no `bats-exempt:` marker, otherwise a skipped placeholder whose TODO names the rule. Existing tests are never touched, so reruns leave `test/` alone. `--no-install` stops after pinning (submodules included); the maintenance-run bootstrap uses it so its own commit does not run the new hooks.
+4. **Let the script assemble and install.** It concatenates the base fragment and `references/fragments/file-tokens.yaml` with `references/fragments/python.yaml` and/or `references/fragments/r.yaml` and/or `references/fragments/shell.yaml` plus `references/fragments/bats.yaml`, always followed by `references/fragments/secrets.yaml`, into `.pre-commit-config.yaml` with a date header, copies `references/check-file-tokens.sh` to `scripts/hooks/` in the target repo and stages it, then runs `prek update --cooldown-days 7` and `prek install` (in R and shell repos for both the pre-commit and pre-push hook types). In a shell repo it first adds `bats-core`, `bats-assert` and `bats-support` as submodules under `test/bats/` at the commits pinned in `references/fragments/bats.yaml` and stages them; an existing path is kept. If the repo has no `test/*.bats` yet, it also writes and stages `test/smoke.bats` so the pre-push hook is green right away: a `--help` smoke test for the first committed, executable shell script whose case statement handles `--help` and that has no `bats-exempt:` marker, otherwise a skipped placeholder whose TODO names the rule. Existing tests are never touched, so reruns leave `test/` alone. `--no-install` stops after pinning (submodules included); the maintenance-run bootstrap uses it so its own commit does not run the new hooks.
 5. **Resolve a CI formatter conflict.** The setup script warns when `.github/workflows/`, the `Makefile`, or R `DESCRIPTION` Suggests runs a formatter the hooks also provide (styler, style_pkg, black, autopep8, yapf): CI reformats every push and the hook reverts it. Either replace the CI formatter with a read-only check of the hook's formatter in a separate commit (`air format . --check` / `ruff format --check`, never auto-committing), or keep the CI formatter and drop the hook's formatter.
 6. **Format once in its own commit.** The script intentionally does not run the first pass. Run it manually; it reformats the whole repo and produces a large diff that does not belong in the next feature commit.
     ```bash
@@ -55,6 +55,9 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 | Bats from submodules under `test/bats/`, not a system `bats` | pinned and offline after the first clone; every clone runs the same Bats version |
 | Bats on pre-push, not on commit | the suite can take seconds to minutes; commits stay fast |
 | Bats pins as `# bats-submodule:` lines in the fragment | the fragment stays the single source: setup-hooks.sh reads the lines, the generated config keeps them as comments |
+| File limit of 5000 tokens (bytes / 4) on staged text files, every project type | an agent reads a whole file into its context; bytes / 4 needs no tokenizer and no network. The failure message carries the split steps, so the agent that hit it can act on it |
+| Token hook as a copied `repo: local` script, not a remote hook repo | works offline and needs no release tags in this plugin repo; the copy is plugin-owned and refreshed by every `--force` run |
+| Skipping files by name, banner and `.gitattributes`, not by an exclude list in the config | lockfiles, minified bundles, generator banners (`@generated`, `DO NOT EDIT`) and `linguist-generated`/`linguist-vendored` cover generated code in every ecosystem; the script is the one place that knows them |
 | gitleaks for every project type, `language: golang` hook | the commit hook is the last point before a secret lands in history; `gitleaks-system` needs a binary on every machine, `gitleaks-docker` needs Docker |
 
 ## Known issues
@@ -74,6 +77,10 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - A clone without `git submodule update --init` fails the Bats hook with that instruction instead of a missing-file error; the hook does not init submodules itself, because that would reset a submodule someone is bumping.
 - CI can format against the hooks. A workflow, Makefile target or DESCRIPTION Suggests entry that formats (styler, style_pkg, black, autopep8, yapf) rewrites every push into a style the hook reverts; the setup script warns when it detects one. The step-5 decision — replace the CI formatter with a read-only hook check, or keep the CI formatter and drop the hook's — belongs in commits of their own before the step-6 reformatting commit.
 
+- The token limit blocks every staged file over 20000 bytes, also one that was already over it before the hooks existed: the first edit to such a file forces the split. In an existing repo, list the offenders with `prek run check-file-tokens --all-files` before the first feature commit.
+- bytes / 4 approximates tokens. Code and non-English text tokenize denser, so the real count of a file at the limit can be higher; the 4000-token target for split parts leaves headroom.
+- A generated file without a banner (for example a test snapshot) fails until it is marked `linguist-generated` in `.gitattributes`. The failure message says so.
+
 ## References
 
 - `references/setup-hooks.sh` — detection, assembly, pinning, installation; run with `--help` for flags.
@@ -83,4 +90,6 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 - `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`; jarl verified 2026-10-01).
 - `references/fragments/shell.yaml` — shellcheck `-S warning`, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`, verified 2026-10-04).
 - `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`, verified 2026-10-25).
+- `references/fragments/file-tokens.yaml` — the 5000-token file limit as a local hook over staged text files; runs `scripts/hooks/check-file-tokens.sh`.
+- `references/check-file-tokens.sh` — the token check and its split instructions; setup-hooks.sh copies it into the target repo. Tested by `test/check-file-tokens.bats`.
 - `references/fragments/secrets.yaml` — gitleaks, always included; its `rev` comes from `prek update`.

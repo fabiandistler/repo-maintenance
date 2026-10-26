@@ -43,7 +43,8 @@ In the target repo, start from a clean working tree on the default branch, then 
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
   and, for uv projects, `maintenance-deps-audit`.
-- `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, plus formatters and linters
+- `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, a 5000-token file limit with
+  its script in `scripts/hooks/`, plus formatters and linters
   for the detected languages), unless the repo already has a hook config.
 
 **Every later run** picks one due job, runs it, and ends with this summary:

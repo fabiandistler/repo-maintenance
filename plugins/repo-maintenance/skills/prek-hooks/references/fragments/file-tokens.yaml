@@ -1,0 +1,14 @@
+
+  # Agent context budget, included for every project type: blocks staged
+  # text files over 5000 tokens (tokens = bytes / 4) and prints how to split
+  # them. setup-hooks.sh copies the script into scripts/hooks/; lockfiles,
+  # minified bundles and generated or vendored files (generator banner, or
+  # linguist-generated / linguist-vendored in .gitattributes) are skipped.
+  # bash runs it, so a lost executable bit does not break the hook.
+  - repo: local
+    hooks:
+      - id: check-file-tokens
+        name: files stay under 5000 tokens (bytes / 4)
+        entry: bash scripts/hooks/check-file-tokens.sh
+        language: system
+        types: [text]
