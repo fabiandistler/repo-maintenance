@@ -46,7 +46,8 @@ type (Python, R and/or Shell) plus gitleaks, then runs
 the target Git repo. The base is auto-selected: pure R repos (R detected,
 no Python) get the prek-only builtin base, everything else the compat base.
 Shell repos also get a Bats pre-push hook; the bats-core, bats-assert and
-bats-support submodules are added under test/bats/ (network) unless present.
+bats-support submodules are added under test/bats/ (network) unless present,
+and test/smoke.bats is written when the repo has no test/*.bats yet.
   --builtin     force the prek-only builtin base (no clone, no Python env)
   --compat      force the compat base, which also runs under pre-commit
   --force       overwrite an existing .pre-commit-config.yaml / prek.toml
@@ -276,6 +277,64 @@ if [[ $has_shell -eq 1 ]]; then
     fi
     echo "Added Bats submodule ${bats_path} at ${bats_tag}"
   done
+fi
+
+# Without a test/*.bats the pre-push hook fails with "Found no tests", so a
+# shell repo gets a first test that keeps it green: a --help smoke test for
+# the first committed, executable shell script whose case statement handles
+# --help and that carries no `bats-exempt:` marker, else a skipped
+# placeholder whose TODO names the rule. Never touches existing tests, so
+# reruns leave test/ alone (#73).
+if [[ $has_shell -eq 1 ]]; then
+  if compgen -G 'test/*.bats' >/dev/null; then
+    echo "Kept existing Bats tests in test/"
+  else
+    bats_smoke_script=""
+    while read -r bats_mode _ _ bats_candidate; do
+      if [[ $bats_mode == 100755 && $bats_candidate != test/* ]] &&
+        grep -qE -- '--help[[:space:]]*\)' "$bats_candidate" &&
+        ! grep -q 'bats-exempt:' "$bats_candidate"; then
+        bats_smoke_script="$bats_candidate"
+        break
+      fi
+    done < <(git ls-files -s -- '*.sh' '*.bash')
+    mkdir -p test
+    bats_first_test="test/smoke.bats"
+    if [[ -n "$bats_smoke_script" ]]; then
+      cat >"$bats_first_test" <<EOF
+#!/usr/bin/env bats
+# First test, written by setup-hooks.sh: a --help smoke test. Committed,
+# executable shell scripts need Bats tests (templates and hooks are exempt,
+# marked with a \`# bats-exempt: <reason>\` comment); extend this file.
+
+setup() {
+  load bats/bats-support/load
+  load bats/bats-assert/load
+}
+
+@test "${bats_smoke_script} --help exits 0" {
+  run "\${BATS_TEST_DIRNAME}/../${bats_smoke_script}" --help
+  assert_success
+}
+EOF
+      echo "Wrote ${bats_first_test}: --help smoke test for ${bats_smoke_script}"
+    else
+      cat >"$bats_first_test" <<'EOF'
+#!/usr/bin/env bats
+# Placeholder, written by setup-hooks.sh because no committed, executable
+# shell script with a --help case was found.
+# TODO: committed, executable shell scripts need Bats tests (templates and
+# hooks are exempt, marked with a `# bats-exempt: <reason>` comment). Replace
+# this placeholder with real tests.
+
+@test "placeholder: replace with tests for this repo's executable scripts" {
+  skip "TODO: write Bats tests for the committed, executable scripts"
+}
+EOF
+      echo "Wrote ${bats_first_test}: placeholder, replace it with real tests"
+    fi
+    git add -- "$bats_first_test"
+  fi
 fi
 
 {
