@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-28 |
-| Last job | `perf-quickwins` (PR pending merge) |
-| Next due job | `semantic-duplication` (never run) |
-| Baseline status | green, 2026-10-28, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
+| Last run | 2026-10-30 |
+| Last job | `semantic-duplication` (PR pending merge) |
+| Next due job | `doc-drift` (score 1.57 on 2026-10-30) |
+| Baseline status | green, 2026-10-30, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -82,7 +82,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 | 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
 | 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
 | 6 | `perf-quickwins` | no | Report | 30d | 2026-10-28 |
-| 7 | `semantic-duplication` | no | Report | 30d | - |
+| 7 | `semantic-duplication` | no | Report | 30d | 2026-10-30 |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -137,6 +137,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-20 | `test-flakiness` | report (0 findings) | maintenance/test-flakiness-2026-10-20 |
 | 2026-10-25 | `deps-audit` | report (2 findings) | maintenance/deps-audit-2026-10-25 |
 | 2026-10-28 | `perf-quickwins` | report (0 findings) | maintenance/perf-quickwins-2026-10-28 |
+| 2026-10-30 | `semantic-duplication` | report (0 findings) | maintenance/semantic-duplication-2026-10-30 |
 
 ## Sunset condition
 
