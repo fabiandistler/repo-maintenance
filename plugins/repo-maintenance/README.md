@@ -17,7 +17,8 @@ Requirements:
   and detect open maintenance PRs; `gh` is used through `gh api` (REST), so it also works
   where GitHub's GraphQL endpoint is blocked. A run that cannot list open maintenance PRs
   aborts without a PR.
-- R projects: `renv` and `curl` for `renv::vulns()`; optionally `oysteR` and `lintr`.
+- R projects: `python3` (3.11+) for the OSV CRAN advisory check; `renv` and `curl` for
+  `renv::vulns()` (projects with `renv.lock`); optionally `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.11.22+, the first release with SARIF output), `pip-audit` (projects without
   `uv.lock`), `ruff`, `vulture`, and `bandit`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
@@ -37,7 +38,8 @@ In the target repo, start from a clean working tree on the default branch, then 
 
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
-- `scripts/maintenance-scan.sh`, the scanner
+- `scripts/maintenance-scan.sh`, the scanner; for R projects also
+  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
@@ -82,7 +84,7 @@ A job belongs in the catalog only if a question is still open after the tools ha
 |---|---|---|
 | CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, oysteR, pip-audit (no `uv.lock`), vulture, grep candidates |
+| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), vulture, grep candidates |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
@@ -141,6 +143,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
+  assets/maintenance-r-advisories.py         R advisory check (OSV CRAN vs. DESCRIPTION), run by the scanner
   assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
 ```
 

@@ -1,14 +1,25 @@
 #!/usr/bin/env bats
 # maintenance-scan.sh (#52): the --help text, the exit codes 0 (scan ran),
 # 2 (usage error) and 3 (environment error), and the test-flakiness job against
-# temp Git repos. Needs git only: test-flakiness is a pure grep; deps-audit and
-# dead-exports need R/Python tooling and are not exercised here.
+# temp Git repos. Needs git only: test-flakiness is a pure grep; deps-audit runs
+# with python3 and Rscript stubbed (which checks run, not their findings - those are
+# in tests/test_r_advisories.py); dead-exports needs R/Python tooling and is not
+# exercised here.
 
 setup() {
   load test_helper
   SCAN="${REPO_ROOT}/plugins/repo-maintenance/assets/maintenance-scan.sh"
   NOREPO="${BATS_TEST_TMPDIR}/no-git-here"
   mkdir -p "$NOREPO"
+  STUB_LOG="${BATS_TEST_TMPDIR}/stub.log"
+}
+
+# stub CMD - put a CMD first on PATH that only logs its arguments to $STUB_LOG.
+stub() {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s"\n' "$1" "$STUB_LOG" >"${BATS_TEST_TMPDIR}/bin/$1"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/$1"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
 }
 
 @test "scan script is executable" {
@@ -108,4 +119,35 @@ setup() {
   assert_success
   assert_output --partial "test/own.bats"
   refute_output --partial "vendored"
+}
+
+@test "deps-audit in an R repo without renv.lock runs the OSV CRAN check, not oysteR" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] renv.lock or Rscript missing -> renv::vulns()"
+  assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
+  refute_output --partial "oysteR"
+  run cat "$STUB_LOG"
+  assert_output --partial "python3 $(dirname "$SCAN")/maintenance-r-advisories.py"
+  refute_output --partial "oysteR"
+}
+
+@test "deps-audit with the scanner vendored alone skips the OSV CRAN check, naming why" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  mkdir scripts
+  cp "$SCAN" scripts/
+  stub python3
+  stub Rscript
+  run --separate-stderr scripts/maintenance-scan.sh deps-audit
+  assert_success
+  assert_output --partial "[skipped] python3, or maintenance-r-advisories.py / maintenance-new-deps.py next to the scanner, missing -> OSV CRAN advisories"
+  run cat "$STUB_LOG"
+  refute_output --partial "python3"
 }

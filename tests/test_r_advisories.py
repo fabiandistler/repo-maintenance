@@ -1,0 +1,208 @@
+"""Offline tests for plugins/repo-maintenance/assets/maintenance-r-advisories.py.
+
+The fixture records copy the shape of the OSV CRAN dump (R Consortium advisory database):
+readxl RSEC-2023-0/1/2 are real ranges, widgetframe RSEC-2026-0 has no fixed version.
+
+Run: python3 -m unittest tests/test_r_advisories.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+import zipfile
+from contextlib import redirect_stderr, redirect_stdout
+from io import BytesIO, StringIO
+from pathlib import Path
+from unittest import mock
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "plugins/repo-maintenance/assets/maintenance-r-advisories.py"
+)
+spec = importlib.util.spec_from_file_location("r_advisories", SCRIPT)
+adv_mod = importlib.util.module_from_spec(spec)
+sys.modules["r_advisories"] = adv_mod  # dataclasses resolve the module by name
+spec.loader.exec_module(adv_mod)
+
+
+def record(rsec_id: str, package: str, events: list[dict], **extra) -> dict:
+    return {
+        "id": rsec_id,
+        "summary": f"{package} advisory",
+        "upstream": [f"CVE-{rsec_id}"],
+        "affected": [
+            {
+                "package": {"name": package, "ecosystem": "CRAN"},
+                "ranges": [{"type": "ECOSYSTEM", "events": events}],
+            }
+        ],
+        **extra,
+    }
+
+
+RECORDS = [
+    record("RSEC-2023-0", "readxl", [{"introduced": "0.1.0"}, {"fixed": "1.1.0"}]),
+    record("RSEC-2023-1", "readxl", [{"introduced": "0.1.0"}, {"fixed": "1.3.0"}]),
+    record("RSEC-2023-2", "readxl", [{"introduced": "1.4.1"}, {"fixed": "1.4.2"}]),
+    record("RSEC-2026-0", "widgetframe", [{"introduced": "0.1.0"}]),
+    record("RSEC-2026-1", "png", [{"introduced": "0.1-3"}, {"fixed": "0.1-9"}]),
+]
+
+
+def dump_bytes(records: list[dict]) -> bytes:
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for rec in records:
+            zf.writestr(f"{rec['id']}.json", json.dumps(rec))
+    return buf.getvalue()
+
+
+def flagged_ids(description: str, records: list[dict] = RECORDS) -> set[str]:
+    advisories, _ = adv_mod.load_advisories(dump_bytes(records))
+    deps = adv_mod.new_deps.r_dep_entries(description)
+    return {m.advisory.id for m in adv_mod.check(deps, advisories) if m.admitted}
+
+
+class Versions(unittest.TestCase):
+    def test_dash_counts_as_dot(self):
+        self.assertEqual(adv_mod.parse_version("1.2.2-2", "x"), (1, 2, 2, 2))
+        self.assertEqual(adv_mod.parse_version("0.1-3", "x"), (0, 1, 3))
+
+    def test_non_version_is_not_checked(self):
+        with self.assertRaises(adv_mod.NotChecked):
+            adv_mod.parse_version("1.0.0.9000-dev", "x")
+
+
+class Constraints(unittest.TestCase):
+    def test_lower_bounds(self):
+        self.assertEqual(
+            flagged_ids("Imports: readxl (>= 1.0.0)"),
+            {"RSEC-2023-0", "RSEC-2023-1", "RSEC-2023-2"},
+        )
+        # fixed is exclusive: 1.1.0 is no longer affected by RSEC-2023-0.
+        self.assertEqual(
+            flagged_ids("Imports: readxl (>= 1.1.0)"), {"RSEC-2023-1", "RSEC-2023-2"}
+        )
+        self.assertEqual(flagged_ids("Imports: readxl (> 1.3.0)"), {"RSEC-2023-2"})
+        self.assertEqual(flagged_ids("Imports: readxl (>= 1.4.2)"), set())
+
+    def test_no_constraint_admits_every_affected_version(self):
+        self.assertEqual(
+            flagged_ids("Suggests: readxl"), {"RSEC-2023-0", "RSEC-2023-1", "RSEC-2023-2"}
+        )
+
+    def test_exact_and_upper_bounds(self):
+        self.assertEqual(flagged_ids("Imports: readxl (== 1.4.1)"), {"RSEC-2023-2"})
+        self.assertEqual(flagged_ids("Imports: readxl (== 1.4.2)"), set())
+        self.assertEqual(flagged_ids("Imports: readxl (< 0.1.0)"), set())
+        self.assertEqual(
+            flagged_ids("Imports: readxl (<= 0.1.0)"), {"RSEC-2023-0", "RSEC-2023-1"}
+        )
+
+    def test_dashed_versions_compare_like_r(self):
+        self.assertEqual(flagged_ids("Imports: png (>= 0.1-8)"), {"RSEC-2026-1"})
+        self.assertEqual(flagged_ids("Imports: png (>= 0.1.9)"), set())
+
+    def test_range_without_fix_affects_every_later_version(self):
+        self.assertEqual(flagged_ids("Imports: widgetframe (>= 99.0)"), {"RSEC-2026-0"})
+
+    def test_base_packages_and_unrelated_packages_are_not_matched(self):
+        self.assertEqual(flagged_ids("Imports: stats, cli (>= 3.0.0)"), set())
+
+
+class Advisories(unittest.TestCase):
+    def test_withdrawn_record_is_ignored(self):
+        withdrawn = record(
+            "RSEC-2099-0", "cli", [{"introduced": "0"}], withdrawn="2099-01-01T00:00:00Z"
+        )
+        self.assertEqual(flagged_ids("Imports: cli", [*RECORDS, withdrawn]), set())
+
+    def test_versions_list_without_ranges(self):
+        listed = record("RSEC-2099-1", "cli", [])
+        listed["affected"][0]["ranges"] = []
+        listed["affected"][0]["versions"] = ["1.0.0", "1.1.0"]
+        self.assertEqual(flagged_ids("Imports: cli (>= 1.1.0)", [listed]), {"RSEC-2099-1"})
+        self.assertEqual(flagged_ids("Imports: cli (> 1.1.0)", [listed]), set())
+
+    def test_unknown_event_is_reported_not_dropped(self):
+        odd = record("RSEC-2099-2", "cli", [{"introduced": "0"}, {"limit": "2.0.0"}])
+        advisories, _ = adv_mod.load_advisories(dump_bytes([odd]))
+        deps = adv_mod.new_deps.r_dep_entries("Imports: cli")
+        [match] = adv_mod.check(deps, advisories)
+        self.assertFalse(match.admitted)
+        self.assertIn("range event", match.not_checked)
+        self.assertTrue(adv_mod.describe(match).startswith("NOT CHECKED"))
+
+    def test_unknown_operator_is_reported_not_dropped(self):
+        advisories, _ = adv_mod.load_advisories(dump_bytes(RECORDS))
+        deps = adv_mod.new_deps.r_dep_entries("Imports: readxl (~= 1.0)")
+        matches = adv_mod.check(deps, advisories)
+        self.assertEqual(len(matches), 3)
+        self.assertTrue(all(m.not_checked for m in matches))
+
+    def test_empty_dump_is_an_error(self):
+        with self.assertRaises(ValueError):
+            adv_mod.load_advisories(dump_bytes([]))
+
+
+class Main(unittest.TestCase):
+    def run_main(self, description: str, *extra: str) -> tuple[int, str, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = Path(tmp) / "DESCRIPTION"
+            desc.write_text(description, encoding="utf-8")
+            dump = Path(tmp) / "all.zip"
+            dump.write_bytes(dump_bytes(RECORDS))
+            out, err = StringIO(), StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = adv_mod.main(["--description", str(desc), "--osv-dump", str(dump), *extra])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_flag_names_the_fix(self):
+        code, out, _ = self.run_main("Package: p\nImports: readxl (>= 1.3.0), widgetframe\n")
+        self.assertEqual(code, 0)
+        self.assertIn("raise the lower bound: readxl (>= 1.4.2)", out)
+        self.assertIn("no fixed version for an admitted range", out)
+        self.assertIn("ok           Imports: readxl (>= 1.3.0) - RSEC-2023-0", out)
+
+    def test_no_advisory_says_so(self):
+        code, out, _ = self.run_main("Package: p\nImports: cli\n")
+        self.assertEqual(code, 0)
+        self.assertIn("No published advisory for any DESCRIPTION entry.", out)
+
+    def test_download_failure_checks_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = Path(tmp) / "DESCRIPTION"
+            desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
+            out, err = StringIO(), StringIO()
+            blocked = urllib.error.HTTPError(adv_mod.OSV_CRAN_DUMP_URL, 403, "Forbidden", {}, None)
+            with (
+                mock.patch.object(adv_mod.urllib.request, "urlopen", side_effect=blocked),
+                redirect_stdout(out),
+                redirect_stderr(err),
+            ):
+                code = adv_mod.main(["--description", str(desc)])
+        self.assertEqual(code, 1)
+        self.assertIn("Nothing was checked", err.getvalue())
+        self.assertIn("403", err.getvalue())
+        self.assertEqual(out.getvalue(), "")
+
+    def test_corrupt_dump_checks_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = Path(tmp) / "DESCRIPTION"
+            desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
+            dump = Path(tmp) / "all.zip"
+            dump.write_bytes(b"not a zip")
+            err = StringIO()
+            with redirect_stdout(StringIO()), redirect_stderr(err):
+                code = adv_mod.main(["--description", str(desc), "--osv-dump", str(dump)])
+        self.assertEqual(code, 1)
+        self.assertIn("BadZipFile", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

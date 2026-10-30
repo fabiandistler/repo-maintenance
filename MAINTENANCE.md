@@ -56,10 +56,10 @@ Captured before the run and reproduced identically afterwards:
 scripts/maintenance-baseline.sh
 ```
 
-Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
-zizmor and actionlint on the shipped gates, the two manifests as JSON, the unittests
-`tests/test_python_eol.py`, `tests/test_plugin_manifests.py` and `tests/test_gate_template.py`,
-and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
+Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py` and
+`maintenance-r-advisories.py`, zizmor and actionlint on the shipped gates, the two manifests as
+JSON, the unittests `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`,
+`tests/test_gate_template.py` and `tests/test_r_advisories.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. The `baseline` job in
 `maintenance-gate` runs the same script on every PR. Record the summary line
@@ -116,8 +116,8 @@ The catalog-relevant analogues in this repository are:
 | `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), the minimum tool versions named in `README.md` (uv 0.12+ for `uv audit`), the zizmor `version` pinned in `assets/ci/github-maintenance-gate.yml` (Dependabot bumps the action SHA, not this input), and the Bats release tags pinned in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml` and vendored under `test/bats/` (newer tags via `git ls-remote --tags`; Dependabot does not cover them, its submodule updates track the branch head) |
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
-| `error-edges` | `maintenance-scan.sh` and `maintenance-new-deps.py` paths that turn a failure into an empty result |
-| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py` and `tests/test_gate_template.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
+| `error-edges` | `maintenance-scan.sh`, `maintenance-new-deps.py` and `maintenance-r-advisories.py` paths that turn a failure into an empty result |
+| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_template.py` and `tests/test_r_advisories.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 
