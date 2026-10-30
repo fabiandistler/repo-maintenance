@@ -25,7 +25,7 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 |---|---|---|
 | CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr (via the repo's .lintr), zizmor, uv audit, Python EOL |
 | CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, oysteR, pip-audit (no uv.lock), vulture, grep candidates |
+| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), vulture, grep candidates |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
 If someone asks to add a job that a tool answers conclusively: decline and propose the
@@ -75,9 +75,13 @@ Open it with the PR command from step 5.
 cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
 mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-scan.sh" scripts/
 chmod +x scripts/maintenance-scan.sh
-# Only with GitHub Actions and pyproject.toml / requirements.txt / DESCRIPTION:
+# With GitHub Actions and pyproject.toml / requirements.txt, and always with DESCRIPTION
+# (maintenance-r-advisories.py imports it):
 cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-new-deps.py" scripts/
 chmod +x scripts/maintenance-new-deps.py
+# Only with DESCRIPTION (deps-audit: OSV CRAN advisories):
+cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-r-advisories.py" scripts/
+chmod +x scripts/maintenance-r-advisories.py
 # Only with GitHub Actions and pyproject.toml / .python-version:
 cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-python-eol.py" scripts/
 chmod +x scripts/maintenance-python-eol.py

@@ -15,8 +15,12 @@ For every job: a finding without evidence is not reported.
   (`uv audit`). It blocks PRs that touch `uv.lock` / `pyproject.toml` and uploads a weekly
   SARIF report (artifact `uv-audit`). This job triages the latest weekly report.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
-  Posit PM API, `oysteR`, `old.packages()`, `uv pip list --outdated`, and `uv audit` locally
-  (uv projects without the workflow) or `pip-audit -r requirements.txt`.
+  Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
+  (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, `uv pip list
+  --outdated`, and `uv audit` locally (uv projects without the workflow) or
+  `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
+  an affected version, not that one is installed; the fix it names (raise the lower bound)
+  goes into the report.
 
 What a tool decides conclusively (is package X in version Y affected) does not belong in this
 job. Add per finding:
@@ -43,6 +47,10 @@ Known gaps of the tools - the reason this job exists at all:
 - File-level PyPI yanks are not reported.
 - Neither check looks into package contents; both rely on names and versions already
   registered in OSV.
+- The OSV CRAN check compares DESCRIPTION constraints, not installed or locked versions, and
+  skips transitive dependencies; `renv::vulns()` covers those where a `renv.lock` exists.
+- `old.packages()` needs R and access to a CRAN mirror; a run environment without either
+  reports no outdated R packages.
 
 Newly added dependencies are checked per PR, not here: the workflow `maintenance-new-deps`
 flags direct dependencies that are not in PyPI/CRAN or are brand-new there (slopsquatting on

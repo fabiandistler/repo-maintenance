@@ -22,7 +22,7 @@ Deterministic scanner for the catalog jobs that have tool support. Produces
 raw findings so the agent answers only the open question (breaking-change
 risk, export really dead, nondeterminism intentional?). Works in any
 directory inside the target repo.
-  deps-audit      vulnerable or outdated dependencies (renv::vulns, oysteR, uv, pip-audit)
+  deps-audit      vulnerable or outdated dependencies (renv::vulns, OSV CRAN, uv, pip-audit)
   dead-exports    exports with no reference outside the package (NAMESPACE, __all__)
   test-flakiness  time, randomness, network candidates in tests/ or test/
   -h, --help      this text
@@ -54,6 +54,9 @@ case "$JOB" in
     exit 2
     ;;
 esac
+
+# Sibling scripts (maintenance-r-advisories.py), resolved before the cd below.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "Not a Git repository." >&2
@@ -91,12 +94,15 @@ deps-audit)
       skip "renv.lock or Rscript missing -> renv::vulns()"
     fi
 
-    if has Rscript; then
-      hdr "R: oysteR::audit_description()  [Sonatype OSS Index]"
-      Rscript -e 'if (!requireNamespace("oysteR", quietly = TRUE)) { cat("oysteR not installed\n"); quit(status = 0) }
-                  res <- try(oysteR::audit_description(dir = "."), silent = TRUE)
-                  if (inherits(res, "try-error")) cat("oysteR failed:", conditionMessage(attr(res, "condition")), "\n") else print(res)'
+    # Needs neither R nor renv.lock: DESCRIPTION constraints against the OSV dump.
+    hdr "R: DESCRIPTION constraints vs. OSV CRAN advisories  [R Consortium advisory database]"
+    if has python3 && [ -f "$SCRIPT_DIR/maintenance-r-advisories.py" ] && [ -f "$SCRIPT_DIR/maintenance-new-deps.py" ]; then
+      python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1 || true
+    else
+      skip "python3, or maintenance-r-advisories.py / maintenance-new-deps.py next to the scanner, missing -> OSV CRAN advisories"
+    fi
 
+    if has Rscript; then
       hdr "R: outdated packages (old.packages)"
       Rscript -e 'op <- old.packages(); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])'
     fi
