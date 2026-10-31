@@ -63,9 +63,12 @@ merge stay manual.
 
 The routine lives in the Claude account, not in the repo. Manage it at
 [its routine page](https://claude.ai/code/routines/trig_01XPRmF1GFqjd1qFoWGvCi1G); the
-toggle there pauses and resumes it. Its prompt and settings are versioned in
-[`docs/agents/weekly-maintenance-routine.md`](docs/agents/weekly-maintenance-routine.md):
-change them there by PR, then copy the merged version into the routine.
+toggle there pauses and resumes it. Its prompts and settings are versioned in
+[`docs/agents/weekly-maintenance-routine.md`](docs/agents/weekly-maintenance-routine.md)
+and change there by PR. The routine holds only a bootstrap prompt that makes each run
+follow the `## Prompt` block of that file on `main`, so a merged change to that block
+applies from the next run. Only a change to the bootstrap or to the settings needs a hand
+update on the routine page after the merge.
 
 ## Repository layout
 
