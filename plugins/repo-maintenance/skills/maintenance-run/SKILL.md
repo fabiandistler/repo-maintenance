@@ -118,13 +118,29 @@ Git hooks and the Dependabot config are not in that list; their own scripts writ
 
 List in the PR description which gates already existed and were therefore left untouched.
 
-The GitHub gate runs zizmor over all workflows, so existing workflows with tag-pinned actions
-will fail it. Run zizmor before opening the PR and list the findings in the PR description.
-zizmor's online audits need a GitHub token: pass `GH_TOKEN` (or `--gh-token`) if the session
-has one.
+The GitHub gate runs zizmor over the whole repo, and its `unpinned-uses` audit fails every
+action ref that is a tag or a branch. Pin the actions of the repo's existing workflows to commit
+SHAs, with the zizmor version the gate pins. The fix looks up each tag through the GitHub API, so
+it needs the token; without one it pins nothing, and the tag refs go into the PR description as
+not pinned.
 
 ```bash
-GH_TOKEN="$(gh auth token)" uvx zizmor --persona=regular --min-severity=medium .github/workflows/
+v="$(sed -n 's/^[[:space:]]*version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' .github/workflows/maintenance-gate.yml)"
+GH_TOKEN="$(gh auth token)" uvx "zizmor@${v:?}" --no-online-audits --min-severity=high \
+  --fix=unsafe-only .github/workflows/
+git diff -U0 -- .github/workflows/ | grep -E '^[-+][^-+]' | grep -vE '^[-+][[:space:]]*(-[[:space:]]+)?uses:'
+```
+
+Each pin becomes `<action>@<commit SHA> # <tag>`, and Dependabot moves it from then on. The
+last command must print nothing. If it prints a line, the fix changed more than `uses:` refs:
+undo it with `git checkout -- .github/workflows/` and list the tag refs in the PR description
+instead.
+
+Then run zizmor as the gate does and list its findings in the PR description. Its online audits
+need the token too:
+
+```bash
+GH_TOKEN="$(gh auth token)" uvx "zizmor@${v}" --persona=regular --min-severity=medium .
 ```
 
 Without a token, or behind the session proxy, the online audits fail with HTTP 401 and zizmor
@@ -132,11 +148,13 @@ aborts with no findings. Then run with `--offline` and note in the PR descriptio
 online audits were skipped locally; the CI gate runs them with the workflow token.
 
 ```bash
-uvx zizmor --offline --persona=regular --min-severity=medium .github/workflows/
+uvx "zizmor@${v}" --offline --persona=regular --min-severity=medium .
 ```
 
-`zizmor --fix` repairs some of the findings; SHA pins are for the repo owner to decide, not
-for the bootstrap PR.
+An `unpinned-uses` finding that is left names a ref the fix could not resolve, such as a tag
+that does not exist: list it as not pinned, with that reason, and leave the ref as it is. The
+fixes for the other findings (`artipacked`, `excessive-permissions`, `template-injection`, ...)
+change what the workflow does; they are for the repo owner, not for the bootstrap PR.
 
 The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
 `--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`

@@ -62,6 +62,8 @@ In the target repo, start from a clean working tree on the default branch, then 
   for the detected languages; in shell repos a Bats pre-push hook with the Bats submodules under
   `test/bats/` and a first `test/smoke.bats` when there is none), unless the repo already has a
   hook config.
+- commit-SHA pins (`<action>@<SHA> # <tag>`) for the actions of the repo's existing workflows,
+  since the gate's zizmor fails tag refs. Its other findings are listed in the PR, not fixed.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
