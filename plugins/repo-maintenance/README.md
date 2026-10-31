@@ -49,6 +49,9 @@ In the target repo, start from a clean working tree on the default branch, then 
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
   and, for uv projects, `maintenance-deps-audit`.
+- `.github/dependabot.yml` on GitHub, so the SHA-pinned actions stay current: weekly, with a
+  7-day cooldown, for the actions and each package ecosystem Dependabot supports in the repo
+  (R has none). An existing config gets only the missing entries; a Renovate repo gets none.
 - `maintenance/assets.lock`, one row per copied scanner, helper and gate: path, source,
   plugin commit, and SHA-256 of the copy. For the CI workflows the hash is pin-normalized
   (the ref and `# vX` comment of each `uses:` replaced by a placeholder), because the action
@@ -148,7 +151,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 ```
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
-  skills/maintenance-run/references/jobs.md  per-job details and evidence rules
+  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), setup-dependabot.sh (bootstrap)
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
