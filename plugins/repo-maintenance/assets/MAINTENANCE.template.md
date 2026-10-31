@@ -25,8 +25,9 @@ Review date: 2026-12-01 - see sunset condition below.
 4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
    too. No commit to the default branch.
 5. **Diff budget < 300 lines.** The rest goes under *Backlog*.
-6. **Behavior is never changed.** Changes only to docs, dead exports, and test
-   infrastructure - and only with identical check status before and after the run.
+6. **The repo's own behavior is never changed.** Changes only to docs, dead exports, test
+   infrastructure, and the plugin-owned copies listed in `maintenance/assets.lock` - and only
+   with identical check status before and after the run.
 
 ## What does NOT belong in this catalog
 
@@ -61,6 +62,7 @@ and the triage half of `deps-audit`.
 | 5 | `test-flakiness` | yes | PR | 30d | - |
 | 6 | `perf-quickwins` | no | Report | 30d | - |
 | 7 | `semantic-duplication` | no | Report | 30d | - |
+| 8 | `asset-drift` | yes | PR or report | 30d | - |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -78,6 +80,9 @@ Open question per job (details in the skill under `references/jobs.md`):
 7. **semantic-duplication** - Does this logic already exist elsewhere in a different shape?
    Also parameters no caller passes, single-implementation abstractions, pure wrappers.
    Evidence: both locations and a shared input with the same output. Report, no PR.
+8. **asset-drift** - Is the adapted copy a change to keep, or drift to resolve? The scanner
+   compares each copy with `maintenance/assets.lock` and the installed plugin; only copies
+   unchanged since their lock row are updated, adapted ones are reported with their diff.
 
 ## Backlog
 
