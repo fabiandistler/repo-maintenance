@@ -89,7 +89,7 @@ It never overwrites an existing file: a gate the repo already has is printed as 
 records each copy in `maintenance/assets.lock` (path, source, plugin commit, SHA-256; for
 the CI workflows pin-normalized, since the repo's Dependabot owns the action pins), which
 the `asset-drift` job compares against later plugin versions; commit the lock with the copies.
-Git hooks are not in that list; the prek-hooks skill writes them:
+Git hooks and the Dependabot config are not in that list; their own scripts write them:
 
 - Git hooks -> skip if the repo already has `.pre-commit-config.yaml` or `prek.toml`, or if
   the user sets up hooks via the standalone prek-hooks skill in a separate PR (bootstrap and
@@ -107,6 +107,14 @@ Git hooks are not in that list; the prek-hooks skill writes them:
   hook config counts as an existing gate; a missing `prek` or no detected language means no
   hook config, listed as such in the PR. Do not run `prek run --all-files`: reformatting the
   repo is not part of the bootstrap PR.
+- Dependabot (GitHub only) -> skip if the repo is configured for Renovate (`renovate.json` or
+  another Renovate config file), and list the skip reason in the PR body. Otherwise run
+  `"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/setup-dependabot.sh"`. The gate's
+  actions are SHA-pinned, and Dependabot is what moves those pins. The script writes
+  `.github/dependabot.yml` for the actions and the package ecosystems it finds at the repo root,
+  or appends the missing entries to an existing config. Branch on the exit code from its
+  `--help`: on exit 4 it wrote nothing and printed the entries; put them in the PR description
+  for the owner to add.
 
 List in the PR description which gates already existed and were therefore left untouched.
 
