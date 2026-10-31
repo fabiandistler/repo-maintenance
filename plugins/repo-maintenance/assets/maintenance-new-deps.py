@@ -13,8 +13,7 @@ up in its index:
 
 A dependency is flagged when it is not in the index, its first release is younger than
 --min-age-days, or it has fewer than --min-releases releases. The output is a report,
-never a failure: whether a young package is legitimate is a judgment call. Exit code 0
-unless the arguments are wrong.
+never a failure: whether a young package is legitimate is a judgment call.
 
 Not checked: download counts (pypistats is rate-limited and flaky), transitive
 dependencies (uv.lock / renv.lock), private indexes (a package from one shows up as
@@ -24,6 +23,15 @@ Source: issue #15, fabiandistler/repo-maintenance.
 Part of: plugin `repo-maintenance`; run by the workflow `maintenance-new-deps`.
 
 Usage:   scripts/maintenance-new-deps.py --base <git-rev> [--min-age-days 90] [--min-releases 3]
+
+Exit codes:
+  0  report written; flags are findings, not failures (a failed index lookup is a flag,
+     "not checked", so an unreachable PyPI or CRAN does not fail the report)
+  2  bad arguments
+  3  environment: the --base revision is not in the clone (checkout without
+     fetch-depth 0, or not a Git repo) - nothing was checked
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 """
 
 from __future__ import annotations
@@ -368,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
             f"error: base revision {args.base!r} not found (fetch-depth 0?)",
             file=sys.stderr,
         )
-        return 2
+        return 3
 
     today = dt.datetime.now(dt.UTC).date()
     results = [check_pypi(n) for n in sorted(new_python_deps(args.base))]
