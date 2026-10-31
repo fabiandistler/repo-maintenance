@@ -93,7 +93,8 @@ class Constraints(unittest.TestCase):
 
     def test_no_constraint_admits_every_affected_version(self):
         self.assertEqual(
-            flagged_ids("Suggests: readxl"), {"RSEC-2023-0", "RSEC-2023-1", "RSEC-2023-2"}
+            flagged_ids("Suggests: readxl"),
+            {"RSEC-2023-0", "RSEC-2023-1", "RSEC-2023-2"},
         )
 
     def test_exact_and_upper_bounds(self):
@@ -118,7 +119,10 @@ class Constraints(unittest.TestCase):
 class Advisories(unittest.TestCase):
     def test_withdrawn_record_is_ignored(self):
         withdrawn = record(
-            "RSEC-2099-0", "cli", [{"introduced": "0"}], withdrawn="2099-01-01T00:00:00Z"
+            "RSEC-2099-0",
+            "cli",
+            [{"introduced": "0"}],
+            withdrawn="2099-01-01T00:00:00Z",
         )
         self.assertEqual(flagged_ids("Imports: cli", [*RECORDS, withdrawn]), set())
 
@@ -126,7 +130,9 @@ class Advisories(unittest.TestCase):
         listed = record("RSEC-2099-1", "cli", [])
         listed["affected"][0]["ranges"] = []
         listed["affected"][0]["versions"] = ["1.0.0", "1.1.0"]
-        self.assertEqual(flagged_ids("Imports: cli (>= 1.1.0)", [listed]), {"RSEC-2099-1"})
+        self.assertEqual(
+            flagged_ids("Imports: cli (>= 1.1.0)", [listed]), {"RSEC-2099-1"}
+        )
         self.assertEqual(flagged_ids("Imports: cli (> 1.1.0)", [listed]), set())
 
     def test_unknown_event_is_reported_not_dropped(self):
@@ -159,11 +165,15 @@ class Main(unittest.TestCase):
             dump.write_bytes(dump_bytes(RECORDS))
             out, err = StringIO(), StringIO()
             with redirect_stdout(out), redirect_stderr(err):
-                code = adv_mod.main(["--description", str(desc), "--osv-dump", str(dump), *extra])
+                code = adv_mod.main(
+                    ["--description", str(desc), "--osv-dump", str(dump), *extra]
+                )
         return code, out.getvalue(), err.getvalue()
 
     def test_flag_names_the_fix(self):
-        code, out, _ = self.run_main("Package: p\nImports: readxl (>= 1.3.0), widgetframe\n")
+        code, out, _ = self.run_main(
+            "Package: p\nImports: readxl (>= 1.3.0), widgetframe\n"
+        )
         self.assertEqual(code, 0)
         self.assertIn("raise the lower bound: readxl (>= 1.4.2)", out)
         self.assertIn("no fixed version for an admitted range", out)
@@ -179,9 +189,13 @@ class Main(unittest.TestCase):
             desc = Path(tmp) / "DESCRIPTION"
             desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
             out, err = StringIO(), StringIO()
-            blocked = urllib.error.HTTPError(adv_mod.OSV_CRAN_DUMP_URL, 403, "Forbidden", {}, None)
+            blocked = urllib.error.HTTPError(
+                adv_mod.OSV_CRAN_DUMP_URL, 403, "Forbidden", {}, None
+            )
             with (
-                mock.patch.object(adv_mod.urllib.request, "urlopen", side_effect=blocked),
+                mock.patch.object(
+                    adv_mod.urllib.request, "urlopen", side_effect=blocked
+                ),
                 redirect_stdout(out),
                 redirect_stderr(err),
             ):
@@ -199,7 +213,9 @@ class Main(unittest.TestCase):
             dump.write_bytes(b"not a zip")
             err = StringIO()
             with redirect_stdout(StringIO()), redirect_stderr(err):
-                code = adv_mod.main(["--description", str(desc), "--osv-dump", str(dump)])
+                code = adv_mod.main(
+                    ["--description", str(desc), "--osv-dump", str(dump)]
+                )
         self.assertEqual(code, 1)
         self.assertIn("BadZipFile", err.getvalue())
 

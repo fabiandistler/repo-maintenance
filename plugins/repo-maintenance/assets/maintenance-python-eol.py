@@ -67,7 +67,9 @@ def load_eol_table(path: str | None) -> dict[str, str]:
         raw = Path(path).read_text(encoding="utf-8")
     else:
         # Fixed https URL, no user input: bandit B310 does not apply.
-        req = urllib.request.Request(EOL_URL, headers={"User-Agent": "maintenance-python-eol"})
+        req = urllib.request.Request(
+            EOL_URL, headers={"User-Agent": "maintenance-python-eol"}
+        )
         with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
             raw = resp.read().decode("utf-8")
     releases = json.loads(raw)["result"]["releases"]
@@ -80,7 +82,10 @@ def load_eol_table(path: str | None) -> dict[str, str]:
 
 def lower_bound(spec: str) -> str | None:
     """Lowest minor version admitted by a requires-python specifier, or None."""
-    bounds = [(int(major), int(minor or 0)) for _, major, minor in LOWER_BOUND_RE.findall(spec)]
+    bounds = [
+        (int(major), int(minor or 0))
+        for _, major, minor in LOWER_BOUND_RE.findall(spec)
+    ]
     if not bounds:
         return None
     major, minor = max(bounds)
@@ -160,8 +165,13 @@ def write_summary(findings: list[Finding], mode: str) -> None:
         lines.append("No end-of-life Python version admitted.")
     else:
         lines += ["| File | Finding | EOL since |", "|---|---|---|"]
-        lines += [f"| `{f.file}:{f.line}` | {f.detail} | {f.eol_from} |" for f in findings]
-        lines += ["", f"Mode: `{mode}`. Raise the lower bound to the oldest supported version."]
+        lines += [
+            f"| `{f.file}:{f.line}` | {f.detail} | {f.eol_from} |" for f in findings
+        ]
+        lines += [
+            "",
+            f"Mode: `{mode}`. Raise the lower bound to the oldest supported version.",
+        ]
     with open(summary, "a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -169,8 +179,12 @@ def write_summary(findings: list[Finding], mode: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mode", choices=("block", "report"), default="report")
-    ap.add_argument("--eol-data", help="local copy of the endoflife.date JSON (tests, offline)")
-    ap.add_argument("--root", default=".", help="repo root (default: current directory)")
+    ap.add_argument(
+        "--eol-data", help="local copy of the endoflife.date JSON (tests, offline)"
+    )
+    ap.add_argument(
+        "--root", default=".", help="repo root (default: current directory)"
+    )
     args = ap.parse_args(argv)
 
     try:
@@ -187,7 +201,9 @@ def main(argv: list[str] | None = None) -> int:
 
     level = "error" if args.mode == "block" else "warning"
     for f in findings:
-        print(f"::{level} file={f.file},line={f.line}::{f.detail} - end of life since {f.eol_from}")
+        print(
+            f"::{level} file={f.file},line={f.line}::{f.detail} - end of life since {f.eol_from}"
+        )
     if not findings:
         print("No end-of-life Python version admitted.")
     write_summary(findings, args.mode)
