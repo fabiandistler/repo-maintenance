@@ -22,6 +22,8 @@ For every job: a finding without evidence is not reported.
   an affected version, not that one is installed; the fix it names (raise the lower bound)
   goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
   prints `[skipped]` for the package audit and only checks for Renovate or Dependabot.
+  `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
+  as not covered rather than clean.
 
 What a tool decides conclusively (is package X in version Y affected) does not belong in this
 job. Add per finding:
