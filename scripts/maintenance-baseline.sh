@@ -2,13 +2,14 @@
 # maintenance-baseline - the baseline from MAINTENANCE.md, with pinned tool versions.
 # Run by maintenance runs before and after a change, and by the `baseline` job in
 # .github/workflows/maintenance-gate.yml. Versions are pinned so a tool release
-# cannot turn the baseline red without a code change (#33). Bump them here only,
-# and only to releases at least 7 days old.
+# cannot turn the baseline red without a code change (#33). ruff and shellcheck
+# also run as prek hooks, so their versions come from the hook revs in
+# .pre-commit-config.yaml (moved by `prek update --cooldown-days 7`); hook and
+# baseline cannot disagree. Bump the others here only, and only to releases at
+# least 7 days old.
 
 set -uo pipefail
 
-RUFF=0.17.0
-SHELLCHECK_PY=0.11.0.1
 ZIZMOR=1.30.1
 ACTIONLINT_PY=1.7.12.25
 PREK=0.5.5
@@ -25,8 +26,9 @@ Exit codes:
   0  all checks passed
   1  at least one check failed
   2  unknown argument
-  3  environment: uv, uvx, git or python3 not on PATH, or the Bats
-     submodules not checked out
+  3  environment: uv, uvx, git or python3 not on PATH, the Bats
+     submodules not checked out, or no ruff or shellcheck-py hook rev
+     in .pre-commit-config.yaml
 Examples:
   scripts/maintenance-baseline.sh
   scripts/maintenance-baseline.sh 2>/dev/null | tail -1
@@ -58,6 +60,28 @@ for bats_lib in bats-core/bin/bats bats-support/load.bash bats-assert/load.bash;
   }
 done
 
+# hook_version REPO_URL - prints the rev of hook repo REPO_URL in
+# .pre-commit-config.yaml as a package version: without quotes, the leading v
+# and a hook-repo re-tag suffix (shellcheck-py tag v0.11.0.1-1 is PyPI 0.11.0.1).
+hook_version() {
+  local repo_url="$1" rev
+  rev=$(awk -v url="$repo_url" '
+    $1 == "-" && $2 == "repo:" { in_repo = ($3 == url); next }
+    in_repo && $1 == "rev:" { print $2; exit }
+  ' .pre-commit-config.yaml)
+  rev=${rev//[\"\']/}
+  rev=${rev#v}
+  rev=${rev%-[0-9]*}
+  [ -n "$rev" ] || {
+    echo "No rev for $repo_url in .pre-commit-config.yaml: the baseline takes that tool's version from the hook." >&2
+    exit 3
+  }
+  echo "$rev"
+}
+
+RUFF=$(hook_version https://github.com/astral-sh/ruff-pre-commit) || exit 3
+SHELLCHECK_PY=$(hook_version https://github.com/shellcheck-py/shellcheck-py) || exit 3
+
 A=plugins/repo-maintenance/assets
 passed=0
 total=0
@@ -76,11 +100,11 @@ check() {
 
 check "ruff $RUFF" uvx "ruff@$RUFF" check .
 check "shellcheck" uvx --from "shellcheck-py==$SHELLCHECK_PY" shellcheck -S warning "$A/maintenance-scan.sh"
-check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py"
+check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py"
 check "zizmor $ZIZMOR" uvx "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml
 check "actionlint" uvx --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py
+check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_assets.py
 check "bats" uv run --no-project --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"

@@ -19,6 +19,7 @@ SCRIPT = (
     / "plugins/repo-maintenance/assets/maintenance-python-eol.py"
 )
 spec = importlib.util.spec_from_file_location("python_eol", SCRIPT)
+assert spec is not None and spec.loader is not None
 eol_mod = importlib.util.module_from_spec(spec)
 sys.modules["python_eol"] = eol_mod  # dataclasses resolve the module by name
 spec.loader.exec_module(eol_mod)
@@ -66,7 +67,14 @@ class Run(unittest.TestCase):
         out = StringIO()
         with redirect_stdout(out):
             code = eol_mod.main(
-                ["--mode", mode, "--root", str(self.root), "--eol-data", data or str(self.data)]
+                [
+                    "--mode",
+                    mode,
+                    "--root",
+                    str(self.root),
+                    "--eol-data",
+                    data or str(self.data),
+                ]
             )
         return code, out.getvalue()
 
@@ -107,7 +115,9 @@ class Run(unittest.TestCase):
         self.assertIn("still admits Python 3.10", out)
 
     def test_python_version_pin(self):
-        (self.root / ".python-version").write_text("cpython-3.9.18\n3.15\n", encoding="utf-8")
+        (self.root / ".python-version").write_text(
+            "cpython-3.9.18\n3.15\n", encoding="utf-8"
+        )
         code, out = self.run_script("block")
         self.assertEqual(code, 1)
         self.assertIn("file=.python-version,line=1", out)

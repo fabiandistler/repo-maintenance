@@ -1,0 +1,4 @@
+# The vendored Bats submodules ship their own Python docs scripts; they are not
+# this repository's code (same exclusion as ruff.toml, #73).
+[src]
+exclude = ["test/bats"]
