@@ -61,7 +61,8 @@ Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-
 JSON, the unittests `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`,
 `tests/test_gate_template.py` and `tests/test_r_advisories.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
-tool release cannot turn the baseline red without a code change. The `baseline` job in
+tool release cannot turn the baseline red without a code change. ruff and shellcheck take their
+version from the hook revs in `.pre-commit-config.yaml`, so hook and baseline run the same release. The `baseline` job in
 `maintenance-gate` runs the same script on every PR. Record the summary line
 (`baseline: N/8 passed`) in the status block.
 `zizmor --offline` because online audits need a GitHub token.

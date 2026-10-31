@@ -178,7 +178,9 @@ def r_dep_entries(text: str) -> list[RDependency]:
             if name and name not in R_BASE_PACKAGES:
                 constraint = re.search(r"\((.*?)\)", entry)
                 entries.append(
-                    RDependency(f, name, constraint.group(1).strip() if constraint else "")
+                    RDependency(
+                        f, name, constraint.group(1).strip() if constraint else ""
+                    )
                 )
     return entries
 
@@ -262,10 +264,7 @@ def check_pypi(name: str) -> Result:
         return res
     data = json.loads(body)
     uploads = {
-        version: [
-            dt.datetime.fromisoformat(f["upload_time_iso_8601"])
-            for f in files
-        ]
+        version: [dt.datetime.fromisoformat(f["upload_time_iso_8601"]) for f in files]
         for version, files in data.get("releases", {}).items()
         if files
     }

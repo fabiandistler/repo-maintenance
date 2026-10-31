@@ -57,6 +57,7 @@ CONSTRAINT_RE = re.compile(r"(>=|<=|==|!=|>|<)\s*(\S+)")
 # DESCRIPTION parsing lives in the new-dependency check; the bootstrap vendors both.
 _NEW_DEPS = Path(__file__).with_name("maintenance-new-deps.py")
 _spec = importlib.util.spec_from_file_location("maintenance_new_deps", _NEW_DEPS)
+assert _spec is not None and _spec.loader is not None  # a .py path always has one
 new_deps = importlib.util.module_from_spec(_spec)
 sys.modules["maintenance_new_deps"] = new_deps  # dataclasses resolve the module by name
 _spec.loader.exec_module(new_deps)
@@ -173,11 +174,15 @@ def affected_intervals(advisory: Advisory) -> list[tuple[Interval, str | None]]:
                 intervals.append((Interval(low, high), event["fixed"]))
                 low = None
             elif "last_affected" in event:
-                high = Bound(parse_version(event["last_affected"], "last_affected"), True)
+                high = Bound(
+                    parse_version(event["last_affected"], "last_affected"), True
+                )
                 intervals.append((Interval(low, high), None))
                 low = None
             else:
-                raise NotChecked("range event is not introduced, fixed or last_affected")
+                raise NotChecked(
+                    "range event is not introduced, fixed or last_affected"
+                )
         if low is not None:
             intervals.append((Interval(low, None), None))
     return intervals
@@ -213,7 +218,9 @@ def load_advisories(dump: bytes) -> tuple[dict[str, list[Advisory]], int]:
 def match_dependency(dep: new_deps.RDependency, advisory: Advisory) -> Match:
     try:
         admitted = admitted_interval(dep.constraint)
-        fixed = tuple(f for iv, f in affected_intervals(advisory) if overlaps(admitted, iv))
+        fixed = tuple(
+            f for iv, f in affected_intervals(advisory) if overlaps(admitted, iv)
+        )
     except NotChecked as exc:
         return Match(dep, advisory, admitted=False, not_checked=str(exc))
     return Match(dep, advisory, admitted=bool(fixed), fixed=fixed)
@@ -231,7 +238,11 @@ def describe(m: Match) -> str:
     ids = ", ".join((adv.id, *adv.aliases))
     head = f"{dep.field}: {declared} - {ids} {adv.summary}".rstrip()
     affected = "; ".join(
-        ", ".join(f"{kind} {value}" for event in rng["events"] for kind, value in event.items())
+        ", ".join(
+            f"{kind} {value}"
+            for event in rng["events"]
+            for kind, value in event.items()
+        )
         for rng in adv.ranges
     ) or "versions " + ", ".join(adv.versions)
     if m.not_checked:
@@ -241,15 +252,23 @@ def describe(m: Match) -> str:
     if None in m.fixed:
         fix = "no fixed version for an admitted range"
     else:
-        latest = max(m.fixed, key=lambda f: parse_version(f, "fixed"))
+        # Narrows the type only: the branch above already ruled out None.
+        fixed = (f for f in m.fixed if f is not None)
+        latest = max(fixed, key=lambda f: parse_version(f, "fixed"))
         fix = f"raise the lower bound: {dep.package} (>= {latest})"
-    return f"FLAG         {head}\n  affected: {affected} - DESCRIPTION admits them; {fix}"
+    return (
+        f"FLAG         {head}\n  affected: {affected} - DESCRIPTION admits them; {fix}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--description", default="DESCRIPTION", help="default: ./DESCRIPTION")
-    ap.add_argument("--osv-dump", help="local copy of the OSV CRAN all.zip (tests, offline)")
+    ap.add_argument(
+        "--description", default="DESCRIPTION", help="default: ./DESCRIPTION"
+    )
+    ap.add_argument(
+        "--osv-dump", help="local copy of the OSV CRAN all.zip (tests, offline)"
+    )
     args = ap.parse_args(argv)
 
     deps = new_deps.r_dep_entries(Path(args.description).read_text(encoding="utf-8"))
@@ -286,7 +305,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{n_records} OSV CRAN advisories, {len(deps)} DESCRIPTION entries, "
         f"{len(matches)} advisories for them, {len(flagged)} flagged or not checked."
     )
-    order = sorted(matches, key=lambda m: (not m.not_checked, not m.admitted, m.dependency.package))
+    order = sorted(
+        matches, key=lambda m: (not m.not_checked, not m.admitted, m.dependency.package)
+    )
     for m in order:
         print(describe(m))
     if not matches:
