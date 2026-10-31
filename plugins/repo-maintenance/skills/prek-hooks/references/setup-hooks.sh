@@ -201,7 +201,7 @@ if [[ -z "$ci_formatter_file" && -f DESCRIPTION ]] &&
   # R formatters live in Suggests; grep that field block only, spanning its
   # indented continuation lines, so free text elsewhere stays silent.
   awk '/^Suggests:/{s=1; next} s && /^[^[:space:]]/{exit} s' DESCRIPTION |
-    grep -qsE "$ci_formatter_patterns"; then
+  grep -qsE "$ci_formatter_patterns"; then
   ci_formatter_file="DESCRIPTION"
 fi
 if [[ -n "$ci_formatter_file" ]]; then
@@ -240,9 +240,9 @@ fi
 # the .lintr entry only when the script found or wrote a .lintr, not when
 # `.lintr.R` is the repo's config (#45).
 if [[ -f DESCRIPTION ]]; then
-  rbuildignore_patterns=( '^\.pre-commit-config\.yaml$' '^scripts/hooks$' )
+  rbuildignore_patterns=('^\.pre-commit-config\.yaml$' '^scripts/hooks$')
   if [[ -e .lintr ]]; then
-    rbuildignore_patterns+=( '^\.lintr$' )
+    rbuildignore_patterns+=('^\.lintr$')
   fi
   for rbuildignore_pattern in "${rbuildignore_patterns[@]}"; do
     if ! grep -qxF -- "$rbuildignore_pattern" .Rbuildignore 2>/dev/null; then

@@ -2,12 +2,14 @@
 
 Maintenance runs for R and Python repos. Each run of `/maintenance-run` executes exactly
 one due job from the `MAINTENANCE.md` catalog in the target repo and opens one pull request
-on `maintenance/<job>-<YYYY-MM-DD>`, containing either a small change or a report.
+on `maintenance/<job>-<YYYY-MM-DD>`, containing a small change, a report, or both.
 Report findings that call for a change are filed as one issue each, so they do not stay
 buried in the report.
 
-The plugin never changes behavior. It edits only docs, dead exports, and test
-infrastructure, keeps every diff under 300 lines, and never commits to the default branch.
+The plugin never changes the behavior of the repo's own code. It edits only docs, dead
+exports, test infrastructure, and the copies it vendored itself (listed in
+`maintenance/assets.lock`), keeps every diff under 300 lines, and never commits to the
+default branch.
 
 ## Quick start
 
@@ -45,9 +47,16 @@ In the target repo, start from a clean working tree on the default branch, then 
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
   and, for uv projects, `maintenance-deps-audit`.
+- `maintenance/assets.lock`, one row per copied scanner, helper and gate: path, source,
+  plugin commit, and SHA-256 of the copy. For the CI workflows the hash is pin-normalized
+  (the ref and `# vX` comment of each `uses:` replaced by a placeholder), because the action
+  pins belong to the repo and its Dependabot. The `asset-drift` job compares the copies
+  against later plugin versions through it.
 - `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, a 5000-token file limit with
   its script in `scripts/hooks/`, plus formatters and linters
-  for the detected languages), unless the repo already has a hook config.
+  for the detected languages; in shell repos a Bats pre-push hook with the Bats submodules under
+  `test/bats/` and a first `test/smoke.bats` when there is none), unless the repo already has a
+  hook config.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -84,7 +93,7 @@ A job belongs in the catalog only if a question is still open after the tools ha
 |---|---|---|
 | CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), vulture, grep candidates |
+| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), vulture, grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
@@ -124,6 +133,7 @@ fails instead of passing a gate that checked nothing.
 | `test-flakiness` | Is the time, randomness, or network dependency intentional? |
 | `perf-quickwins` | Measurably slow, or just ugly? |
 | `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
+| `asset-drift` | Is the adapted copy a change to keep, or drift to resolve? |
 
 The template is the source of truth for cooldowns and output type (PR or report):
 [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
@@ -138,8 +148,9 @@ plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/jobs.md  per-job details and evidence rules
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
-  skills/prek-hooks/references/              setup-hooks.sh and the hook fragments it assembles
+  skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
+  assets/maintenance-assets.py               asset list, bootstrap copy, lock, asset-drift scanner; runs from the plugin, never copied
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol

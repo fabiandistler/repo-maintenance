@@ -5,7 +5,7 @@ Issues and specs for this repo live as GitHub issues. For every operation below,
 ## Conventions
 
 - **Create an issue**: use the GitHub MCP tools if the session has them; otherwise `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue with its comments and labels**: use the GitHub MCP tools if the session has them; otherwise `gh issue view <number> --comments`, filtering comments by `jq` and also fetching labels.
+- **Read an issue with its comments and labels**: use the GitHub MCP tools if the session has them; otherwise `gh api repos/{owner}/{repo}/issues/<number> --jq '{number, title, state, body, labels: [.labels[].name]}'` and `gh api repos/{owner}/{repo}/issues/<number>/comments --paginate --jq '.[] | {author: .user.login, body}'` for the comments.
 - **List issues**: use the GitHub MCP tools if the session has them; otherwise `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: use the GitHub MCP tools if the session has them; otherwise `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: use the GitHub MCP tools if the session has them; otherwise `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
@@ -19,11 +19,11 @@ Infer the repo from `git remote -v` and pass owner and repo to the MCP tools; `g
 
 When set to `yes`, PRs run through the same labels and states as issues, with the pull-request equivalents (the GitHub MCP tools if the session has them; otherwise `gh pr`):
 
-- **Read a PR with its comments and diff**: use the GitHub MCP tools if the session has them; otherwise `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: use the GitHub MCP tools if the session has them; otherwise `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments` then keep only `authorAssociation` of `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, or `NONE` (drop `OWNER`/`MEMBER`/`COLLABORATOR`).
+- **Read a PR with its comments and diff**: use the GitHub MCP tools if the session has them; otherwise `gh api repos/{owner}/{repo}/pulls/<number> --jq '{number, title, state, body, labels: [.labels[].name], author: .user.login}'`, `gh api repos/{owner}/{repo}/issues/<number>/comments --paginate --jq '.[] | {author: .user.login, body}'` for the comments, and `gh pr diff <number>` for the diff.
+- **List external PRs for triage**: use the GitHub MCP tools if the session has them; otherwise `gh api 'repos/{owner}/{repo}/pulls?state=open' --paginate --jq '.[] | {number, title, body, labels: [.labels[].name], author: .user.login, author_association}'` then keep only `author_association` of `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR`, or `NONE` (drop `OWNER`/`MEMBER`/`COLLABORATOR`).
 - **Comment / label / close a PR**: use the GitHub MCP tools if the session has them; otherwise `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
-GitHub shares one number space across issues and PRs, so a bare `#42` may be either — resolve it by reading it as a PR first and as an issue second. Use the GitHub MCP tools if the session has them; otherwise `gh pr view 42`, falling back to `gh issue view 42`.
+GitHub shares one number space across issues and PRs, so a bare `#42` may be either — resolve it by reading it as a PR first and as an issue second. Use the GitHub MCP tools if the session has them; otherwise `gh api repos/{owner}/{repo}/issues/42 --jq 'has("pull_request")'`, which answers for both because the issues endpoint also returns PRs.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -31,7 +31,7 @@ Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read the issue with its comments. Use the GitHub MCP tools if the session has them; otherwise `gh issue view <number> --comments`.
+Read the issue with its comments. Use the GitHub MCP tools if the session has them; otherwise the `gh api` commands under **Read an issue with its comments and labels**.
 
 ## Wayfinding operations
 
