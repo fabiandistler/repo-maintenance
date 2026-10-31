@@ -131,6 +131,35 @@ class Copy(TempRepo):
         self.assertEqual(gate.read_text(encoding="utf-8"), "name: own gate\n")
         self.assertIn("kept    .github/workflows/maintenance-gate.yml (exists", proc.stdout)
 
+    def test_a_symlinked_target_file_is_skipped(self):
+        (self.repo / "scripts").mkdir()
+        (self.repo / "own-scan.sh").write_text("echo own\n", encoding="utf-8")
+        link = self.repo / "scripts/maintenance-scan.sh"
+        link.symlink_to("../own-scan.sh")
+        proc = run_script(self.repo, "copy", "--ci", "none")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual((self.repo / "own-scan.sh").read_text(encoding="utf-8"), "echo own\n")
+        self.assertIn("kept    scripts/maintenance-scan.sh (symlink", proc.stdout)
+
+    def test_a_symlinked_parent_outside_the_repo_is_refused(self):
+        # Shallow (scripts/) and nested (.github/ above .github/workflows/) ancestors.
+        for linked, target in (
+            ("scripts", "scripts/maintenance-scan.sh"),
+            (".github", ".github/workflows/maintenance-gate.yml"),
+        ):
+            with self.subTest(linked=linked), tempfile.TemporaryDirectory() as outside:
+                repo = Path(outside) / "repo"
+                elsewhere = Path(outside) / "elsewhere"
+                elsewhere.mkdir()
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                (repo / linked).symlink_to(elsewhere)
+                proc = run_script(repo, "copy", "--ci", "github")
+                self.assertEqual(proc.returncode, 4)
+                self.assertIn(f"{target}: parent directory {linked} is a symlink", proc.stderr)
+                self.assertEqual(list(elsewhere.iterdir()), [])
+                self.assertFalse((repo / "MAINTENANCE.md").exists(), "nothing is written")
+
     def test_dry_run_writes_nothing(self):
         proc = run_script(self.repo, "copy", "--ci", "github", "--dry-run")
         self.assertEqual(proc.returncode, 0, proc.stderr)
