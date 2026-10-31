@@ -47,7 +47,9 @@ In the target repo, start from a clean working tree on the default branch, then 
   and, for uv projects, `maintenance-deps-audit`.
 - `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, a 5000-token file limit with
   its script in `scripts/hooks/`, plus formatters and linters
-  for the detected languages), unless the repo already has a hook config.
+  for the detected languages; in shell repos a Bats pre-push hook with the Bats submodules under
+  `test/bats/` and a first `test/smoke.bats` when there is none), unless the repo already has a
+  hook config.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -138,7 +140,7 @@ plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/jobs.md  per-job details and evidence rules
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
-  skills/prek-hooks/references/              setup-hooks.sh and the hook fragments it assembles
+  skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps

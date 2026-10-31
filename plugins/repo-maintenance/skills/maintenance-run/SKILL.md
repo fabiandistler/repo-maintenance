@@ -106,7 +106,8 @@ Add the CI gate, but only what is missing - never overwrite existing gates:
   `"${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/references/setup-hooks.sh" --no-install`
   (the prek-hooks skill). It writes `.pre-commit-config.yaml` from fragments, gitleaks and the
   5000-token file limit included, and stages the limit's script `scripts/hooks/check-file-tokens.sh`;
-  in a shell repo it also stages the Bats submodules under `test/bats/` for the pre-push hook.
+  in a shell repo it also stages the Bats submodules under `test/bats/` for the pre-push hook,
+  plus `test/smoke.bats` when the repo has no `test/*.bats` yet.
   `--no-install` keeps the new hooks out of the bootstrap commit; installing them is the repo
   owner's call. Never pass `--force`. Also never pass `--builtin` or `--compat`: the script
   auto-selects the builtin base for pure R repos and compat otherwise (decision recorded in

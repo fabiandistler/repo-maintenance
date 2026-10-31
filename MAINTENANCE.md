@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-30 |
-| Last job | `semantic-duplication` (PR pending merge) |
-| Next due job | `doc-drift` (score 1.57 on 2026-10-30) |
-| Baseline status | green, 2026-10-30, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
+| Last run | 2026-10-31 |
+| Last job | `doc-drift` (PR pending merge) |
+| Next due job | `dead-exports` (score 1.57 on 2026-10-31) |
+| Baseline status | green, 2026-10-31, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -77,7 +77,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 | # | Job | Scanner | Output | Cooldown | Last run |
 |---|---|---|---|---|---|
 | 1 | `deps-audit` | yes | Report | 7d | 2026-10-25 |
-| 2 | `doc-drift` | no | PR | 14d | 2026-10-08 |
+| 2 | `doc-drift` | no | PR | 14d | 2026-10-31 |
 | 3 | `dead-exports` | yes | PR | 14d | 2026-10-09 |
 | 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
 | 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
@@ -105,7 +105,7 @@ Open question per job (details in the skill under `references/jobs.md`):
 
 `scripts/maintenance-scan.sh` keys off `DESCRIPTION` (R) and `pyproject.toml` /
 `requirements.txt` (Python) **at the repository root**, and this repo has none of them.
-All three pre-stages therefore return empty here. A run must treat an empty pre-stage as
+All three pre-stages therefore stop here with exit 3 ("Nothing to scan"). A run must treat that as
 "no tooling coverage", not as "nothing found", and say so in the report instead of
 inventing findings by hand.
 
@@ -113,7 +113,7 @@ The catalog-relevant analogues in this repository are:
 
 | Job | What it means here |
 |---|---|
-| `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), the minimum tool versions named in `README.md` (uv 0.12+ for `uv audit`), the zizmor `version` pinned in `assets/ci/github-maintenance-gate.yml` (Dependabot bumps the action SHA, not this input), and the Bats release tags pinned in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml` and vendored under `test/bats/` (newer tags via `git ls-remote --tags`; Dependabot does not cover them, its submodule updates track the branch head) |
+| `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), the minimum tool versions named in `plugins/repo-maintenance/README.md` (uv 0.11.22+ for `uv audit`), the zizmor `version` pinned in `assets/ci/github-maintenance-gate.yml` (Dependabot bumps the action SHA, not this input), and the Bats release tags pinned in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml` and vendored under `test/bats/` (newer tags via `git ls-remote --tags`; Dependabot does not cover them, its submodule updates track the branch head) |
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh`, `maintenance-new-deps.py` and `maintenance-r-advisories.py` paths that turn a failure into an empty result |
@@ -138,6 +138,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-25 | `deps-audit` | report (2 findings) | maintenance/deps-audit-2026-10-25 |
 | 2026-10-28 | `perf-quickwins` | report (0 findings) | maintenance/perf-quickwins-2026-10-28 |
 | 2026-10-30 | `semantic-duplication` | report (0 findings) | maintenance/semantic-duplication-2026-10-30 |
+| 2026-10-31 | `doc-drift` | PR (5 doc fixes) | maintenance/doc-drift-2026-10-31 |
 
 ## Sunset condition
 
