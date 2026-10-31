@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-30 |
-| Last job | `semantic-duplication` (PR pending merge) |
-| Next due job | `doc-drift` (score 1.57 on 2026-10-30) |
-| Baseline status | green, 2026-10-30, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
+| Last run | 2026-10-31 |
+| Last job | `dead-exports` (PR pending merge) |
+| Next due job | `deps-audit` (due 2026-11-01, tie with `error-edges` -> catalog order; `doc-drift` in progress) |
+| Baseline status | green, 2026-10-31, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -78,7 +78,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 |---|---|---|---|---|---|
 | 1 | `deps-audit` | yes | Report | 7d | 2026-10-25 |
 | 2 | `doc-drift` | no | PR | 14d | 2026-10-08 |
-| 3 | `dead-exports` | yes | PR | 14d | 2026-10-09 |
+| 3 | `dead-exports` | yes | PR | 14d | 2026-10-31 |
 | 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
 | 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
 | 6 | `perf-quickwins` | no | Report | 30d | 2026-10-28 |
@@ -138,6 +138,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-25 | `deps-audit` | report (2 findings) | maintenance/deps-audit-2026-10-25 |
 | 2026-10-28 | `perf-quickwins` | report (0 findings) | maintenance/perf-quickwins-2026-10-28 |
 | 2026-10-30 | `semantic-duplication` | report (0 findings) | maintenance/semantic-duplication-2026-10-30 |
+| 2026-10-31 | `dead-exports` | report (0 findings) | maintenance/dead-exports-2026-10-31 |
 
 ## Sunset condition
 
