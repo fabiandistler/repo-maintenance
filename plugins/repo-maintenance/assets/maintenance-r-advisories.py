@@ -23,6 +23,8 @@ Exit codes:
   0  advisories loaded and compared (flags are findings, not failures)
   1  the OSV dump could not be loaded or read - nothing was checked
   2  bad arguments
+  6  the OSV dump could not be downloaded (HTTP 403/5xx, DNS, proxy, timeout) - nothing
+     was checked; maintenance-scan.sh reports the check as blocked
 
 Source: deps-audit blocker from the fmisc maintenance run of 2026-10-28 (no renv.lock,
 OSS Index answers 403 in cloud sessions).
@@ -35,12 +37,12 @@ Usage:   scripts/maintenance-r-advisories.py [--description DESCRIPTION] [--osv-
 from __future__ import annotations
 
 import argparse
+import http.client
 import importlib.util
 import io
 import json
 import re
 import sys
-import urllib.error
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -215,6 +217,25 @@ def load_advisories(dump: bytes) -> tuple[dict[str, list[Advisory]], int]:
     return by_package, len(records)
 
 
+class OsvDumpUnreachable(Exception):
+    """The OSV dump host did not deliver the dump; the run environment lacks access."""
+
+
+def download_osv_dump() -> bytes:
+    """The OSV CRAN dump, fetched from storage.googleapis.com."""
+    # Fixed https URL, no user input: bandit B310 does not apply.
+    req = urllib.request.Request(
+        OSV_CRAN_DUMP_URL, headers={"User-Agent": "maintenance-r-advisories"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
+            return resp.read()
+    except (OSError, http.client.HTTPException) as exc:
+        # URLError (HTTP 403/5xx, DNS, proxy) and TimeoutError are OSErrors; a
+        # connection cut while reading raises HTTPException (IncompleteRead).
+        raise OsvDumpUnreachable(f"{type(exc).__name__}: {exc}") from exc
+
+
 def match_dependency(dep: new_deps.RDependency, advisory: Advisory) -> Match:
     try:
         admitted = admitted_interval(dep.constraint)
@@ -273,19 +294,18 @@ def main(argv: list[str] | None = None) -> int:
 
     deps = new_deps.r_dep_entries(Path(args.description).read_text(encoding="utf-8"))
     try:
-        if args.osv_dump:
-            dump = Path(args.osv_dump).read_bytes()
-        else:
-            # Fixed https URL, no user input: bandit B310 does not apply.
-            req = urllib.request.Request(
-                OSV_CRAN_DUMP_URL, headers={"User-Agent": "maintenance-r-advisories"}
-            )
-            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
-                dump = resp.read()
+        dump = (
+            Path(args.osv_dump).read_bytes() if args.osv_dump else download_osv_dump()
+        )
         advisories, n_records = load_advisories(dump)
+    except OsvDumpUnreachable as exc:
+        print(
+            f"blocked: OSV CRAN dump unreachable at {OSV_CRAN_DUMP_URL} ({exc}). "
+            "Nothing was checked.",
+            file=sys.stderr,
+        )
+        return 6
     except (
-        urllib.error.URLError,
-        TimeoutError,
         OSError,
         zipfile.BadZipFile,
         KeyError,
