@@ -117,7 +117,7 @@ case "$JOB" in
       hdr "R: DESCRIPTION constraints vs. OSV CRAN advisories  [R Consortium advisory database]"
       if has python3 && [ -f "$SCRIPT_DIR/maintenance-r-advisories.py" ] && [ -f "$SCRIPT_DIR/maintenance-new-deps.py" ]; then
         python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1
-        # Exit 1 (dump unreadable) is printed above as "not checked".
+        # Exit 3 (dump unreadable) is printed above as "not checked", not blocked.
         case $? in
           6) blocked "OSV CRAN advisories" "unreachable - OSV CRAN dump (error above)" ;;
         esac

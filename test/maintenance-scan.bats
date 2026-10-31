@@ -189,6 +189,20 @@ bare_path() {
   assert_output --partial "Rscript -e"
 }
 
+@test "deps-audit with the OSV dump unreadable (helper exit 3) is not blocked, exit 0" {
+  # maintenance-r-advisories.py prints its own "not checked" line for exit 3.
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 3
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
+  refute_output --partial "[blocked] OSV CRAN advisories"
+  refute_stderr --partial "Blocked:"
+}
+
 @test "deps-audit with renv.lock but neither R nor python3 exits 6 naming each missing tool" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"

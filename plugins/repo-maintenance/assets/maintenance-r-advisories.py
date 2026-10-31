@@ -21,10 +21,14 @@ dependencies, Bioconductor and r-universe packages.
 
 Exit codes:
   0  advisories loaded and compared (flags are findings, not failures)
-  1  the OSV dump could not be loaded or read - nothing was checked
   2  bad arguments
+  3  the OSV dump could not be read: the --osv-dump file is missing or unreadable, or
+     the dump is not a zip of OSV records - nothing was checked; maintenance-scan.sh
+     prints it as "not checked", not as blocked
   6  the OSV dump could not be downloaded (HTTP 403/5xx, DNS, proxy, timeout) - nothing
      was checked; maintenance-scan.sh reports the check as blocked
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 
 Source: deps-audit blocker from the fmisc maintenance run of 2026-10-28 (no renv.lock,
 OSS Index answers 403 in cloud sessions).
@@ -317,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
             "Nothing was checked.",
             file=sys.stderr,
         )
-        return 1
+        return 3
 
     matches = check(deps, advisories)
     flagged = [m for m in matches if m.admitted or m.not_checked]

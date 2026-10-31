@@ -222,7 +222,7 @@ class Main(unittest.TestCase):
                 code = adv_mod.main(
                     ["--description", str(desc), "--osv-dump", str(dump)]
                 )
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 3)
         self.assertIn("BadZipFile", err.getvalue())
 
     def run_download(self, urlopen: mock.Mock) -> tuple[int, str, str]:
@@ -266,8 +266,15 @@ class Main(unittest.TestCase):
                 code = adv_mod.main(
                     ["--description", str(desc), "--osv-dump", str(missing)]
                 )
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 3)
         self.assertIn("FileNotFoundError", err.getvalue())
+
+    def test_docstring_points_to_the_plugin_wide_table(self):
+        assert adv_mod.__doc__ is not None  # narrows str | None for ty
+        self.assertIn(
+            'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md',
+            adv_mod.__doc__,
+        )
 
 
 if __name__ == "__main__":
