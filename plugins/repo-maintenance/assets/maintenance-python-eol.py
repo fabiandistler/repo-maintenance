@@ -17,11 +17,17 @@ Checked:
 
 Not checked: the CI matrix, `tox.ini`, `noxfile.py`, Dockerfiles, `runtime.txt`.
 
-Exit codes:
+Exit codes (--mode block fails loudly instead of passing a gate that checked nothing;
+--mode report exits 0 in those cases and prints a warning annotation):
   0  no finding, or --mode report (findings become warning annotations)
   1  --mode block and at least one finding
-  2  bad arguments, or --mode block and the EOL table could not be loaded
-     (fail loudly instead of passing a gate that checked nothing - re-run the job)
+  2  bad arguments
+  3  --mode block and the EOL table could not be read: the --eol-data file is missing
+     or unreadable, or the table is not in the endoflife.date format
+  6  --mode block and endoflife.date is unreachable (HTTP 403/5xx, DNS, proxy, timeout)
+     - re-run the job
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 
 Source: forge pass 2026-10-13 on Simon Willison's newsletter of 2026-10-12
 ("Hello Python 3.15, goodbye 3.10"), approved as candidate 3.
@@ -33,12 +39,12 @@ Usage:   scripts/maintenance-python-eol.py [--mode block|report] [--eol-data <fi
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
 import tomllib
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -61,14 +67,24 @@ class Finding:
     detail: str
 
 
+class EolTableUnreachable(Exception):
+    """endoflife.date did not deliver the table; the run environment lacks access."""
+
+
 def download_eol_table() -> str:
     """The Python release table from endoflife.date, as JSON text."""
     # Fixed https URL, no user input: bandit B310 does not apply.
     req = urllib.request.Request(
         EOL_URL, headers={"User-Agent": "maintenance-python-eol"}
     )
-    with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
-        return resp.read().decode("utf-8")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
+            body = resp.read()
+    except (OSError, http.client.HTTPException) as exc:
+        # URLError (HTTP 403/5xx, DNS, proxy) and TimeoutError are OSErrors; a
+        # connection cut while reading raises HTTPException (IncompleteRead).
+        raise EolTableUnreachable(f"{type(exc).__name__}: {exc}") from exc
+    return body.decode("utf-8")
 
 
 def load_eol_table(path: str | None) -> dict[str, str]:
@@ -192,11 +208,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         eol = load_eol_table(args.eol_data)
-    except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as exc:
+    except EolTableUnreachable as exc:
         print(
-            f"::{level}::maintenance-python-eol: EOL table not loaded ({exc}). Nothing was checked."
+            f"::{level}::maintenance-python-eol: endoflife.date unreachable ({exc}). Nothing was checked."
         )
-        return 2 if args.mode == "block" else 0
+        return 6 if args.mode == "block" else 0
+    except (OSError, KeyError, ValueError) as exc:
+        print(
+            f"::{level}::maintenance-python-eol: EOL table not read ({type(exc).__name__}: {exc}). Nothing was checked."
+        )
+        return 3 if args.mode == "block" else 0
 
     root = Path(args.root)
     findings = check_pyproject(root, eol) + check_python_version(root, eol)
