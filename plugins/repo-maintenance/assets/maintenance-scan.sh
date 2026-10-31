@@ -30,9 +30,12 @@ Examples:
   scripts/maintenance-scan.sh deps-audit
   scripts/maintenance-scan.sh test-flakiness
 Exit codes:
-  0  scan ran; test-flakiness without tests/ or test/ notes the skip on stderr
+  0  scan ran; test-flakiness without tests/ or test/ notes the skip on stderr, and
+     deps-audit without DESCRIPTION, pyproject.toml or requirements.txt notes the
+     skipped package audit on stdout
   2  usage error: no or unknown job
-  3  environment: not a Git repo, or no DESCRIPTION, pyproject.toml or requirements.txt found
+  3  environment: not a Git repo, or dead-exports without DESCRIPTION, pyproject.toml
+     or requirements.txt
   6  blocked: a required tool is missing or a data source is unreachable (HTTP 403/5xx,
      DNS, proxy); the other checks ran, each blocked one is a [blocked] line on stdout,
      and stderr lists them
@@ -83,14 +86,14 @@ blocked() {
   BLOCKED+=("$1: $2")
 }
 
-if ! is_r_pkg && ! is_python; then
-  echo "No DESCRIPTION, pyproject.toml or requirements.txt found. Nothing to scan." >&2
-  exit 3
-fi
-
 case "$JOB" in
 
   deps-audit)
+    # The changelog note and the Renovate/Dependabot check below need no package.
+    if ! is_r_pkg && ! is_python; then
+      skip "no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+    fi
+
     if is_r_pkg; then
       if [ -f renv.lock ] && has Rscript; then
         hdr "R: renv::vulns(lockfile = renv.lock)  [Posit PM Vulnerability API]"
@@ -182,6 +185,12 @@ case "$JOB" in
     ;;
 
   dead-exports)
+    # Exports are NAMESPACE or __all__ entries: without an R or Python package there are none.
+    if ! is_r_pkg && ! is_python; then
+      echo "No DESCRIPTION, pyproject.toml or requirements.txt found. Nothing to scan." >&2
+      exit 3
+    fi
+
     echo "Note: unused local variables and imports are the CI gate's job."
     echo "This job handles only exports across the package boundary."
 

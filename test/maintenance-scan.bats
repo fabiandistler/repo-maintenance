@@ -5,6 +5,8 @@
 # grep; deps-audit runs with python3, Rscript and uv stubbed or absent (which checks
 # run or are blocked, not their findings - those are in tests/test_r_advisories.py);
 # dead-exports needs R/Python tooling and is exercised only without it (blocked).
+# In a repo with no DESCRIPTION, pyproject.toml or requirements.txt only dead-exports
+# exits 3; test-flakiness and deps-audit's Renovate/Dependabot check still run.
 
 setup() {
   load test_helper
@@ -75,13 +77,51 @@ bare_path() {
   assert_failure 3
 }
 
-@test "repo without DESCRIPTION/pyproject.toml/requirements.txt exits 3 naming the markers" {
+@test "dead-exports without DESCRIPTION/pyproject.toml/requirements.txt exits 3 naming the markers" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   echo "not an R or Python package" >README.md
-  run --separate-stderr "$SCAN" test-flakiness
+  run --separate-stderr "$SCAN" dead-exports
   assert_failure 3
   assert_stderr --partial "No DESCRIPTION, pyproject.toml or requirements.txt"
+}
+
+# The no-package fixtures below split each scanner trigger into concatenated quotes,
+# so a test-flakiness scan of this repository does not report them.
+
+@test "test-flakiness without DESCRIPTION/pyproject.toml/requirements.txt scans test/, not vendored Bats" {
+  local fetch='cu''rl http''s://example.invalid'
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir -p test/bats/bats-core/lib test/test_helper/bats-assert
+  printf '%s/vendored-core\n' "$fetch" >test/bats/bats-core/lib/net.bash
+  printf '%s/vendored-assert\n' "$fetch" >test/test_helper/bats-assert/net.bash
+  printf '%s/own-test\n' "$fetch" >test/own.bats
+  run --separate-stderr "$SCAN" test-flakiness
+  assert_success
+  assert_output --partial "test/own.bats:1:$fetch/own-test"
+  refute_output --partial "vendored"
+}
+
+@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt skips the package audit and recommends Dependabot, no tools needed" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  assert_output --partial "Neither Renovate nor Dependabot is configured."
+  refute_output --partial "[blocked]"
+  assert_stderr ""
+}
+
+@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt defers to a configured Dependabot" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir .github
+  : >.github/dependabot.yml
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
 }
 
 @test "R repo with tests/: finds the time candidate" {
@@ -106,15 +146,13 @@ bare_path() {
   assert_output --partial "requests"
 }
 
-@test "requirements.txt-only repo passes the package gate and greps tests/" {
+@test "dead-exports in a requirements.txt-only repo passes the package guard and runs the Python checks" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   printf 'requests\n' >requirements.txt
-  mkdir tests
-  printf 'import random  # noqa\n' >tests/test_rng.py
-  run --separate-stderr "$SCAN" test-flakiness
-  assert_success
-  assert_output --partial "test_rng.py"
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" dead-exports
+  assert_failure 6
+  assert_output --partial "[blocked] vulture: tool missing - uvx"
 }
 
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {
@@ -125,20 +163,6 @@ bare_path() {
   assert_success
   assert_stderr --partial "[skipped] no tests/ or test/ directory"
   assert_output ""
-}
-
-@test "test-flakiness skips vendored Bats libraries but scans the repo's own tests" {
-  new_repo "${BATS_TEST_TMPDIR}/repo"
-  cd "${BATS_TEST_TMPDIR}/repo"
-  printf '[project]\nname = "popcorn"\n' >pyproject.toml
-  mkdir -p test/bats/bats-core/lib test/test_helper/bats-assert
-  printf 'curl https://example.invalid/vendored-core\n' >test/bats/bats-core/lib/net.bash
-  printf 'curl https://example.invalid/vendored-assert\n' >test/test_helper/bats-assert/net.bash
-  printf 'curl https://example.invalid/own-test\n' >test/own.bats
-  run --separate-stderr "$SCAN" test-flakiness
-  assert_success
-  assert_output --partial "test/own.bats"
-  refute_output --partial "vendored"
 }
 
 @test "deps-audit in an R repo without renv.lock runs the OSV CRAN check, not oysteR" {

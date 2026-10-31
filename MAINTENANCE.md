@@ -110,11 +110,17 @@ Open question per job (details in the skill under `references/jobs.md`):
 
 ## Notes on the pre-stages in this repository
 
-`scripts/maintenance-scan.sh` keys off `DESCRIPTION` (R) and `pyproject.toml` /
-`requirements.txt` (Python) **at the repository root**, and this repo has none of them.
-All three pre-stages therefore stop here with exit 3 ("Nothing to scan"). A run must treat that as
-"no tooling coverage", not as "nothing found", and say so in the report instead of
-inventing findings by hand.
+`scripts/maintenance-scan.sh` keys its package checks off `DESCRIPTION` (R) and
+`pyproject.toml` / `requirements.txt` (Python) **at the repository root**, and this repo has
+none of them. So the pre-stages cover only part of each job here:
+
+- `dead-exports` stops with exit 3 ("Nothing to scan").
+- `deps-audit` prints `[skipped]` for the R and Python package audit and runs only the
+  Renovate/Dependabot check.
+- `test-flakiness` greps `test/` and `tests/` as in any repo.
+
+A run must treat exit 3 and `[skipped]` as "no tooling coverage", not as "nothing found", and
+say so in the report instead of inventing findings by hand.
 
 The catalog-relevant analogues in this repository are:
 
