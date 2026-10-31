@@ -61,17 +61,19 @@ class Finding:
     detail: str
 
 
+def download_eol_table() -> str:
+    """The Python release table from endoflife.date, as JSON text."""
+    # Fixed https URL, no user input: bandit B310 does not apply.
+    req = urllib.request.Request(
+        EOL_URL, headers={"User-Agent": "maintenance-python-eol"}
+    )
+    with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
+        return resp.read().decode("utf-8")
+
+
 def load_eol_table(path: str | None) -> dict[str, str]:
     """Map minor version ("3.10") to its EOL date for every release marked EOL."""
-    if path:
-        raw = Path(path).read_text(encoding="utf-8")
-    else:
-        # Fixed https URL, no user input: bandit B310 does not apply.
-        req = urllib.request.Request(
-            EOL_URL, headers={"User-Agent": "maintenance-python-eol"}
-        )
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
-            raw = resp.read().decode("utf-8")
+    raw = Path(path).read_text(encoding="utf-8") if path else download_eol_table()
     releases = json.loads(raw)["result"]["releases"]
     eol = {r["name"]: r.get("eolFrom") or "?" for r in releases if r.get("isEol")}
     if not eol:
@@ -186,11 +188,11 @@ def main(argv: list[str] | None = None) -> int:
         "--root", default=".", help="repo root (default: current directory)"
     )
     args = ap.parse_args(argv)
+    level = "error" if args.mode == "block" else "warning"
 
     try:
         eol = load_eol_table(args.eol_data)
     except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as exc:
-        level = "error" if args.mode == "block" else "warning"
         print(
             f"::{level}::maintenance-python-eol: EOL table not loaded ({exc}). Nothing was checked."
         )
@@ -199,7 +201,6 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root)
     findings = check_pyproject(root, eol) + check_python_version(root, eol)
 
-    level = "error" if args.mode == "block" else "warning"
     for f in findings:
         print(
             f"::{level} file={f.file},line={f.line}::{f.detail} - end of life since {f.eol_from}"
