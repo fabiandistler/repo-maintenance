@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
-# maintenance-baseline.sh: the argument handling only. A full run would run
-# this suite again from inside itself; the `baseline` CI job covers it.
+# maintenance-baseline.sh: the argument handling and the version lookup, with
+# stubbed tools. A full run would run this suite again from inside itself; the
+# `baseline` CI job covers it.
 
 setup() {
   load test_helper
@@ -26,4 +27,57 @@ setup() {
   run --separate-stderr "$BASELINE"
   assert_failure 3
   assert_stderr "test/bats/bats-core/bin/bats missing: run git submodule update --init"
+}
+
+# fake_checkout - a working directory that passes the environment checks:
+# stub Bats submodule files, and uv, uvx, git and python3 stubs on PATH that
+# log their arguments to $TOOL_LOG and succeed.
+fake_checkout() {
+  cd "$BATS_TEST_TMPDIR"
+  mkdir -p test/bats/bats-core/bin test/bats/bats-support test/bats/bats-assert stub-bin
+  touch test/bats/bats-core/bin/bats test/bats/bats-support/load.bash test/bats/bats-assert/load.bash
+  TOOL_LOG="$BATS_TEST_TMPDIR/tools.log"
+  export TOOL_LOG
+  for tool in uv uvx git python3; do
+    printf '#!/usr/bin/env bash\necho "%s $*" >>"$TOOL_LOG"\n' "$tool" >"stub-bin/$tool"
+    chmod +x "stub-bin/$tool"
+  done
+  PATH="$BATS_TEST_TMPDIR/stub-bin:$PATH"
+}
+
+@test "ruff and shellcheck-py versions come from the hook revs" {
+  fake_checkout
+  cat >.pre-commit-config.yaml <<'EOF'
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v9.8.7
+    hooks:
+      - id: ruff-check
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 'v1.2.3.4-2'
+    hooks:
+      - id: shellcheck
+EOF
+  run --separate-stderr "$BASELINE"
+  assert_success
+  assert_line "PASS  ruff 9.8.7"
+  run cat "$TOOL_LOG"
+  assert_line "uvx ruff@9.8.7 check ."
+  assert_line --partial "uvx --from shellcheck-py==1.2.3.4 shellcheck"
+  assert_line --partial "--with ruff==9.8.7"
+}
+
+@test "a missing ruff hook rev exits 3 and names the hook repo" {
+  fake_checkout
+  cat >.pre-commit-config.yaml <<'EOF'
+repos:
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+EOF
+  run --separate-stderr "$BASELINE"
+  assert_failure 3
+  assert_stderr "No rev for https://github.com/astral-sh/ruff-pre-commit in .pre-commit-config.yaml: the baseline takes that tool's version from the hook."
+  assert_output ""
 }
