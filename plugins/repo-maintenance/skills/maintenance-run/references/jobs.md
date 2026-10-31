@@ -50,7 +50,7 @@ Known gaps of the tools - the reason this job exists at all:
 - The OSV CRAN check compares DESCRIPTION constraints, not installed or locked versions, and
   skips transitive dependencies; `renv::vulns()` covers those where a `renv.lock` exists.
 - `old.packages()` needs R and access to a CRAN mirror; without either the scanner reports
-  the check as `[blocked]` (exit 4), not as "no outdated R packages".
+  the check as `[blocked]` (exit 6), not as "no outdated R packages".
 - `uv audit` exits 1 on findings and 2 on any error, which the scanner reports as
   `[blocked]`; that includes a stale `uv.lock` under `--locked`, so read the uv error above
   the line. `pip-audit` exits 1 on findings and on a failed OSV query alike, and `uv pip list

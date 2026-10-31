@@ -33,9 +33,11 @@ Exit codes:
   0  scan ran; test-flakiness without tests/ or test/ notes the skip on stderr
   2  usage error: no or unknown job
   3  environment: not a Git repo, or no DESCRIPTION, pyproject.toml or requirements.txt found
-  4  blocked: a required tool is missing or a data source is unreachable (HTTP 403/5xx,
+  6  blocked: a required tool is missing or a data source is unreachable (HTTP 403/5xx,
      DNS, proxy); the other checks ran, each blocked one is a [blocked] line on stdout,
      and stderr lists them
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 EOF
 }
 
@@ -74,7 +76,7 @@ hdr() { printf '\n===== %s =====\n' "$1"; }
 skip() { printf '[skipped] %s\n' "$1"; }
 
 # blocked CHECK REASON - this environment cannot run CHECK: a required tool is missing
-# or a data source is unreachable (#83). The scan goes on and exits 4 at the end.
+# or a data source is unreachable (#83). The scan goes on and exits 6 at the end (#96).
 BLOCKED=()
 blocked() {
   printf '[blocked] %s: %s\n' "$1" "$2"
@@ -97,13 +99,13 @@ deps-audit)
                   }
                   res <- try(renv::vulns(lockfile = "renv.lock"), silent = TRUE)
                   if (inherits(res, "try-error")) {
-                    cat("renv::vulns() failed:", conditionMessage(attr(res, "condition")), "\n"); quit(status = 4)
+                    cat("renv::vulns() failed:", conditionMessage(attr(res, "condition")), "\n"); quit(status = 6)
                   }
                   hit <- Filter(function(p) length(p$vulns) > 0L, res)
                   if (!length(hit)) cat("no known vulnerabilities\n") else str(hit, max.level = 3)'
       case $? in
         3) blocked "renv::vulns()" "tool missing - R package renv or curl" ;;
-        4) blocked "renv::vulns()" "unreachable - Posit PM Vulnerability API (renv::vulns() error above)" ;;
+        6) blocked "renv::vulns()" "unreachable - Posit PM Vulnerability API (renv::vulns() error above)" ;;
       esac
     elif [ -f renv.lock ]; then
       blocked "renv::vulns()" "tool missing - Rscript"
@@ -117,7 +119,7 @@ deps-audit)
       python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1
       # Exit 1 (dump unreadable) is printed above as "not checked".
       case $? in
-        4) blocked "OSV CRAN advisories" "unreachable - OSV CRAN dump (error above)" ;;
+        6) blocked "OSV CRAN advisories" "unreachable - OSV CRAN dump (error above)" ;;
       esac
     elif has python3; then
       blocked "OSV CRAN advisories" "tool missing - maintenance-r-advisories.py or maintenance-new-deps.py next to the scanner"
@@ -129,7 +131,7 @@ deps-audit)
       hdr "R: outdated packages (old.packages)"
       # No package index from any repository would read as "none" outdated.
       Rscript -e 'ap <- available.packages()
-                  if (!nrow(ap)) { cat("no package index from any repository in getOption(\"repos\")\n"); quit(status = 4) }
+                  if (!nrow(ap)) { cat("no package index from any repository in getOption(\"repos\")\n"); quit(status = 6) }
                   op <- old.packages(available = ap); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])' ||
         blocked "old.packages()" "unreachable - CRAN mirror, or none set in the repos option (R message above)"
     else
@@ -252,7 +254,7 @@ test-flakiness)
 esac
 
 if [ "${#BLOCKED[@]}" -gt 0 ]; then
-  echo "Blocked: ${#BLOCKED[@]} check(s) could not run in this environment (exit 4):" >&2
+  echo "Blocked: ${#BLOCKED[@]} check(s) could not run in this environment (exit 6):" >&2
   printf '  %s\n' "${BLOCKED[@]}" >&2
-  exit 4
+  exit 6
 fi

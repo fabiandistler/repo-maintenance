@@ -186,7 +186,7 @@ class Main(unittest.TestCase):
                 redirect_stderr(err),
             ):
                 code = adv_mod.main(["--description", str(desc)])
-        self.assertEqual(code, 4)
+        self.assertEqual(code, 6)
         self.assertIn("Nothing was checked", err.getvalue())
         self.assertIn("403", err.getvalue())
         self.assertEqual(out.getvalue(), "")
@@ -220,7 +220,7 @@ class Main(unittest.TestCase):
     def test_dns_failure_blocks(self):
         dns = urllib.error.URLError(OSError(-2, "Name or service not known"))
         code, out, err = self.run_download(mock.Mock(side_effect=dns))
-        self.assertEqual(code, 4)
+        self.assertEqual(code, 6)
         self.assertIn("blocked: OSV CRAN dump unreachable", err)
         self.assertIn("URLError", err)
         self.assertEqual(out, "")
@@ -230,7 +230,7 @@ class Main(unittest.TestCase):
         incomplete = adv_mod.http.client.IncompleteRead(b"")
         cut.__enter__.return_value.read.side_effect = incomplete
         code, _, err = self.run_download(mock.Mock(return_value=cut))
-        self.assertEqual(code, 4)
+        self.assertEqual(code, 6)
         self.assertIn("IncompleteRead", err)
 
     def test_missing_local_dump_is_unreadable_not_blocked(self):

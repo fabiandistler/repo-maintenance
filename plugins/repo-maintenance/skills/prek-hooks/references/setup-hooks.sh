@@ -69,6 +69,8 @@ Exit codes:
      or a Bats submodule could not be added
   4  .pre-commit-config.yaml or prek.toml already exists (use --force)
   5  neither Python, R nor shell detected
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 EOF
 }
 

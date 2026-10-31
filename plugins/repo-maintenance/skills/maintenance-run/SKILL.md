@@ -187,7 +187,7 @@ Never take the job that ran longest ago in absolute terms: a 7-day job would tak
 Job details, evidence rules, and abort criteria are in `references/jobs.md`. Read that file
 before running the job.
 
-If the job has a scanner, run it first and do NOT search yourself; on exit 4 (a check was
+If the job has a scanner, run it first and do NOT search yourself; on exit 6 (a check was
 blocked) deliver as under *Blocked scan* in step 5:
 
 ```bash
@@ -240,7 +240,7 @@ the skip rule in step 1 catches the PR that is left lying around.
 PR description: job, findings with evidence, what was changed and what deliberately was not,
 baseline status before/after, diff lines.
 
-**Blocked scan (scanner exit 4).** A required tool is missing or a data source is
+**Blocked scan (scanner exit 6).** A required tool is missing or a data source is
 unreachable, so at least one check ran on nothing. Deliver a report PR on the job branch,
 for a change job too, with no code change. `maintenance/reports/<YYYY-MM-DD>-<job>.md` names
 the job and, for each `[blocked]` line of the scanner, the check, the missing tool or
@@ -260,7 +260,7 @@ is" or "no fix needed" get none.
 - Label `needs-triage` if the repo has it. Fixing the finding is not part of this run.
 - Duplicate check immediately before each create, not once at the start: search open issues
   for the finding's file and heading. A match gets no new issue; name it in the PR instead.
-- A blocked scan (exit 4) files one issue per missing tool or unreachable source, not per
+- A blocked scan (exit 6) files one issue per missing tool or unreachable source, not per
   check, change jobs included: title `Maintenance scan blocked: <tool or source>`, body the
   job, the checks it blocked and the error class. The duplicate check searches for the tool
   or host name, so the environment gap is fixed once instead of worked around every run.

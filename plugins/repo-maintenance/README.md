@@ -24,8 +24,8 @@ Requirements:
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
 The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
-blocked checks with exit 4 instead of silently skipping them; the run then delivers a report
-PR and files one issue per blocked source.
+blocked checks with exit 6 ([Exit codes](#exit-codes)) instead of silently skipping them; the
+run then delivers a report PR and files one issue per blocked source.
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance
@@ -148,6 +148,24 @@ plugins/repo-maintenance/
   assets/maintenance-r-advisories.py         R advisory check (OSV CRAN vs. DESCRIPTION), run by the scanner
   assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
 ```
+
+## Exit codes
+
+The plugin's scripts share one table, so a code means the same from every script: 4 is a
+refused write, never a blocked check. Each script lists the codes it uses and what they cover
+there, in its `--help` or its docstring.
+
+| Code | Meaning |
+|---|---|
+| 0 | ok |
+| 2 | usage |
+| 3 | environment |
+| 4 | refused, nothing written |
+| 5 | nothing to work on |
+| 6 | blocked: a tool is missing or a source is unreachable |
+
+Exit 1 is not in the table. A script that uses it says what it means there, for example a
+finding in a blocking gate.
 
 ## Sunset condition
 

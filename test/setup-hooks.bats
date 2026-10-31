@@ -26,6 +26,12 @@ assert_gitleaks_rev() {
   [ -x "$SETUP_HOOKS" ]
 }
 
+@test "--help points to the plugin-wide exit code table (#96)" {
+  run --separate-stderr "$SETUP_HOOKS" --help
+  assert_success
+  assert_output --partial 'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md'
+}
+
 # A formatter that runs in CI is warned about (workflow, Makefile, R
 # DESCRIPTION Suggests) without changing the exit code (#46). --no-install is
 # enough: the warning prints before any installation.

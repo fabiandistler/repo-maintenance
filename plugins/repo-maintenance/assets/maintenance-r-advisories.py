@@ -23,7 +23,7 @@ Exit codes:
   0  advisories loaded and compared (flags are findings, not failures)
   1  the OSV dump could not be loaded or read - nothing was checked
   2  bad arguments
-  4  the OSV dump could not be downloaded (HTTP 403/5xx, DNS, proxy, timeout) - nothing
+  6  the OSV dump could not be downloaded (HTTP 403/5xx, DNS, proxy, timeout) - nothing
      was checked; maintenance-scan.sh reports the check as blocked
 
 Source: deps-audit blocker from the fmisc maintenance run of 2026-10-28 (no renv.lock,
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             "Nothing was checked.",
             file=sys.stderr,
         )
-        return 4
+        return 6
     except (
         OSError,
         zipfile.BadZipFile,
