@@ -210,6 +210,16 @@ def load_advisories(dump: bytes) -> tuple[dict[str, list[Advisory]], int]:
     return by_package, len(records)
 
 
+def download_osv_dump() -> bytes:
+    """The OSV CRAN dump, fetched from storage.googleapis.com."""
+    # Fixed https URL, no user input: bandit B310 does not apply.
+    req = urllib.request.Request(
+        OSV_CRAN_DUMP_URL, headers={"User-Agent": "maintenance-r-advisories"}
+    )
+    with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
+        return resp.read()
+
+
 def match_dependency(dep: new_deps.RDependency, advisory: Advisory) -> Match:
     try:
         admitted = admitted_interval(dep.constraint)
@@ -254,15 +264,9 @@ def main(argv: list[str] | None = None) -> int:
 
     deps = new_deps.r_dep_entries(Path(args.description).read_text(encoding="utf-8"))
     try:
-        if args.osv_dump:
-            dump = Path(args.osv_dump).read_bytes()
-        else:
-            # Fixed https URL, no user input: bandit B310 does not apply.
-            req = urllib.request.Request(
-                OSV_CRAN_DUMP_URL, headers={"User-Agent": "maintenance-r-advisories"}
-            )
-            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:  # nosec B310
-                dump = resp.read()
+        dump = (
+            Path(args.osv_dump).read_bytes() if args.osv_dump else download_osv_dump()
+        )
         advisories, n_records = load_advisories(dump)
     except (
         urllib.error.URLError,
