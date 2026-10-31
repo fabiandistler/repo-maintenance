@@ -58,6 +58,10 @@ either gains one.
 | `scripts/maintenance-scan.sh` | Symlink to the plugin's scanner, so runs here use the scanner this repo ships |
 | `scripts/maintenance-baseline.sh` | This repo's baseline checks with pinned tool versions, run by maintenance runs and CI |
 | `maintenance/reports/` | Reports from report-only maintenance runs on this repo |
+| `tests/` | Python unittests for the shipped scripts, gate template and manifests, part of the baseline |
+| `test/` | Bats suite for the shell scripts, part of the baseline; Bats itself vendored as submodules under `test/bats/` |
+| `ruff.toml` | Ruff config for the baseline, independent of user-level settings |
+| `.github/dependabot.yml` | Weekly bumps of the SHA-pinned actions in `.github/workflows/`, 7-day cooldown |
 | `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline |
 
 ## Contributing
