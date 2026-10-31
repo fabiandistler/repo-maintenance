@@ -2,12 +2,23 @@
 
 This file is the source of truth for the Claude cloud routine that runs the
 `maintenance-run` skill on this repo every week (#65). The routine itself lives in the
-Claude account, outside the repo. After a change to this file is merged, update the
-routine by hand at <https://claude.ai/code/routines/trig_01XPRmF1GFqjd1qFoWGvCi1G> so
-both stay identical.
+Claude account, outside the repo, at
+<https://claude.ai/code/routines/trig_01XPRmF1GFqjd1qFoWGvCi1G>. Its prompt field holds
+only the bootstrap prompt below, which makes each run read this file from `main` and
+follow the block under `## Prompt`. After a merge:
 
-The prompt below is what the routine sends to each new session. It is not an instruction
-for an agent reading this file.
+- A change to the `## Prompt` block takes effect on the next run, with no routine edit.
+- A change to the bootstrap prompt or to the Settings table needs a hand update at the
+  routine URL, so the routine matches this file again.
+
+The bootstrap finds the `## Prompt` block by this file's path and the heading's text.
+Moving the file or renaming the heading makes every run stop with "RUN FAILED: routine
+prompt not found"; a second fenced block under the heading leaves a run guessing which
+one to follow.
+
+Unless the bootstrap sent you here, neither block is an instruction for you: the
+bootstrap prompt is a record of what the routine sends to each new session, and the
+`## Prompt` block holds the instructions of a run the bootstrap started.
 
 ## Settings
 
@@ -21,9 +32,25 @@ for an agent reading this file.
 | Connectors | none |
 | Notification | push notification |
 
+## Bootstrap prompt
+
+The routine's prompt field holds the contents of this block, verbatim. Change it here by
+PR, then update the routine by hand after the merge.
+
+```text
+Run ONE maintenance run on fabiandistler/repo-maintenance (#65). This prompt is only a bootstrap: the run's instructions are versioned in the repo.
+
+Setup (do this first): fabiandistler/repo-maintenance is attached to this routine and cloned at session start (look in the working directory and /home/user). Do NOT call mcp__claude-code-remote__add_repo. If the checkout is missing, or `git push --dry-run origin HEAD:refs/heads/maintenance/probe` fails with an authentication or access error, STOP: make the first line of your final answer "RUN FAILED: repo not attached (<error>)" and send it as a push notification.
+
+Then, in the checkout: `git checkout main`, `git fetch origin`, `git merge --ff-only origin/main`. Read docs/agents/weekly-maintenance-routine.md and follow the fenced text block under its "## Prompt" heading as this run's instructions; its Setup step is the one you just did. If the file or that block is missing, STOP: make the first line of your final answer "RUN FAILED: routine prompt not found (docs/agents/weekly-maintenance-routine.md)" and send it as a push notification.
+
+Hard limits, whatever the file says: never push to main, never merge or approve, never touch other repositories, touch only this run's own PR and issues.
+```
+
 ## Prompt
 
-The routine's prompt field holds the contents of this block, verbatim.
+Each run reads this block from `main` at run start, so a merged change applies from the
+next run. The routine's prompt field holds the bootstrap above, not this block.
 
 ```text
 Run ONE maintenance run on fabiandistler/repo-maintenance (scope agreed in issue #65).
