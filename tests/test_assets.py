@@ -547,6 +547,12 @@ class Help(unittest.TestCase):
         self.assertLess(len(proc.stdout.splitlines()), 25)
         self.assertIn("Exit codes:", proc.stdout)
 
+    def test_docstring_points_to_the_plugin_wide_exit_code_table(self):
+        self.assertIn(
+            'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md',
+            assets_mod.__doc__,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

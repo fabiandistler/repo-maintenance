@@ -30,6 +30,10 @@ refuses before writing anything.
 Runs from the plugin, never as a vendored copy: the plugin root is resolved from this
 file's location, the target repo from the working directory.
 
+Exit codes: --help lists the ones this script uses (HELP_EPILOG below).
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
+
 Part of: plugin `repo-maintenance`, skill `maintenance-run` (bootstrap, job asset-drift).
 """
 
