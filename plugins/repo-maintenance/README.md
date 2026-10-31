@@ -23,7 +23,9 @@ Requirements:
   `uv.lock`), `ruff`, `vulture`, and `bandit`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
-The scanner reports missing tools instead of silently skipping them.
+The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
+blocked checks with exit 4 instead of silently skipping them; the run then delivers a report
+PR and files one issue per blocked source.
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance

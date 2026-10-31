@@ -1,10 +1,10 @@
 #!/usr/bin/env bats
 # maintenance-scan.sh (#52): the --help text, the exit codes 0 (scan ran),
-# 2 (usage error) and 3 (environment error), and the test-flakiness job against
-# temp Git repos. Needs git only: test-flakiness is a pure grep; deps-audit runs
-# with python3 and Rscript stubbed (which checks run, not their findings - those are
-# in tests/test_r_advisories.py); dead-exports needs R/Python tooling and is not
-# exercised here.
+# 2 (usage error), 3 (environment error) and 4 (a check blocked, #83), and the
+# test-flakiness job against temp Git repos. Needs git only: test-flakiness is a pure
+# grep; deps-audit runs with python3, Rscript and uv stubbed or absent (which checks
+# run or are blocked, not their findings - those are in tests/test_r_advisories.py);
+# dead-exports needs R/Python tooling and is exercised only without it (blocked).
 
 setup() {
   load test_helper
@@ -14,12 +14,24 @@ setup() {
   STUB_LOG="${BATS_TEST_TMPDIR}/stub.log"
 }
 
-# stub CMD - put a CMD first on PATH that only logs its arguments to $STUB_LOG.
+# stub CMD [STATUS] - put a CMD first on PATH that only logs its arguments to
+# $STUB_LOG and exits with STATUS (default 0).
 stub() {
   mkdir -p "${BATS_TEST_TMPDIR}/bin"
-  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s"\n' "$1" "$STUB_LOG" >"${BATS_TEST_TMPDIR}/bin/$1"
+  printf '#!/usr/bin/env bash\necho "%s $*" >>"%s"\nexit %s\n' "$1" "$STUB_LOG" "${2:-0}" >"${BATS_TEST_TMPDIR}/bin/$1"
   chmod +x "${BATS_TEST_TMPDIR}/bin/$1"
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+}
+
+# bare_path - print a PATH directory holding only what the scanner itself runs
+# (bash, git, dirname, cat), so Rscript, python3, uv and uvx are missing.
+bare_path() {
+  local dir="${BATS_TEST_TMPDIR}/bare-bin" cmd
+  mkdir -p "$dir"
+  for cmd in bash git dirname cat; do
+    ln -sf "$(command -v "$cmd")" "$dir/$cmd"
+  done
+  echo "$dir"
 }
 
 @test "scan script is executable" {
@@ -33,6 +45,13 @@ stub() {
   assert_output --partial "Usage: scripts/maintenance-scan.sh"
   assert_output --partial "test-flakiness"
   assert_stderr ""
+}
+
+@test "--help documents exit 4 for a blocked check" {
+  cd "$NOREPO"
+  run --separate-stderr "$SCAN" --help
+  assert_success
+  assert_output --partial "4  blocked: a required tool is missing or a data source is unreachable"
 }
 
 @test "unknown job exits 2 and points to --help" {
@@ -129,7 +148,7 @@ stub() {
   stub Rscript
   run --separate-stderr "$SCAN" deps-audit
   assert_success
-  assert_output --partial "[skipped] renv.lock or Rscript missing -> renv::vulns()"
+  assert_output --partial "[skipped] no renv.lock -> renv::vulns()"
   assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
   refute_output --partial "oysteR"
   run cat "$STUB_LOG"
@@ -137,7 +156,7 @@ stub() {
   refute_output --partial "oysteR"
 }
 
-@test "deps-audit with the scanner vendored alone skips the OSV CRAN check, naming why" {
+@test "deps-audit with the scanner vendored alone blocks the OSV CRAN check, naming the helpers" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   printf 'Package: poppler\n' >DESCRIPTION
@@ -146,8 +165,131 @@ stub() {
   stub python3
   stub Rscript
   run --separate-stderr scripts/maintenance-scan.sh deps-audit
-  assert_success
-  assert_output --partial "[skipped] python3, or maintenance-r-advisories.py / maintenance-new-deps.py next to the scanner, missing -> OSV CRAN advisories"
+  assert_failure 4
+  assert_output --partial "[blocked] OSV CRAN advisories: tool missing - maintenance-r-advisories.py or maintenance-new-deps.py next to the scanner"
+  assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 4):"
   run cat "$STUB_LOG"
   refute_output --partial "python3"
+}
+
+@test "deps-audit with the OSV dump unreachable exits 4 after running the other checks" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 4
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] OSV CRAN advisories: unreachable - OSV CRAN dump"
+  assert_output --partial "R: outdated packages (old.packages)"
+  assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 4):"
+  assert_stderr --partial "  OSV CRAN advisories: unreachable - OSV CRAN dump"
+  run cat "$STUB_LOG"
+  assert_output --partial "Rscript -e"
+}
+
+@test "deps-audit with renv.lock but neither R nor python3 exits 4 naming each missing tool" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] renv::vulns(): tool missing - Rscript"
+  assert_output --partial "[blocked] OSV CRAN advisories: tool missing - python3"
+  assert_output --partial "[blocked] old.packages(): tool missing - Rscript"
+  assert_stderr --partial "Blocked: 3 check(s)"
+}
+
+@test "deps-audit with R unable to reach its sources blocks renv::vulns() and old.packages()" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  stub python3
+  stub Rscript 4
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] renv::vulns(): unreachable - Posit PM Vulnerability API"
+  assert_output --partial "[blocked] old.packages(): unreachable - CRAN mirror"
+  assert_stderr --partial "Blocked: 2 check(s)"
+}
+
+@test "deps-audit with renv or curl missing in R blocks renv::vulns() as a missing tool" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  stub python3
+  stub Rscript 3
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] renv::vulns(): tool missing - R package renv or curl"
+}
+
+@test "deps-audit in a uv.lock repo without uv exits 4 for the outdated and audit checks" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] uv pip list --outdated: tool missing - uv"
+  assert_output --partial "[blocked] uv audit: tool missing - uv"
+}
+
+@test "deps-audit with uv audit failing on an error (uv exit 2) blocks the check, exit 4" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 2
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 4
+  assert_output --partial "[blocked] uv audit: unreachable - OSV or package index"
+  run grep -c '^uv audit --locked' "$STUB_LOG"
+  assert_output "1"
+}
+
+@test "deps-audit with uv audit reporting findings (uv exit 1) is not blocked, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 1
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[blocked]"
+}
+
+@test "deps-audit in a Python repo with nothing to audit skips the vulnerability scan, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  stub uv
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] no uv.lock or requirements.txt -> vulnerability scan"
+  refute_output --partial "[blocked]"
+}
+
+@test "dead-exports in an R package without R exits 4 and still prints the evidence list" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" dead-exports
+  assert_failure 4
+  assert_output --partial "[blocked] R exports: tool missing - Rscript"
+  assert_output --partial "Required evidence per removal"
+  assert_stderr --partial "Blocked: 1 check(s)"
+}
+
+@test "SKILL.md and jobs.md describe exit 4 as the scanner does" {
+  local skill="${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run"
+  run grep -F "**Blocked scan (scanner exit 4).**" "$skill/SKILL.md"
+  assert_success
+  run grep -F 'title `Maintenance scan blocked: <tool or source>`' "$skill/SKILL.md"
+  assert_success
+  run grep -F '`[blocked]` (exit 4)' "$skill/references/jobs.md"
+  assert_success
 }

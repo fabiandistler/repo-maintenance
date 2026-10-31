@@ -33,6 +33,9 @@ Exit codes:
   0  scan ran; test-flakiness without tests/ or test/ notes the skip on stderr
   2  usage error: no or unknown job
   3  environment: not a Git repo, or no DESCRIPTION, pyproject.toml or requirements.txt found
+  4  blocked: a required tool is missing or a data source is unreachable (HTTP 403/5xx,
+     DNS, proxy); the other checks ran, each blocked one is a [blocked] line on stdout,
+     and stderr lists them
 EOF
 }
 
@@ -70,6 +73,14 @@ is_python() { [ -f pyproject.toml ] || [ -f requirements.txt ]; }
 hdr() { printf '\n===== %s =====\n' "$1"; }
 skip() { printf '[skipped] %s\n' "$1"; }
 
+# blocked CHECK REASON - this environment cannot run CHECK: a required tool is missing
+# or a data source is unreachable (#83). The scan goes on and exits 4 at the end.
+BLOCKED=()
+blocked() {
+  printf '[blocked] %s: %s\n' "$1" "$2"
+  BLOCKED+=("$1: $2")
+}
+
 if ! is_r_pkg && ! is_python; then
   echo "No DESCRIPTION, pyproject.toml or requirements.txt found. Nothing to scan." >&2
   exit 3
@@ -82,35 +93,53 @@ deps-audit)
     if [ -f renv.lock ] && has Rscript; then
       hdr "R: renv::vulns(lockfile = renv.lock)  [Posit PM Vulnerability API]"
       Rscript -e 'if (!requireNamespace("renv", quietly = TRUE) || !requireNamespace("curl", quietly = TRUE)) {
-                    cat("renv or curl not installed\n"); quit(status = 0)
+                    cat("renv or curl not installed\n"); quit(status = 3)
                   }
                   res <- try(renv::vulns(lockfile = "renv.lock"), silent = TRUE)
                   if (inherits(res, "try-error")) {
-                    cat("renv::vulns() failed:", conditionMessage(attr(res, "condition")), "\n"); quit(status = 0)
+                    cat("renv::vulns() failed:", conditionMessage(attr(res, "condition")), "\n"); quit(status = 4)
                   }
                   hit <- Filter(function(p) length(p$vulns) > 0L, res)
                   if (!length(hit)) cat("no known vulnerabilities\n") else str(hit, max.level = 3)'
+      case $? in
+        3) blocked "renv::vulns()" "tool missing - R package renv or curl" ;;
+        4) blocked "renv::vulns()" "unreachable - Posit PM Vulnerability API (renv::vulns() error above)" ;;
+      esac
+    elif [ -f renv.lock ]; then
+      blocked "renv::vulns()" "tool missing - Rscript"
     else
-      skip "renv.lock or Rscript missing -> renv::vulns()"
+      skip "no renv.lock -> renv::vulns()"
     fi
 
     # Needs neither R nor renv.lock: DESCRIPTION constraints against the OSV dump.
     hdr "R: DESCRIPTION constraints vs. OSV CRAN advisories  [R Consortium advisory database]"
     if has python3 && [ -f "$SCRIPT_DIR/maintenance-r-advisories.py" ] && [ -f "$SCRIPT_DIR/maintenance-new-deps.py" ]; then
-      python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1 || true
+      python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1
+      # Exit 1 (dump unreadable) is printed above as "not checked".
+      case $? in
+        4) blocked "OSV CRAN advisories" "unreachable - OSV CRAN dump (error above)" ;;
+      esac
+    elif has python3; then
+      blocked "OSV CRAN advisories" "tool missing - maintenance-r-advisories.py or maintenance-new-deps.py next to the scanner"
     else
-      skip "python3, or maintenance-r-advisories.py / maintenance-new-deps.py next to the scanner, missing -> OSV CRAN advisories"
+      blocked "OSV CRAN advisories" "tool missing - python3"
     fi
 
     if has Rscript; then
       hdr "R: outdated packages (old.packages)"
-      Rscript -e 'op <- old.packages(); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])'
+      # No package index from any repository would read as "none" outdated.
+      Rscript -e 'ap <- available.packages()
+                  if (!nrow(ap)) { cat("no package index from any repository in getOption(\"repos\")\n"); quit(status = 4) }
+                  op <- old.packages(available = ap); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])' ||
+        blocked "old.packages()" "unreachable - CRAN mirror, or none set in the repos option (R message above)"
+    else
+      blocked "old.packages()" "tool missing - Rscript"
     fi
   fi
 
   if is_python; then
     hdr "Python: outdated packages (uv)"
-    if has uv; then uv pip list --outdated 2>&1 || skip "uv pip list --outdated"; else skip "uv not installed"; fi
+    if has uv; then uv pip list --outdated 2>&1 || skip "uv pip list --outdated"; else blocked "uv pip list --outdated" "tool missing - uv"; fi
 
     hdr "Python: Vulnerabilities"
     if [ -f uv.lock ] && [ -f .github/workflows/maintenance-deps-audit.yml ]; then
@@ -120,11 +149,20 @@ deps-audit)
         gh run list --workflow maintenance-deps-audit.yml --event schedule --limit 1 2>&1 || true
       fi
     elif [ -f uv.lock ] && has uv; then
-      uv audit --locked --preview-features audit-command 2>&1 || true
+      uv audit --locked --preview-features audit-command 2>&1
+      # Exit 1 means findings, printed above. uv exits 2 on any error: an OSV or index
+      # failure, but also a stale uv.lock under --locked - the error above names which.
+      case $? in
+        2) blocked "uv audit" "unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)" ;;
+      esac
     elif [ -f requirements.txt ] && has uvx; then
       uvx pip-audit -r requirements.txt 2>&1 || true
+    elif [ -f uv.lock ]; then
+      blocked "uv audit" "tool missing - uv"
+    elif [ -f requirements.txt ]; then
+      blocked "pip-audit" "tool missing - uvx"
     else
-      skip "uv.lock + uv or requirements.txt + uvx missing -> vulnerability scan"
+      skip "no uv.lock or requirements.txt -> vulnerability scan"
     fi
   fi
 
@@ -158,13 +196,14 @@ dead-exports)
                 cand <- ex[!vapply(ex, function(f) any(grepl(f, txt, fixed = TRUE)), logical(1))]
                 if (!length(cand)) cat("none\n") else cat(paste0("- ", cand, collapse = "\n"), "\n")'
   fi
+  if is_r_pkg && ! has Rscript; then blocked "R exports" "tool missing - Rscript"; fi
 
   if is_python; then
     hdr "Python: vulture (min-confidence 80, CANDIDATES)"
-    if has uvx; then uvx vulture . --min-confidence 80 2>&1 || true; else skip "uvx -> vulture"; fi
+    if has uvx; then uvx vulture . --min-confidence 80 2>&1 || true; else blocked "vulture" "tool missing - uvx"; fi
 
     hdr "Python: __all__ entries with no reference outside the module"
-    if has uvx; then uvx ruff check --select F822 . 2>&1 || true; else skip "uvx -> ruff F822"; fi
+    if has uvx; then uvx ruff check --select F822 . 2>&1 || true; else blocked "ruff F822" "tool missing - uvx"; fi
   fi
 
   hdr "Required evidence per removal"
@@ -211,3 +250,9 @@ test-flakiness)
   echo "Assertions stay unchanged. A test that checks something different afterwards is not a fix."
   ;;
 esac
+
+if [ "${#BLOCKED[@]}" -gt 0 ]; then
+  echo "Blocked: ${#BLOCKED[@]} check(s) could not run in this environment (exit 4):" >&2
+  printf '  %s\n' "${BLOCKED[@]}" >&2
+  exit 4
+fi

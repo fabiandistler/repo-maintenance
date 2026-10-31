@@ -186,7 +186,7 @@ class Main(unittest.TestCase):
                 redirect_stderr(err),
             ):
                 code = adv_mod.main(["--description", str(desc)])
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 4)
         self.assertIn("Nothing was checked", err.getvalue())
         self.assertIn("403", err.getvalue())
         self.assertEqual(out.getvalue(), "")
@@ -202,6 +202,50 @@ class Main(unittest.TestCase):
                 code = adv_mod.main(["--description", str(desc), "--osv-dump", str(dump)])
         self.assertEqual(code, 1)
         self.assertIn("BadZipFile", err.getvalue())
+
+    def run_download(self, urlopen: mock.Mock) -> tuple[int, str, str]:
+        """main() without --osv-dump, the download replaced by `urlopen`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = Path(tmp) / "DESCRIPTION"
+            desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
+            out, err = StringIO(), StringIO()
+            with (
+                mock.patch.object(adv_mod.urllib.request, "urlopen", urlopen),
+                redirect_stdout(out),
+                redirect_stderr(err),
+            ):
+                code = adv_mod.main(["--description", str(desc)])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dns_failure_blocks(self):
+        dns = urllib.error.URLError(OSError(-2, "Name or service not known"))
+        code, out, err = self.run_download(mock.Mock(side_effect=dns))
+        self.assertEqual(code, 4)
+        self.assertIn("blocked: OSV CRAN dump unreachable", err)
+        self.assertIn("URLError", err)
+        self.assertEqual(out, "")
+
+    def test_connection_cut_while_reading_blocks(self):
+        cut = mock.MagicMock()
+        incomplete = adv_mod.http.client.IncompleteRead(b"")
+        cut.__enter__.return_value.read.side_effect = incomplete
+        code, _, err = self.run_download(mock.Mock(return_value=cut))
+        self.assertEqual(code, 4)
+        self.assertIn("IncompleteRead", err)
+
+    def test_missing_local_dump_is_unreadable_not_blocked(self):
+        # A local --osv-dump is not a data source the environment failed to reach.
+        with tempfile.TemporaryDirectory() as tmp:
+            desc = Path(tmp) / "DESCRIPTION"
+            desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
+            missing = Path(tmp) / "all.zip"
+            err = StringIO()
+            with redirect_stdout(StringIO()), redirect_stderr(err):
+                code = adv_mod.main(
+                    ["--description", str(desc), "--osv-dump", str(missing)]
+                )
+        self.assertEqual(code, 1)
+        self.assertIn("FileNotFoundError", err.getvalue())
 
 
 if __name__ == "__main__":

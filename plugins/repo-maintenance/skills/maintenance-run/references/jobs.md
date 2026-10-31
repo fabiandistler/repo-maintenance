@@ -49,8 +49,14 @@ Known gaps of the tools - the reason this job exists at all:
   registered in OSV.
 - The OSV CRAN check compares DESCRIPTION constraints, not installed or locked versions, and
   skips transitive dependencies; `renv::vulns()` covers those where a `renv.lock` exists.
-- `old.packages()` needs R and access to a CRAN mirror; a run environment without either
-  reports no outdated R packages.
+- `old.packages()` needs R and access to a CRAN mirror; without either the scanner reports
+  the check as `[blocked]` (exit 4), not as "no outdated R packages".
+- `uv audit` exits 1 on findings and 2 on any error, which the scanner reports as
+  `[blocked]`; that includes a stale `uv.lock` under `--locked`, so read the uv error above
+  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike, and `uv pip list
+  --outdated` fails without a virtual environment as well as without the index: for those
+  two the scanner marks the check blocked only when the tool is missing, so read their
+  output for a network error.
 
 Newly added dependencies are checked per PR, not here: the workflow `maintenance-new-deps`
 flags direct dependencies that are not in PyPI/CRAN or are brand-new there (slopsquatting on
