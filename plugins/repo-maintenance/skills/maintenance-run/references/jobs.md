@@ -1,6 +1,6 @@
 # Job details
 
-Seven jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+Eight jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
 For every job: a finding without evidence is not reported.
 
 ---
@@ -204,3 +204,73 @@ Evidence per finding:
 duplicate - name the difference in the report instead.
 
 **No PR** - merging duplicates changes call sites.
+
+---
+
+## 8 - asset-drift  (scanner: yes, output: PR or report, cooldown 30d)
+
+**Open question:** Is the adapted copy a change to keep, or drift to resolve?
+
+The bootstrap copies plugin assets into the repo (scanner, helpers, CI gates) and records
+each copy in `maintenance/assets.lock`: path, source, plugin commit, SHA-256 of the copy as
+written. A plugin update changes none of these copies. Not a CI gate: the reference is the
+installed plugin, which CI does not have.
+
+**Action pins belong to the repo.** For the workflows from `assets/ci/` the hash is
+pin-normalized: the ref and trailing `# vX` comment of every `uses: <action>@<ref>` are
+replaced by a placeholder first (local `./` and `docker://` uses stay as they are; scripts
+are hashed raw). A copy that differs only in pins - a Dependabot bump - counts as unchanged.
+
+**Scanner:** it runs from the plugin, not from `scripts/`, and is read-only:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" check --ci <github|azure|none>
+```
+
+One line per asset, by state:
+
+- `outdated` - the copy still matches its lock row, the plugin changed. Replacing it loses
+  nothing: `update` it.
+- `unlocked` - the copy matches the plugin but has no current lock row (a repo bootstrapped
+  before the lock existed). `update` writes the row.
+- `adapted` - changed here since the copy, and the plugin differs. Report.
+- `pinned-twice` - would be `outdated`, but the workflow pins one action to two refs, so
+  which pin to keep cannot be decided. Report.
+- `unknown` - differs from the plugin and has no lock row. Report: an older plugin version
+  and a local edit look the same.
+- `deleted`, `absent`, `retired` - a locked file is gone, an asset that applies was never
+  copied, a lock row names an asset the plugin no longer ships. Report.
+- `current` and `symlink` need nothing.
+
+Then the catalog against the template: `missing-job` (a template job this `MAINTENANCE.md`
+lacks), `changed-job` (scanner, output or cooldown differ) and `changed-question`.
+
+**PR** when there is something to apply, on the normal 300-line budget:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" update \
+  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")" <path>...
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" append-jobs
+```
+
+`update` takes only `outdated` and `unlocked` paths and refuses the whole call otherwise.
+For a workflow it takes the content from the plugin and the pins from the repo: every action
+the repo already pins keeps the repo's ref and comment, an action new to the repo gets the
+plugin's pin. An update never downgrades a pin, and the repo's Dependabot keeps owning them.
+`append-jobs` appends each missing job's row (renumbered, Last run `-`) and its open
+question; existing rows, the run history and local edits stay byte-identical. List the
+re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
+
+**Report** everything else in `maintenance/reports/<date>-asset-drift.md`: per `adapted` or
+`unknown` copy the `diff -u` of the copy against `${CLAUDE_PLUGIN_ROOT}/<source>`, and a
+recommendation - keep the adaptation (then say what the plugin should learn from it), or
+take the plugin's version by hand in a normal PR. `changed-job` and `changed-question` are
+reported the same way; the local catalog wins until someone decides otherwise.
+
+**Do not:** overwrite an `adapted` or `unknown` copy, edit the lock by hand, or touch the
+files the prek-hooks skill owns (`.pre-commit-config.yaml`, `scripts/hooks/`, `test/bats/`);
+a hook config drifts through `prek update`, not through this job.
+
+**Known limit (v1):** the lock knows only the hash of the copy it wrote, not the plugin's
+history. A copy from before the lock therefore reads as `unknown` unless it equals the
+current plugin (pins aside), and ends in the report, never in an overwrite.

@@ -3,7 +3,7 @@ name: maintenance-run
 description: >-
   Runs exactly ONE due maintenance job from the MAINTENANCE.md catalog in a repo and delivers
   the result as a report or a small PR on a maintenance branch. Picks the job by relative
-  overdueness, keeps the diff under 300 lines, and never changes behavior. Sets up
+  overdueness, keeps the diff under 300 lines, and never changes the repo's own behavior. Sets up
   MAINTENANCE.md, the scanner, and the CI gate if the repo does not have them yet.
   Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
   "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
@@ -25,7 +25,7 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 |---|---|---|
 | CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr (via the repo's .lintr), zizmor, uv audit, Python EOL |
 | CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), vulture, grep candidates |
+| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), vulture, grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
 If someone asks to add a job that a tool answers conclusively: decline and propose the
@@ -75,14 +75,20 @@ Copy the catalog, the scanner with its helper scripts, and the CI gates the repo
 The asset list, with each asset's target path and the repo facts it applies to (CI system,
 `DESCRIPTION`, `pyproject.toml`, `requirements.txt`, `uv.lock`, `.python-version`), lives in
 one place: the plugin's `maintenance-assets.py`. Pass the repo's CI system, `github` (GitHub
-Actions), `azure` (Azure Pipelines) or `none`, and check the dry run first:
+Actions), `azure` (Azure Pipelines) or `none`, and the installed plugin's commit, and check
+the dry run first:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github --dry-run
-python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github \
+  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")" --dry-run
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github \
+  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")"
 ```
 
-It never overwrites an existing file: a gate the repo already has is printed as `kept`.
+It never overwrites an existing file: a gate the repo already has is printed as `kept`. It
+records each copy in `maintenance/assets.lock` (path, source, plugin commit, SHA-256; for
+the CI workflows pin-normalized, since the repo's Dependabot owns the action pins), which
+the `asset-drift` job compares against later plugin versions; commit the lock with the copies.
 Git hooks are not in that list; the prek-hooks skill writes them:
 
 - Git hooks -> skip if the repo already has `.pre-commit-config.yaml` or `prek.toml`, or if
@@ -158,7 +164,8 @@ From the job table in MAINTENANCE.md:
 score = (today - last_run) / cooldown_days
 ```
 
-- `last_run = -` -> score is infinite.
+- `last_run = -` -> score is infinite. A job the repo's table has no row for (`asset-drift`
+  in a catalog from before it existed) counts as `-`.
 - Highest score wins, ties go to catalog order.
 - Score < 1 -> not due.
 - Skip jobs with an open maintenance PR, from the precondition 4 check. They count as
@@ -179,6 +186,10 @@ If the job has a scanner, run it first and do NOT search yourself:
 scripts/maintenance-scan.sh <job>
 ```
 
+`asset-drift` is the exception: its scanner compares the repo's copies with the installed
+plugin, so it runs from the plugin:
+`python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" check --ci <github|azure|none>`.
+
 ## Step 3 - Diff budget
 
 A diff over 300 lines is not delivered. Implement the most valuable subset and put the rest
@@ -186,8 +197,8 @@ under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so 
 get merged.
 
 The budget applies to maintenance jobs. The bootstrap PR is exempt for vendored files copied
-unchanged from `assets/` or by setup-hooks.sh (`scripts/hooks/check-file-tokens.sh`);
-repo-specific edits inside the PR still count.
+unchanged from `assets/` or by setup-hooks.sh (`scripts/hooks/check-file-tokens.sh`), and
+for `maintenance/assets.lock`; repo-specific edits inside the PR still count.
 
 ## Step 4 - Verify behavior
 
@@ -258,7 +269,7 @@ Next job:  <name> (due from <date>)
 ## What this skill does not do
 
 - Several jobs per run.
-- Change behavior to fix a finding.
+- Change the repo's own behavior to fix a finding.
 - Report findings without evidence.
 - Fix a report finding in the same run. It becomes an issue (step 5b).
 - Rebuild scanners that already run in the CI gate.
