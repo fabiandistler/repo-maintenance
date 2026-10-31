@@ -8,6 +8,7 @@ Run: python3 -m unittest tests/test_r_advisories.py
 
 from __future__ import annotations
 
+import email.message
 import importlib.util
 import json
 import sys
@@ -25,6 +26,7 @@ SCRIPT = (
     / "plugins/repo-maintenance/assets/maintenance-r-advisories.py"
 )
 spec = importlib.util.spec_from_file_location("r_advisories", SCRIPT)
+assert spec is not None and spec.loader is not None
 adv_mod = importlib.util.module_from_spec(spec)
 sys.modules["r_advisories"] = adv_mod  # dataclasses resolve the module by name
 spec.loader.exec_module(adv_mod)
@@ -190,7 +192,11 @@ class Main(unittest.TestCase):
             desc.write_text("Package: p\nImports: readxl\n", encoding="utf-8")
             out, err = StringIO(), StringIO()
             blocked = urllib.error.HTTPError(
-                adv_mod.OSV_CRAN_DUMP_URL, 403, "Forbidden", {}, None
+                adv_mod.OSV_CRAN_DUMP_URL,
+                403,
+                "Forbidden",
+                email.message.Message(),
+                None,
             )
             with (
                 mock.patch.object(

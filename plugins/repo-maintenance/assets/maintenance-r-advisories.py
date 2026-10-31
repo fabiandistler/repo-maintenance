@@ -57,6 +57,7 @@ CONSTRAINT_RE = re.compile(r"(>=|<=|==|!=|>|<)\s*(\S+)")
 # DESCRIPTION parsing lives in the new-dependency check; the bootstrap vendors both.
 _NEW_DEPS = Path(__file__).with_name("maintenance-new-deps.py")
 _spec = importlib.util.spec_from_file_location("maintenance_new_deps", _NEW_DEPS)
+assert _spec is not None and _spec.loader is not None  # a .py path always has one
 new_deps = importlib.util.module_from_spec(_spec)
 sys.modules["maintenance_new_deps"] = new_deps  # dataclasses resolve the module by name
 _spec.loader.exec_module(new_deps)
@@ -251,7 +252,9 @@ def describe(m: Match) -> str:
     if None in m.fixed:
         fix = "no fixed version for an admitted range"
     else:
-        latest = max(m.fixed, key=lambda f: parse_version(f, "fixed"))
+        # Narrows the type only: the branch above already ruled out None.
+        fixed = (f for f in m.fixed if f is not None)
+        latest = max(fixed, key=lambda f: parse_version(f, "fixed"))
         fix = f"raise the lower bound: {dep.package} (>= {latest})"
     return (
         f"FLAG         {head}\n  affected: {affected} - DESCRIPTION admits them; {fix}"

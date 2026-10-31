@@ -19,6 +19,7 @@ SCRIPT = (
     / "plugins/repo-maintenance/assets/maintenance-python-eol.py"
 )
 spec = importlib.util.spec_from_file_location("python_eol", SCRIPT)
+assert spec is not None and spec.loader is not None
 eol_mod = importlib.util.module_from_spec(spec)
 sys.modules["python_eol"] = eol_mod  # dataclasses resolve the module by name
 spec.loader.exec_module(eol_mod)
