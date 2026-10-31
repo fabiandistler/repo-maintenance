@@ -140,6 +140,7 @@ plugins/repo-maintenance/
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh and the hook fragments it assembles
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
+  assets/maintenance-assets.py               the bootstrap's asset list and copy; runs from the plugin, never copied
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol

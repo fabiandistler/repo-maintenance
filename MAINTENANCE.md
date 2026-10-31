@@ -56,10 +56,11 @@ Captured before the run and reproduced identically afterwards:
 scripts/maintenance-baseline.sh
 ```
 
-Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py` and
-`maintenance-r-advisories.py`, zizmor and actionlint on the shipped gates, the two manifests as
-JSON, the unittests `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`,
-`tests/test_gate_template.py` and `tests/test_r_advisories.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
+Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
+`maintenance-r-advisories.py` and `maintenance-assets.py`, zizmor and actionlint on the shipped
+gates, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
+`tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py`
+and `tests/test_assets.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. The `baseline` job in
 `maintenance-gate` runs the same script on every PR. Record the summary line
@@ -117,7 +118,7 @@ The catalog-relevant analogues in this repository are:
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh`, `maintenance-new-deps.py` and `maintenance-r-advisories.py` paths that turn a failure into an empty result |
-| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_template.py` and `tests/test_r_advisories.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
+| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py` and `tests/test_assets.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 

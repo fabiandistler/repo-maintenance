@@ -71,34 +71,20 @@ gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" \
 Branch `maintenance/init-<YYYY-MM-DD>`, one PR, then stop. Catalog setup is not a maintenance run.
 Open it with the PR command from step 5.
 
+Copy the catalog, the scanner with its helper scripts, and the CI gates the repo is missing.
+The asset list, with each asset's target path and the repo facts it applies to (CI system,
+`DESCRIPTION`, `pyproject.toml`, `requirements.txt`, `uv.lock`, `.python-version`), lives in
+one place: the plugin's `maintenance-assets.py`. Pass the repo's CI system, `github` (GitHub
+Actions), `azure` (Azure Pipelines) or `none`, and check the dry run first:
+
 ```bash
-cp "${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md" ./MAINTENANCE.md
-mkdir -p scripts && cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-scan.sh" scripts/
-chmod +x scripts/maintenance-scan.sh
-# With GitHub Actions and pyproject.toml / requirements.txt, and always with DESCRIPTION
-# (maintenance-r-advisories.py imports it):
-cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-new-deps.py" scripts/
-chmod +x scripts/maintenance-new-deps.py
-# Only with DESCRIPTION (deps-audit: OSV CRAN advisories):
-cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-r-advisories.py" scripts/
-chmod +x scripts/maintenance-r-advisories.py
-# Only with GitHub Actions and pyproject.toml / .python-version:
-cp "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-python-eol.py" scripts/
-chmod +x scripts/maintenance-python-eol.py
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github --dry-run
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github
 ```
 
-Add the CI gate, but only what is missing - never overwrite existing gates:
+It never overwrites an existing file: a gate the repo already has is printed as `kept`.
+Git hooks are not in that list; the prek-hooks skill writes them:
 
-- GitHub Actions -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-maintenance-gate.yml` to `.github/workflows/maintenance-gate.yml`
-- GitHub Actions + `uv.lock` -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-deps-audit.yml` to
-  `.github/workflows/maintenance-deps-audit.yml`
-- GitHub Actions + `pyproject.toml` / `requirements.txt` / `DESCRIPTION` ->
-  `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-new-deps.yml` to
-  `.github/workflows/maintenance-new-deps.yml` (needs `scripts/maintenance-new-deps.py`)
-- GitHub Actions + `pyproject.toml` / `.python-version` ->
-  `${CLAUDE_PLUGIN_ROOT}/assets/ci/github-python-eol.yml` to
-  `.github/workflows/maintenance-python-eol.yml` (needs `scripts/maintenance-python-eol.py`)
-- Azure Pipelines -> `${CLAUDE_PLUGIN_ROOT}/assets/ci/azure-maintenance-gate.yml` to the repo root
 - Git hooks -> skip if the repo already has `.pre-commit-config.yaml` or `prek.toml`, or if
   the user sets up hooks via the standalone prek-hooks skill in a separate PR (bootstrap and
   standalone run would otherwise fight over one hook config). List the skip reason in the PR
