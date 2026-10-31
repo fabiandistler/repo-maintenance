@@ -2,7 +2,7 @@
 
 Maintenance runs for R and Python repos. Each run of `/maintenance-run` executes exactly
 one due job from the `MAINTENANCE.md` catalog in the target repo and opens one pull request
-on `maintenance/<job>-<YYYY-MM-DD>`, containing either a small change or a report.
+on `maintenance/<job>-<YYYY-MM-DD>`, containing a small change, a report, or both.
 Report findings that call for a change are filed as one issue each, so they do not stay
 buried in the report.
 

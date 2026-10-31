@@ -83,7 +83,8 @@ Prove it by **running** the examples, not by reading them. In R:
 `devtools::run_examples()`, build the vignettes. In Python: doctest or run the code blocks.
 
 **Only docs are touched, never code.** A code fix to rescue the docs is a behavior change -
-the finding then goes into the report instead of the PR.
+the finding then goes into `maintenance/reports/<YYYY-MM-DD>-doc-drift.md` in the same PR,
+not into the diff, and SKILL.md step 5b files it as an issue.
 
 ---
 
@@ -107,9 +108,13 @@ Prove each candidate individually before removing it:
 - `git log -S<name>` - recently added probably means intentional, do not remove
 - dynamic calls: `do.call`, `getExportedValue`, `match.fun`, `getattr`, registry patterns
 
-No evidence, no removal. Put the evidence for each removal in the PR description.
+No evidence, no removal. Put the evidence for each removal in the PR description. A finding
+this PR may not fix because the fix would change behavior goes into
+`maintenance/reports/<YYYY-MM-DD>-dead-exports.md` in the same PR; SKILL.md step 5b files it.
 
-**Abort:** no test suite or red baseline -> report instead of PR.
+**Abort:** no test suite or red baseline -> no removal. The candidates and their evidence go
+into `maintenance/reports/<YYYY-MM-DD>-dead-exports.md` as a report PR, and step 5b files an
+issue for each removal the evidence supports.
 
 ---
 
@@ -147,7 +152,9 @@ Replace only the source of nondeterminism:
 - network -> `httptest2`/`vcr`, `responses`/`respx`, local fixture
 
 **Assertions stay unchanged.** A test that checks something different afterwards is not a fix
-but a new test - and does not belong in this PR.
+but a new test - and does not belong in this PR. A flaky test that needs such a change goes
+into `maintenance/reports/<YYYY-MM-DD>-test-flakiness.md` in the same PR; SKILL.md step 5b
+files it.
 
 ---
 

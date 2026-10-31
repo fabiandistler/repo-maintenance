@@ -230,7 +230,8 @@ The printed URL is the `PR:` line in step 6.
 
 Contents:
 
-1. The change, or the report under `maintenance/reports/<YYYY-MM-DD>-<job>.md`
+1. The change, the report under `maintenance/reports/<YYYY-MM-DD>-<job>.md`, or both: a
+   change job writes each finding it may not fix in this PR into that report (step 5b)
 2. Update of MAINTENANCE.md: the job's `Last run`, the status block, a row in the run history
 
 No commit to the default branch. The cooldown only starts when the PR is merged - on purpose;
@@ -255,7 +256,11 @@ is" or "no fix needed" get none.
 - Then update the PR description: one line per finding with its issue number, the matching
   existing issue, or *Not filed*.
 
-Change jobs do not file issues: their findings are in the diff.
+Change jobs file no issue for what their diff fixes. A finding a change job may not fix in
+its PR, because the fix would change behavior, goes into
+`maintenance/reports/<YYYY-MM-DD>-<job>.md` in the same PR and is filed like any report
+finding. So is each finding of a change job that delivers a report instead of a change: an
+abort from `references/jobs.md`, or a change discarded in step 4.
 
 ## Step 6 - Report completion
 
