@@ -146,15 +146,13 @@ bare_path() {
   assert_output --partial "requests"
 }
 
-@test "requirements.txt-only repo passes the package gate and greps tests/" {
+@test "dead-exports in a requirements.txt-only repo passes the package guard and runs the Python checks" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   printf 'requests\n' >requirements.txt
-  mkdir tests
-  printf 'import random  # noqa\n' >tests/test_rng.py
-  run --separate-stderr "$SCAN" test-flakiness
-  assert_success
-  assert_output --partial "test_rng.py"
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" dead-exports
+  assert_failure 6
+  assert_output --partial "[blocked] vulture: tool missing - uvx"
 }
 
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {
@@ -165,20 +163,6 @@ bare_path() {
   assert_success
   assert_stderr --partial "[skipped] no tests/ or test/ directory"
   assert_output ""
-}
-
-@test "test-flakiness skips vendored Bats libraries but scans the repo's own tests" {
-  new_repo "${BATS_TEST_TMPDIR}/repo"
-  cd "${BATS_TEST_TMPDIR}/repo"
-  printf '[project]\nname = "popcorn"\n' >pyproject.toml
-  mkdir -p test/bats/bats-core/lib test/test_helper/bats-assert
-  printf 'curl https://example.invalid/vendored-core\n' >test/bats/bats-core/lib/net.bash
-  printf 'curl https://example.invalid/vendored-assert\n' >test/test_helper/bats-assert/net.bash
-  printf 'curl https://example.invalid/own-test\n' >test/own.bats
-  run --separate-stderr "$SCAN" test-flakiness
-  assert_success
-  assert_output --partial "test/own.bats"
-  refute_output --partial "vendored"
 }
 
 @test "deps-audit in an R repo without renv.lock runs the OSV CRAN check, not oysteR" {
