@@ -20,7 +20,8 @@ For every job: a finding without evidence is not reported.
   --outdated`, and `uv audit` locally (uv projects without the workflow) or
   `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
   an affected version, not that one is installed; the fix it names (raise the lower bound)
-  goes into the report.
+  goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
+  prints `[skipped]` for the package audit and only checks for Renovate or Dependabot.
 
 What a tool decides conclusively (is package X in version Y affected) does not belong in this
 job. Add per finding:
@@ -103,7 +104,8 @@ Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
 linter can judge, because their use lies outside the file.
 
 `scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
-references in tests/, vignettes/, inst/, demo/).
+references in tests/, vignettes/, inst/, demo/). Without `DESCRIPTION`, `pyproject.toml` or
+`requirements.txt` it exits 3: no tooling coverage, not "nothing found".
 
 Prove each candidate individually before removing it:
 
@@ -149,7 +151,8 @@ Report with file/line, impact when it fails, proposal.
 **Open question:** Is this time, randomness, or network dependency in the test intentional?
 
 `scripts/maintenance-scan.sh test-flakiness` lists candidates via grep (Sys.time, sample
-without set.seed, sleep, real HTTP calls) plus a cross-check for seeds that are set.
+without set.seed, sleep, real HTTP calls) plus a cross-check for seeds that are set. It needs
+no `DESCRIPTION` or `pyproject.toml`, so it also covers shell-only repos.
 
 Replace only the source of nondeterminism:
 
