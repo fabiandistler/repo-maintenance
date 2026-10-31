@@ -10,9 +10,11 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
@@ -146,18 +148,67 @@ class Run(unittest.TestCase):
         self.assertIn("still admits Python 3.10", out)
 
     def test_table_without_eol_entries_fails_block_mode(self):
+        # Exit 3 (environment), not 6: the table arrived, re-running will not help.
         self.write_pyproject(">=3.10")
         empty = self.root / "empty.json"
         empty.write_text(json.dumps({"result": {"releases": []}}), encoding="utf-8")
         code, out = self.run_script("block", str(empty))
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 3)
         self.assertIn("Nothing was checked", out)
 
     def test_unreadable_table_fails_block_mode_only(self):
+        # A local --eol-data is not a data source the environment failed to reach.
         self.write_pyproject(">=3.10")
         missing = str(self.root / "missing.json")
-        self.assertEqual(self.run_script("block", missing)[0], 2)
+        code, out = self.run_script("block", missing)
+        self.assertEqual(code, 3)
+        self.assertIn("FileNotFoundError", out)
         self.assertEqual(self.run_script("report", missing)[0], 0)
+
+    def run_download(self, mode: str, urlopen: mock.Mock) -> tuple[int, str]:
+        """main() without --eol-data, the download replaced by `urlopen`."""
+        self.write_pyproject(">=3.10")
+        out = StringIO()
+        with (
+            mock.patch.object(eol_mod.urllib.request, "urlopen", urlopen),
+            redirect_stdout(out),
+        ):
+            code = eol_mod.main(["--mode", mode, "--root", str(self.root)])
+        return code, out.getvalue()
+
+    def test_unreachable_table_blocks_in_block_mode_only(self):
+        dns = urllib.error.URLError(OSError(-2, "Name or service not known"))
+        code, out = self.run_download("block", mock.Mock(side_effect=dns))
+        self.assertEqual(code, 6)
+        self.assertIn(
+            "::error::maintenance-python-eol: endoflife.date unreachable", out
+        )
+        self.assertIn("Nothing was checked", out)
+        code, out = self.run_download("report", mock.Mock(side_effect=dns))
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::", out)
+
+    def test_connection_cut_while_reading_blocks(self):
+        cut = mock.MagicMock()
+        incomplete = eol_mod.http.client.IncompleteRead(b"")
+        cut.__enter__.return_value.read.side_effect = incomplete
+        code, out = self.run_download("block", mock.Mock(return_value=cut))
+        self.assertEqual(code, 6)
+        self.assertIn("IncompleteRead", out)
+
+    def test_downloaded_table_in_unknown_format_is_unreadable_not_blocked(self):
+        changed = mock.MagicMock()
+        changed.__enter__.return_value.read.return_value = b'{"releases": []}'
+        code, out = self.run_download("block", mock.Mock(return_value=changed))
+        self.assertEqual(code, 3)
+        self.assertIn("EOL table not read (KeyError", out)
+
+    def test_docstring_points_to_the_plugin_wide_table(self):
+        assert eol_mod.__doc__ is not None  # narrows str | None for ty
+        self.assertIn(
+            'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md',
+            eol_mod.__doc__,
+        )
 
 
 if __name__ == "__main__":

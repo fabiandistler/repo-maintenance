@@ -26,6 +26,7 @@ write_bytes() {
   run "$CHECK" --help
   assert_success
   assert_output --partial "5000 tokens"
+  assert_output --partial 'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md'
 }
 
 @test "no files: exit 0" {

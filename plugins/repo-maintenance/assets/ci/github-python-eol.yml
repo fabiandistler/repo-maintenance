@@ -10,8 +10,9 @@
 # Separate from maintenance-gate on purpose: a paths filter there would also switch off
 # gitleaks, ruff and zizmor for every other PR.
 #
-# Block mode fails with exit 2 when endoflife.date is unreachable: a gate that checked
-# nothing must not pass. Re-run the job.
+# Block mode fails with exit 6 when endoflife.date is unreachable: a gate that checked
+# nothing must not pass. Re-run the job. Exit 3 means the table arrived but could not be
+# read (format change); re-running does not help.
 #
 # Needs scripts/maintenance-python-eol.py (copied by the bootstrap run).
 #

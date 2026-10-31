@@ -29,7 +29,9 @@ linguist-vendored in .gitattributes, and files with "@generated" or
 "DO NOT EDIT" in their first five lines are skipped.
 Exit codes:
   0  every FILE is within the limit or skipped
-  1  at least one FILE is over the limit
+  1  at least one FILE is over the limit (a finding: the commit is blocked)
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
+(repo fabiandistler/repo-maintenance).
 EOF
 }
 
