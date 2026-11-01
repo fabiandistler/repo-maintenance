@@ -136,6 +136,20 @@ last command must print nothing. If it prints a line, the fix changed more than 
 undo it with `git checkout -- .github/workflows/` and list the tag refs in the PR description
 instead.
 
+Only after that check, fix zizmor's `artipacked` finding (the check above reverts every
+workflow change that is not a `uses:` line, so running this first would cost the pins):
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/fix-artipacked.sh"
+```
+
+It sets `persist-credentials: false` on each `actions/checkout` step, so the token checkout
+leaves in `.git/config` cannot leak through an uploaded artifact. A job whose later steps use
+those credentials (`git push` and other remote git commands, a commit or push action,
+`pkgdown::deploy_to_branch`) keeps its checkout as it is; copy the script's `Kept:` lines into
+the PR description for the owner. The r-lib pkgdown template's deploy action pushes with its
+own token, so its checkout is fixed. Exit 5 means there was nothing to change.
+
 Then run zizmor as the gate does and list its findings in the PR description. Its online audits
 need the token too:
 
@@ -153,9 +167,10 @@ uvx "zizmor@${v}" --offline --persona=regular --min-severity=medium .
 ```
 
 An `unpinned-uses` finding that is left names a ref the fix could not resolve, such as a tag
-that does not exist: list it as not pinned, with that reason, and leave the ref as it is. The
-fixes for the other findings (`artipacked`, `excessive-permissions`, `template-injection`, ...)
-change what the workflow does; they are for the repo owner, not for the bootstrap PR.
+that does not exist: list it as not pinned, with that reason, and leave the ref as it is. An
+`artipacked` finding that is left is a checkout the script kept: list it with its reason. The
+fixes for the other findings (`excessive-permissions`, `template-injection`, ...) change what
+the workflow does; they are for the repo owner, not for the bootstrap PR.
 
 The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
 `--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
