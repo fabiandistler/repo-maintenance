@@ -143,9 +143,10 @@ need the token too:
 GH_TOKEN="$(gh auth token)" uvx "zizmor@${v}" --persona=regular --min-severity=medium .
 ```
 
-Without a token, or behind the session proxy, the online audits fail with HTTP 401 and zizmor
-aborts with no findings. Then run with `--offline` and note in the PR description that
-online audits were skipped locally; the CI gate runs them with the workflow token.
+Without a token, zizmor runs offline and says so in a WARN line ("running in offline mode");
+behind the session proxy, the online audits fail with HTTP 401 and zizmor aborts with no
+findings. In either case, run with `--offline` and note in the PR description that online
+audits were skipped locally; the CI gate runs them with the workflow token.
 
 ```bash
 uvx "zizmor@${v}" --offline --persona=regular --min-severity=medium .
