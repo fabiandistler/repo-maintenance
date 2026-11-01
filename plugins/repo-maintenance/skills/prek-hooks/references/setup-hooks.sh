@@ -312,8 +312,9 @@ if [[ $has_shell -eq 1 ]]; then
       cat >"$bats_first_test" <<EOF
 #!/usr/bin/env bats
 # First test, written by setup-hooks.sh: a --help smoke test. Committed,
-# executable shell scripts need Bats tests (templates and hooks are exempt,
-# marked with a \`# bats-exempt: <reason>\` comment); extend this file.
+# executable shell scripts need Bats tests (templates, hooks and vendored
+# copies are exempt, marked with a \`# bats-exempt: <reason>\` comment that
+# for a vendored copy names its upstream tests); extend this file.
 
 setup() {
   load bats/bats-support/load
@@ -331,9 +332,10 @@ EOF
 #!/usr/bin/env bats
 # Placeholder, written by setup-hooks.sh because no committed, executable
 # shell script with a --help case was found.
-# TODO: committed, executable shell scripts need Bats tests (templates and
-# hooks are exempt, marked with a `# bats-exempt: <reason>` comment). Replace
-# this placeholder with real tests.
+# TODO: committed, executable shell scripts need Bats tests (templates,
+# hooks and vendored copies are exempt, marked with a `# bats-exempt: <reason>`
+# comment that for a vendored copy names its upstream tests). Replace this
+# placeholder with real tests.
 
 @test "placeholder: replace with tests for this repo's executable scripts" {
   skip "TODO: write Bats tests for the committed, executable scripts"
