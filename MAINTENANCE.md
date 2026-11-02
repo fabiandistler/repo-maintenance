@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-10-31 |
-| Last job | `dead-exports` (PR pending merge) |
-| Next due job | `asset-drift` (never run: last run `-`, score infinite, due now) |
-| Baseline status | green, 2026-10-31, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
+| Last run | 2026-11-02 |
+| Last job | `asset-drift` (PR pending merge) |
+| Next due job | `deps-audit` (last run 2026-10-25, 7d cooldown, due since 2026-11-01) |
+| Baseline status | green, 2026-11-02, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -86,7 +86,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 | 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
 | 6 | `perf-quickwins` | no | Report | 30d | 2026-10-28 |
 | 7 | `semantic-duplication` | no | Report | 30d | 2026-10-30 |
-| 8 | `asset-drift` | yes | PR or report | 30d | - |
+| 8 | `asset-drift` | yes | PR or report | 30d | 2026-11-02 |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -154,6 +154,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-30 | `semantic-duplication` | report (0 findings) | maintenance/semantic-duplication-2026-10-30 |
 | 2026-10-31 | `doc-drift` | PR (5 doc fixes) | maintenance/doc-drift-2026-10-31 |
 | 2026-10-31 | `dead-exports` | report (0 findings) | maintenance/dead-exports-2026-10-31 |
+| 2026-11-02 | `asset-drift` | report (2 findings) | maintenance/asset-drift-2026-11-02 |
 
 ## Sunset condition
 
