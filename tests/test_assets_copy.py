@@ -1,0 +1,209 @@
+"""Offline tests for maintenance-assets.py: the asset list, the bootstrap `copy`, and --help.
+
+Run: python3 -m unittest tests/test_assets_copy.py
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.asset_support import (
+    GATE,
+    LOCK_HEADER,
+    NOT_COPIED,
+    PLUGIN,
+    ROOT,
+    SCANNER,
+    SHA,
+    SKILL,
+    TempRepo,
+    asset_list,
+    cli_docstring,
+    run_script,
+    sha256,
+)
+
+
+class AssetList(unittest.TestCase):
+    def test_every_file_under_assets_is_listed_or_excluded(self):
+        listed = {a.source for a in (asset_list.CATALOG, *asset_list.ASSETS)}
+        shipped = {
+            p.relative_to(PLUGIN).as_posix()
+            for p in (PLUGIN / "assets").rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
+        }
+        not_copied = {
+            path
+            for path in shipped
+            if any(
+                path == key or (key.endswith("/") and path.startswith(key))
+                for key in NOT_COPIED
+            )
+        }
+        self.assertEqual(shipped - listed - not_copied, set())
+        self.assertEqual(listed - shipped, set())
+
+    def test_targets_are_unique(self):
+        targets = [a.target for a in (asset_list.CATALOG, *asset_list.ASSETS)]
+        self.assertEqual(len(targets), len(set(targets)))
+
+    def test_skill_names_no_asset_but_the_script(self):
+        # The asset list lives only in maintenance-assets.py.
+        named = set(
+            re.findall(r"assets/[\w./-]+\.(?:sh|py|yml|md)", SKILL.read_text("utf-8"))
+        )
+        self.assertEqual(named, {"assets/maintenance-assets.py"})
+
+
+class Copy(TempRepo):
+    def test_github_python_repo(self):
+        self.touch("pyproject.toml")
+        out = self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
+        copied = {
+            SCANNER,
+            "scripts/maintenance-new-deps.py",
+            "scripts/maintenance-python-eol.py",
+            GATE,
+            ".github/workflows/maintenance-new-deps.yml",
+            ".github/workflows/maintenance-python-eol.yml",
+        }
+        self.assertEqual(
+            self.files(),
+            {"pyproject.toml", "MAINTENANCE.md", "maintenance/assets.lock", *copied},
+        )
+        scanner = self.repo / SCANNER
+        self.assertEqual(
+            scanner.read_bytes(), (PLUGIN / "assets/maintenance-scan.sh").read_bytes()
+        )
+        self.assertEqual(scanner.stat().st_mode & 0o777, 0o755)
+        self.assertIn(f"copied  {GATE}", out)
+        # One lock row per copied asset, the catalog excluded, sorted by path.
+        lock = (
+            (self.repo / "maintenance/assets.lock")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        self.assertEqual(lock[0] + "\n", LOCK_HEADER)
+        self.assertEqual([row.split("\t")[0] for row in lock[1:]], sorted(copied))
+        self.assertEqual(
+            self.lock_rows()[SCANNER],
+            [SCANNER, "assets/maintenance-scan.sh", SHA, sha256(scanner.read_bytes())],
+        )
+
+    def test_uv_project_gets_the_deps_audit_workflow(self):
+        self.touch("pyproject.toml", "uv.lock")
+        self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
+        self.assertIn(".github/workflows/maintenance-deps-audit.yml", self.files())
+
+    def test_r_package_without_ci(self):
+        self.touch("DESCRIPTION")
+        self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
+        self.assertEqual(
+            self.files(),
+            {
+                "DESCRIPTION",
+                "MAINTENANCE.md",
+                "maintenance/assets.lock",
+                SCANNER,
+                "scripts/maintenance-new-deps.py",
+                "scripts/maintenance-r-advisories.py",
+            },
+        )
+
+    def test_azure_gate_goes_to_the_repo_root(self):
+        self.run_ok("copy", "--ci", "azure", "--plugin-sha", SHA)
+        self.assertIn("azure-maintenance-gate.yml", self.files())
+
+    def test_an_existing_gate_is_kept_and_not_locked(self):
+        gate = self.repo / GATE
+        gate.parent.mkdir(parents=True)
+        gate.write_text("name: own gate\n", encoding="utf-8")
+        out = self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
+        self.assertEqual(gate.read_text(encoding="utf-8"), "name: own gate\n")
+        self.assertIn(f"kept    {GATE} (exists", out)
+        self.assertNotIn(GATE, self.lock_rows())
+
+    def test_a_symlinked_target_file_is_skipped(self):
+        (self.repo / "scripts").mkdir()
+        (self.repo / "own-scan.sh").write_text("echo own\n", encoding="utf-8")
+        link = self.repo / SCANNER
+        link.symlink_to("../own-scan.sh")
+        out = self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(
+            (self.repo / "own-scan.sh").read_text(encoding="utf-8"), "echo own\n"
+        )
+        self.assertIn(f"kept    {SCANNER} (symlink", out)
+        self.assertNotIn(SCANNER, self.lock_rows())
+
+    def test_a_symlinked_parent_outside_the_repo_is_refused(self):
+        # Shallow (scripts/) and nested (.github/ above .github/workflows/) ancestors, and
+        # the directory of the lock.
+        for linked, target in (
+            ("scripts", SCANNER),
+            (".github", GATE),
+            ("maintenance", "maintenance/assets.lock"),
+        ):
+            with self.subTest(linked=linked), tempfile.TemporaryDirectory() as outside:
+                repo = Path(outside) / "repo"
+                elsewhere = Path(outside) / "elsewhere"
+                elsewhere.mkdir()
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                (repo / linked).symlink_to(elsewhere)
+                proc = run_script(repo, "copy", "--ci", "github", "--plugin-sha", SHA)
+                self.assertEqual(proc.returncode, 4)
+                self.assertIn(
+                    f"{target}: parent directory {linked} is a symlink", proc.stderr
+                )
+                self.assertEqual(list(elsewhere.iterdir()), [])
+                self.assertFalse(
+                    (repo / "MAINTENANCE.md").exists(), "nothing is written"
+                )
+
+    def test_dry_run_writes_nothing(self):
+        out = self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA, "--dry-run")
+        self.assertEqual(self.files(), set())
+        self.assertIn("would copy MAINTENANCE.md", out)
+
+    def test_usage_errors_exit_2(self):
+        for args in (("copy", "--plugin-sha", SHA), ("copy", "--ci", "none")):
+            with self.subTest(args=args):
+                self.assertEqual(run_script(self.repo, *args).returncode, 2)
+
+    def test_a_plugin_sha_that_is_no_commit_is_a_usage_error(self):
+        # A --plugin-dir checkout has no commit as its directory name.
+        proc = run_script(
+            self.repo, "copy", "--ci", "none", "--plugin-sha", "repo-maintenance"
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--plugin-sha: expected the plugin's commit", proc.stderr)
+        self.assertNotIn("repo-maintenance", proc.stderr.split("--plugin-sha:")[1])
+        self.assertEqual(self.files(), set())
+
+    def test_outside_a_git_repo_exits_3(self):
+        with tempfile.TemporaryDirectory() as bare:
+            proc = run_script(Path(bare), "copy", "--ci", "none", "--plugin-sha", SHA)
+        self.assertEqual(proc.returncode, 3)
+        self.assertIn("Not inside a Git repository", proc.stderr)
+
+
+class Help(unittest.TestCase):
+    def test_help_is_short_and_names_the_exit_codes(self):
+        proc = run_script(ROOT, "--help")
+        self.assertEqual(proc.returncode, 0)
+        self.assertLess(len(proc.stdout.splitlines()), 25)
+        self.assertIn("Exit codes:", proc.stdout)
+
+    def test_docstring_points_to_the_plugin_wide_exit_code_table(self):
+        self.assertIn(
+            'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md',
+            cli_docstring(),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

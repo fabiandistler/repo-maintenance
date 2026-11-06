@@ -33,7 +33,7 @@ setup() {
 # stub Bats submodule files, and uv, uvx, git and python3 stubs on PATH that
 # log their arguments to $TOOL_LOG and succeed.
 fake_checkout() {
-  cd "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return
   mkdir -p test/bats/bats-core/bin test/bats/bats-support test/bats/bats-assert stub-bin
   touch test/bats/bats-core/bin/bats test/bats/bats-support/load.bash test/bats/bats-assert/load.bash
   TOOL_LOG="$BATS_TEST_TMPDIR/tools.log"
@@ -95,4 +95,14 @@ EOF2
   assert_success
   run grep "zizmor@" "$TOOL_LOG"
   assert_output --partial " .github/workflows/ .github/dependabot.yml"
+}
+
+@test "the gate's hooks job takes prek's version from this script, not a second pin (#98)" {
+  local gate="${REPO_ROOT}/.github/workflows/maintenance-gate.yml"
+  run grep -E 'prek@[0-9]' "$gate"
+  assert_failure
+  run grep -F "sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh" "$gate"
+  assert_success
+  run grep -E '^PREK=[0-9]' "$BASELINE"
+  assert_success
 }
