@@ -37,7 +37,12 @@ class AssetList(unittest.TestCase):
             if p.is_file() and "__pycache__" not in p.parts
         }
         not_copied = {
-            path for path in shipped if any(path == key or (key.endswith("/") and path.startswith(key)) for key in NOT_COPIED)
+            path
+            for path in shipped
+            if any(
+                path == key or (key.endswith("/") and path.startswith(key))
+                for key in NOT_COPIED
+            )
         }
         self.assertEqual(shipped - listed - not_copied, set())
         self.assertEqual(listed - shipped, set())
@@ -48,7 +53,9 @@ class AssetList(unittest.TestCase):
 
     def test_skill_names_no_asset_but_the_script(self):
         # The asset list lives only in maintenance-assets.py.
-        named = set(re.findall(r"assets/[\w./-]+\.(?:sh|py|yml|md)", SKILL.read_text("utf-8")))
+        named = set(
+            re.findall(r"assets/[\w./-]+\.(?:sh|py|yml|md)", SKILL.read_text("utf-8"))
+        )
         self.assertEqual(named, {"assets/maintenance-assets.py"})
 
 
@@ -69,11 +76,17 @@ class Copy(TempRepo):
             {"pyproject.toml", "MAINTENANCE.md", "maintenance/assets.lock", *copied},
         )
         scanner = self.repo / SCANNER
-        self.assertEqual(scanner.read_bytes(), (PLUGIN / "assets/maintenance-scan.sh").read_bytes())
+        self.assertEqual(
+            scanner.read_bytes(), (PLUGIN / "assets/maintenance-scan.sh").read_bytes()
+        )
         self.assertEqual(scanner.stat().st_mode & 0o777, 0o755)
         self.assertIn(f"copied  {GATE}", out)
         # One lock row per copied asset, the catalog excluded, sorted by path.
-        lock = (self.repo / "maintenance/assets.lock").read_text(encoding="utf-8").splitlines()
+        lock = (
+            (self.repo / "maintenance/assets.lock")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
         self.assertEqual(lock[0] + "\n", LOCK_HEADER)
         self.assertEqual([row.split("\t")[0] for row in lock[1:]], sorted(copied))
         self.assertEqual(
@@ -121,7 +134,9 @@ class Copy(TempRepo):
         link.symlink_to("../own-scan.sh")
         out = self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
         self.assertTrue(link.is_symlink())
-        self.assertEqual((self.repo / "own-scan.sh").read_text(encoding="utf-8"), "echo own\n")
+        self.assertEqual(
+            (self.repo / "own-scan.sh").read_text(encoding="utf-8"), "echo own\n"
+        )
         self.assertIn(f"kept    {SCANNER} (symlink", out)
         self.assertNotIn(SCANNER, self.lock_rows())
 
@@ -141,9 +156,13 @@ class Copy(TempRepo):
                 (repo / linked).symlink_to(elsewhere)
                 proc = run_script(repo, "copy", "--ci", "github", "--plugin-sha", SHA)
                 self.assertEqual(proc.returncode, 4)
-                self.assertIn(f"{target}: parent directory {linked} is a symlink", proc.stderr)
+                self.assertIn(
+                    f"{target}: parent directory {linked} is a symlink", proc.stderr
+                )
                 self.assertEqual(list(elsewhere.iterdir()), [])
-                self.assertFalse((repo / "MAINTENANCE.md").exists(), "nothing is written")
+                self.assertFalse(
+                    (repo / "MAINTENANCE.md").exists(), "nothing is written"
+                )
 
     def test_dry_run_writes_nothing(self):
         out = self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA, "--dry-run")
@@ -157,7 +176,9 @@ class Copy(TempRepo):
 
     def test_a_plugin_sha_that_is_no_commit_is_a_usage_error(self):
         # A --plugin-dir checkout has no commit as its directory name.
-        proc = run_script(self.repo, "copy", "--ci", "none", "--plugin-sha", "repo-maintenance")
+        proc = run_script(
+            self.repo, "copy", "--ci", "none", "--plugin-sha", "repo-maintenance"
+        )
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--plugin-sha: expected the plugin's commit", proc.stderr)
         self.assertNotIn("repo-maintenance", proc.stderr.split("--plugin-sha:")[1])

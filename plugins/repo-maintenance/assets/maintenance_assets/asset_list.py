@@ -52,8 +52,10 @@ ASSETS = (
     Asset(
         "assets/maintenance-new-deps.py",
         "scripts/maintenance-new-deps.py",
-        lambda r: r.has("DESCRIPTION")
-        or (r.ci == "github" and r.has("pyproject.toml", "requirements.txt")),
+        lambda r: (
+            r.has("DESCRIPTION")
+            or (r.ci == "github" and r.has("pyproject.toml", "requirements.txt"))
+        ),
     ),
     Asset(
         "assets/maintenance-r-advisories.py",
@@ -79,7 +81,10 @@ ASSETS = (
     Asset(
         "assets/ci/github-new-deps.yml",
         ".github/workflows/maintenance-new-deps.yml",
-        lambda r: r.ci == "github" and r.has("pyproject.toml", "requirements.txt", "DESCRIPTION"),
+        lambda r: (
+            r.ci == "github"
+            and r.has("pyproject.toml", "requirements.txt", "DESCRIPTION")
+        ),
     ),
     # Needs scripts/maintenance-python-eol.py, which the same markers select.
     Asset(

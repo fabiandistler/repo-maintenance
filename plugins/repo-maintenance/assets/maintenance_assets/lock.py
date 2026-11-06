@@ -37,7 +37,10 @@ def fingerprint(asset: Asset, content: bytes) -> str:
     if not asset.pinned:
         return sha256_of(content)
     lines = content.decode("utf-8").splitlines(keepends=True)
-    normalized = [repin(line, use, PIN_PLACEHOLDER) if (use := pinned_use(line)) else line for line in lines]
+    normalized = [
+        repin(line, use, PIN_PLACEHOLDER) if (use := pinned_use(line)) else line
+        for line in lines
+    ]
     return sha256_of("".join(normalized).encode("utf-8"))
 
 
@@ -48,21 +51,29 @@ def read_lock(root: Path) -> dict[str, LockRow]:
         return {}
     lines = lock.read_text(encoding="utf-8").splitlines()
     if not lines or tuple(lines[0].split("\t")) != LOCK_HEADER:
-        raise RepoProblem(f"{LOCK} line 1: expected the tab-separated header {' '.join(LOCK_HEADER)}.")
+        raise RepoProblem(
+            f"{LOCK} line 1: expected the tab-separated header {' '.join(LOCK_HEADER)}."
+        )
     rows: dict[str, LockRow] = {}
     for number, line in enumerate(lines[1:], start=2):
         fields = line.split("\t")
         if len(fields) != len(LOCK_HEADER):
-            raise RepoProblem(f"{LOCK} line {number}: expected {len(LOCK_HEADER)} tab-separated fields.")
+            raise RepoProblem(
+                f"{LOCK} line {number}: expected {len(LOCK_HEADER)} tab-separated fields."
+            )
         row = LockRow(*fields)
         if not SHA256.fullmatch(row.sha256):
-            raise RepoProblem(f"{LOCK} line {number}: field sha256 must be 64 lowercase hex characters.")
+            raise RepoProblem(
+                f"{LOCK} line {number}: field sha256 must be 64 lowercase hex characters."
+            )
         if not PLUGIN_SHA.fullmatch(row.plugin_sha):
             raise RepoProblem(
                 f"{LOCK} line {number}: field plugin_sha must be 7 to 40 lowercase hex characters."
             )
         if row.path in rows:
-            raise RepoProblem(f"{LOCK} line {number}: field path repeats an earlier row.")
+            raise RepoProblem(
+                f"{LOCK} line {number}: field path repeats an earlier row."
+            )
         rows[row.path] = row
     return rows
 

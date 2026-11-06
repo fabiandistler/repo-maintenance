@@ -7,7 +7,9 @@ from __future__ import annotations
 import re
 
 # `uses: owner/repo/path@ref  # v1.2.3`, as a step's first key or below `- name:`.
-USES = re.compile(r"(?P<lead>\s*(?:-\s+)?uses:\s+)(?P<action>[^\s@#'\"]+)@(?P<ref>[^\s#'\"]+)(?P<comment>\s+#.*)?")
+USES = re.compile(
+    r"(?P<lead>\s*(?:-\s+)?uses:\s+)(?P<action>[^\s@#'\"]+)@(?P<ref>[^\s#'\"]+)(?P<comment>\s+#.*)?"
+)
 PIN_PLACEHOLDER = "<pin>"
 
 
@@ -30,7 +32,9 @@ def repo_pins(content: bytes) -> dict[str, dict[str, str]]:
     pins: dict[str, dict[str, str]] = {}
     for line in content.decode("utf-8").splitlines():
         if use := pinned_use(line):
-            pins.setdefault(use["action"], {}).setdefault(use["ref"], use["comment"] or "")
+            pins.setdefault(use["action"], {}).setdefault(
+                use["ref"], use["comment"] or ""
+            )
     return pins
 
 

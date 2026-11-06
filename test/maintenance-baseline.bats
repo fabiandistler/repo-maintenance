@@ -33,7 +33,7 @@ setup() {
 # stub Bats submodule files, and uv, uvx, git and python3 stubs on PATH that
 # log their arguments to $TOOL_LOG and succeed.
 fake_checkout() {
-  cd "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return
   mkdir -p test/bats/bats-core/bin test/bats/bats-support test/bats/bats-assert stub-bin
   touch test/bats/bats-core/bin/bats test/bats/bats-support/load.bash test/bats/bats-assert/load.bash
   TOOL_LOG="$BATS_TEST_TMPDIR/tools.log"

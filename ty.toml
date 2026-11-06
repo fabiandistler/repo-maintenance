@@ -2,3 +2,8 @@
 # this repository's code (same exclusion as ruff.toml, #73).
 [src]
 exclude = ["test/bats"]
+
+# maintenance-assets.py imports its maintenance_assets package from its own directory
+# (python3 puts the script's directory on sys.path); the tests do the same (#98).
+[environment]
+extra-paths = ["plugins/repo-maintenance/assets"]

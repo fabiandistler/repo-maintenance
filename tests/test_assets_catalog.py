@@ -25,7 +25,9 @@ class CatalogJobs(TempRepo):
         """The template as it was before job 8 existed."""
         lines = self.template.splitlines(keepends=True)
         row = next(i for i, line in enumerate(lines) if "`asset-drift`" in line)
-        item = next(i for i, line in enumerate(lines) if line.startswith("8. **asset-drift**"))
+        item = next(
+            i for i, line in enumerate(lines) if line.startswith("8. **asset-drift**")
+        )
         end = item + 1
         while lines[end].startswith("   "):
             end += 1
@@ -41,14 +43,17 @@ class CatalogJobs(TempRepo):
         out = self.run_ok("check", "--ci", "none")
         self.assertIn("missing-job      asset-drift: not in MAINTENANCE.md", out)
         self.assertIn("summary   1 for `update` or `append-jobs`", out)
-        self.assertIn("appended asset-drift as job 8, Last run -", self.run_ok("append-jobs"))
+        self.assertIn(
+            "appended asset-drift as job 8, Last run -", self.run_ok("append-jobs")
+        )
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), self.template)
 
     def test_local_rows_and_history_stay_untouched(self):
         # A run date, a local-only job, and an edited cooldown survive; the new job is
         # numbered after the local one.
         local = self.without_asset_drift().replace(
-            "| 2 | `doc-drift` | no | PR | 14d | - |", "| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |"
+            "| 2 | `doc-drift` | no | PR | 14d | - |",
+            "| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |",
         )
         local = local.replace(
             "| 7 | `semantic-duplication` | no | Report | 30d | - |\n",
@@ -64,25 +69,35 @@ class CatalogJobs(TempRepo):
         )
         self.assertIn("\n9. **asset-drift** - ", after)
         self.assertEqual(
-            [line for line in after.splitlines() if "asset-drift" not in line and not line.startswith("   ")],
+            [
+                line
+                for line in after.splitlines()
+                if "asset-drift" not in line and not line.startswith("   ")
+            ],
             [line for line in local.splitlines() if not line.startswith("   ")],
         )
 
     def test_changed_rows_and_questions_are_only_reported(self):
-        changed = self.template.replace("| PR | 14d | - |", "| PR | 7d | - |", 1).replace(
-            "Proven by running the", "Proven by reading the"
-        )
+        changed = self.template.replace(
+            "| PR | 14d | - |", "| PR | 7d | - |", 1
+        ).replace("Proven by running the", "Proven by reading the")
         self.write_catalog(changed)
         out = self.run_ok("check", "--ci", "none")
-        self.assertIn("changed-job      doc-drift: cooldown 7d here, 14d in the template", out)
+        self.assertIn(
+            "changed-job      doc-drift: cooldown 7d here, 14d in the template", out
+        )
         self.assertIn("changed-question doc-drift", out)
         self.assertIn("no template job is missing", self.run_ok("append-jobs"))
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), changed)
 
     def test_append_dry_run_writes_nothing(self):
         self.write_catalog(self.without_asset_drift())
-        self.assertIn("would append asset-drift", self.run_ok("append-jobs", "--dry-run"))
-        self.assertEqual(self.catalog.read_text(encoding="utf-8"), self.without_asset_drift())
+        self.assertIn(
+            "would append asset-drift", self.run_ok("append-jobs", "--dry-run")
+        )
+        self.assertEqual(
+            self.catalog.read_text(encoding="utf-8"), self.without_asset_drift()
+        )
 
     def test_a_symlinked_catalog_is_not_written_through(self):
         with tempfile.TemporaryDirectory() as outside:
@@ -91,8 +106,12 @@ class CatalogJobs(TempRepo):
             self.catalog.symlink_to(elsewhere)
             proc = run_script(self.repo, "append-jobs")
             self.assertEqual(proc.returncode, 4)
-            self.assertIn("MAINTENANCE.md: is a symlink; not writing through it", proc.stderr)
-            self.assertEqual(elsewhere.read_text(encoding="utf-8"), self.without_asset_drift())
+            self.assertIn(
+                "MAINTENANCE.md: is a symlink; not writing through it", proc.stderr
+            )
+            self.assertEqual(
+                elsewhere.read_text(encoding="utf-8"), self.without_asset_drift()
+            )
 
     def test_an_unreadable_job_table(self):
         self.write_catalog("# MAINTENANCE\n\nno jobs here\n")

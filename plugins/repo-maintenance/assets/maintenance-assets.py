@@ -98,7 +98,10 @@ Exit codes: 0 done (check: also with findings), 2 usage, 3 environment (no Git r
 
 def repo_root() -> Path:
     proc = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False
+        ["git", "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if proc.returncode != 0:
         raise RepoProblem("Not inside a Git repository: run from the target repo.")
@@ -180,7 +183,9 @@ def copy_assets(repo: Repo, plugin_sha: str, dry_run: bool) -> list[str]:
         if not dry_run:
             create_file(repo.root, asset.target, content, asset.executable)
         if asset is not CATALOG:
-            lock[asset.target] = LockRow(asset.target, asset.source, plugin_sha, fingerprint(asset, content))
+            lock[asset.target] = LockRow(
+                asset.target, asset.source, plugin_sha, fingerprint(asset, content)
+            )
         verb = "would copy" if dry_run else "copied"
         lines.append(f"{verb:<7} {asset.target} <- {asset.source}")
     if not dry_run:
@@ -190,22 +195,39 @@ def copy_assets(repo: Repo, plugin_sha: str, dry_run: bool) -> list[str]:
 
 
 def check_report(repo: Repo) -> list[str]:
-    read_catalog(repo.root)  # a repo without the catalog is not bootstrapped: exit 3 first
+    read_catalog(
+        repo.root
+    )  # a repo without the catalog is not bootstrapped: exit 3 first
     lock = read_lock(repo.root)
-    lock_line = f"{len(lock)} rows" if (repo.root / LOCK).is_file() else "missing, no copy is locked"
+    lock_line = (
+        f"{len(lock)} rows"
+        if (repo.root / LOCK).is_file()
+        else "missing, no copy is locked"
+    )
     lines = [f"plugin    {PLUGIN_ROOT}", f"lock      {LOCK}: {lock_line}"]
     drift = asset_drift(repo, lock)
-    lines += [f"{state:<9} {path} <- {source}: {STATES[state]}" for state, path, source in drift]
+    lines += [
+        f"{state:<9} {path} <- {source}: {STATES[state]}"
+        for state, path, source in drift
+    ]
     catalog = catalog_drift(repo.root)
-    lines += catalog or [f"catalog   {CATALOG.target} states the template's jobs as the template does"]
+    lines += catalog or [
+        f"catalog   {CATALOG.target} states the template's jobs as the template does"
+    ]
     appendable = sum(finding.startswith("missing-job") for finding in catalog)
     to_apply = sum(state in SAFE for state, _, _ in drift) + appendable
-    to_report = sum(state in REPORTED for state, _, _ in drift) + len(catalog) - appendable
-    lines.append(f"summary   {to_apply} for `update` or `append-jobs`, {to_report} to report")
+    to_report = (
+        sum(state in REPORTED for state, _, _ in drift) + len(catalog) - appendable
+    )
+    lines.append(
+        f"summary   {to_apply} for `update` or `append-jobs`, {to_report} to report"
+    )
     return lines
 
 
-def update_assets(root: Path, plugin_sha: str, paths: list[str], dry_run: bool) -> list[str]:
+def update_assets(
+    root: Path, plugin_sha: str, paths: list[str], dry_run: bool
+) -> list[str]:
     """Replace outdated copies with the plugin's version and lock unlocked ones; all or none."""
     lock = read_lock(root)
     planned: list[tuple[Asset, str]] = []
@@ -219,7 +241,9 @@ def update_assets(root: Path, plugin_sha: str, paths: list[str], dry_run: bool) 
         if state in SAFE:
             planned.append((asset, state))
         else:
-            refusals.append(f"{path}: {state or 'no file'}; only outdated or unlocked copies are updated")
+            refusals.append(
+                f"{path}: {state or 'no file'}; only outdated or unlocked copies are updated"
+            )
     replaced = [asset.target for asset, state in planned if state == "outdated"]
     refusals += write_refusals(root, [*replaced, LOCK])
     if refusals:
@@ -232,9 +256,13 @@ def update_assets(root: Path, plugin_sha: str, paths: list[str], dry_run: bool) 
                 overwrite_file(root, asset.target, content)
         else:
             content = (root / asset.target).read_bytes()
-        lock[asset.target] = LockRow(asset.target, asset.source, plugin_sha, fingerprint(asset, content))
+        lock[asset.target] = LockRow(
+            asset.target, asset.source, plugin_sha, fingerprint(asset, content)
+        )
         verb = {"outdated": "replaced", "unlocked": "locked"}[state]
-        lines.append(f"{'would be ' if dry_run else ''}{verb} {asset.target} <- {asset.source}")
+        lines.append(
+            f"{'would be ' if dry_run else ''}{verb} {asset.target} <- {asset.source}"
+        )
     if not dry_run:
         write_lock(root, lock)
     return lines
@@ -257,19 +285,29 @@ def parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     verbs = ap.add_subparsers(dest="verb", required=True, metavar="VERB")
-    dry_run = {"action": "store_true", "help": "print what would change, write nothing"}
-    copy = verbs.add_parser("copy", help="bootstrap: copy the missing applicable assets, lock them")
+    dry_run_help = "print what would change, write nothing"
+    copy = verbs.add_parser(
+        "copy", help="bootstrap: copy the missing applicable assets, lock them"
+    )
     copy.add_argument("--ci", required=True, choices=CI_SYSTEMS)
     copy.add_argument("--plugin-sha", required=True, type=plugin_sha, metavar="SHA")
-    copy.add_argument("--dry-run", **dry_run)
-    check = verbs.add_parser("check", help="asset-drift, read-only: report copy and catalog drift")
+    copy.add_argument("--dry-run", action="store_true", help=dry_run_help)
+    check = verbs.add_parser(
+        "check", help="asset-drift, read-only: report copy and catalog drift"
+    )
     check.add_argument("--ci", required=True, choices=CI_SYSTEMS)
-    update = verbs.add_parser("update", help="asset-drift: replace outdated copies, lock unlocked ones")
+    update = verbs.add_parser(
+        "update", help="asset-drift: replace outdated copies, lock unlocked ones"
+    )
     update.add_argument("--plugin-sha", required=True, type=plugin_sha, metavar="SHA")
-    update.add_argument("--dry-run", **dry_run)
-    update.add_argument("paths", nargs="+", metavar="PATH", help="target paths as `check` prints them")
-    append = verbs.add_parser("append-jobs", help="asset-drift: append missing template jobs")
-    append.add_argument("--dry-run", **dry_run)
+    update.add_argument("--dry-run", action="store_true", help=dry_run_help)
+    update.add_argument(
+        "paths", nargs="+", metavar="PATH", help="target paths as `check` prints them"
+    )
+    append = verbs.add_parser(
+        "append-jobs", help="asset-drift: append missing template jobs"
+    )
+    append.add_argument("--dry-run", action="store_true", help=dry_run_help)
     return ap
 
 

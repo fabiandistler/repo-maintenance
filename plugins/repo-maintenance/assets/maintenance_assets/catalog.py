@@ -12,7 +12,9 @@ from maintenance_assets.asset_list import CATALOG, PLUGIN_ROOT
 from maintenance_assets.errors import CatalogUnreadable, Refused, RepoProblem
 from maintenance_assets.safe_write import overwrite_file, write_refusals
 
-JOB_ROW = re.compile(r"\|\s*(\d+)\s*\|\s*`([\w-]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|\s*")
+JOB_ROW = re.compile(
+    r"\|\s*(\d+)\s*\|\s*`([\w-]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|\s*"
+)
 QUESTION = re.compile(r"(\d+)\. \*\*([\w-]+)\*\* - ")
 JOB_FIELDS = ("scanner", "output", "cooldown")
 
@@ -45,7 +47,9 @@ def parse_catalog(text: str, label: str) -> Catalog:
     start = next((i for i, line in enumerate(bare) if line == "## Jobs"), None)
     if start is None:
         raise CatalogUnreadable(f"{label}: no '## Jobs' section.")
-    end = next((i for i in range(start + 1, len(bare)) if bare[i].startswith("## ")), len(bare))
+    end = next(
+        (i for i in range(start + 1, len(bare)) if bare[i].startswith("## ")), len(bare)
+    )
     rows: dict[str, JobRow] = {}
     questions: dict[str, Question] = {}
     i = start + 1
@@ -55,7 +59,11 @@ def parse_catalog(text: str, label: str) -> Catalog:
             rows.setdefault(row[2], JobRow(i, int(row[1]), fields))
         elif item := QUESTION.match(bare[i]):
             last = i
-            while last + 1 < end and bare[last + 1].startswith("   ") and bare[last + 1].strip():
+            while (
+                last + 1 < end
+                and bare[last + 1].startswith("   ")
+                and bare[last + 1].strip()
+            ):
                 last += 1
             body = " ".join(bare[j] for j in range(i, last + 1)).split(" ", 1)[1]
             questions.setdefault(item[2], Question(i, last, " ".join(body.split())))
@@ -74,7 +82,9 @@ def template_catalog() -> Catalog:
 def read_catalog(root: Path) -> str:
     path = root / CATALOG.target
     if not path.is_file():
-        raise RepoProblem(f"{CATALOG.target} is missing: the repo is not bootstrapped yet.")
+        raise RepoProblem(
+            f"{CATALOG.target} is missing: the repo is not bootstrapped yet."
+        )
     return path.read_bytes().decode("utf-8")
 
 
@@ -89,19 +99,27 @@ def catalog_drift(root: Path) -> list[str]:
     for name, wanted in template.rows.items():
         row = local.rows.get(name)
         if row is None:
-            findings.append(f"missing-job      {name}: not in {CATALOG.target}: `append-jobs` adds it")
+            findings.append(
+                f"missing-job      {name}: not in {CATALOG.target}: `append-jobs` adds it"
+            )
             continue
         changed = [
             f"{field} {here} here, {there} in the template"
-            for field, here, there in zip(JOB_FIELDS, row.fields, wanted.fields, strict=True)
+            for field, here, there in zip(
+                JOB_FIELDS, row.fields, wanted.fields, strict=True
+            )
             if here != there
         ]
         if changed:
             findings.append(f"changed-job      {name}: {', '.join(changed)}")
         wanted_question = template.questions.get(name)
         question = local.questions.get(name)
-        if wanted_question and (question is None or question.text != wanted_question.text):
-            findings.append(f"changed-question {name}: the open question differs from the template")
+        if wanted_question and (
+            question is None or question.text != wanted_question.text
+        ):
+            findings.append(
+                f"changed-question {name}: the open question differs from the template"
+            )
     return findings
 
 
@@ -124,15 +142,24 @@ def append_jobs(root: Path, dry_run: bool) -> list[str]:
     for name in missing:
         number += 1
         scanner, output, cooldown = template.rows[name].fields
-        new_rows.append(f"| {number} | `{name}` | {scanner} | {output} | {cooldown} | - |\n")
+        new_rows.append(
+            f"| {number} | `{name}` | {scanner} | {output} | {cooldown} | - |\n"
+        )
         if question := template.questions.get(name):
             item = template.lines[question.first : question.last + 1]
-            new_questions += [re.sub(r"^\d+\.", f"{number}.", item[0], count=1), *item[1:]]
-        lines.append(f"{'would append' if dry_run else 'appended'} {name} as job {number}, Last run -")
+            new_questions += [
+                re.sub(r"^\d+\.", f"{number}.", item[0], count=1),
+                *item[1:],
+            ]
+        lines.append(
+            f"{'would append' if dry_run else 'appended'} {name} as job {number}, Last run -"
+        )
     catalog = list(local.lines)
     insertions = [(max(row.index for row in local.rows.values()) + 1, new_rows)]
     if new_questions:
-        insertions.append((max(q.last for q in local.questions.values()) + 1, new_questions))
+        insertions.append(
+            (max(q.last for q in local.questions.values()) + 1, new_questions)
+        )
     for at, new in sorted(insertions, key=lambda insertion: insertion[0], reverse=True):
         if not catalog[at - 1].endswith("\n"):
             catalog[at - 1] += "\n"

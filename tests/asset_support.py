@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +46,11 @@ def cli_docstring() -> str:
 
 def run_script(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args], cwd=cwd, capture_output=True, text=True, check=False
+        [sys.executable, str(SCRIPT), *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -77,19 +82,26 @@ class TempRepo(unittest.TestCase):
         return proc.stdout
 
     def lock_rows(self) -> dict[str, list[str]]:
-        lines = (self.repo / "maintenance/assets.lock").read_text(encoding="utf-8").splitlines()
+        lines = (
+            (self.repo / "maintenance/assets.lock")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
         return {line.split("\t")[0]: line.split("\t") for line in lines[1:]}
 
-    def write_lock(self, *rows: tuple[str, str, str, str]) -> None:
+    def write_lock(self, *rows: Sequence[str]) -> None:
         lock = self.repo / "maintenance/assets.lock"
         lock.parent.mkdir(exist_ok=True)
-        lock.write_text(LOCK_HEADER + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
+        lock.write_text(
+            LOCK_HEADER + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8"
+        )
 
     def states(self) -> dict[str, str]:
         """path -> state from `check --ci github`."""
         out = self.run_ok("check", "--ci", "github")
         return {
-            m[2]: m[1] for m in re.finditer(r"^([\w-]+) +(\S+) <- ", out, flags=re.MULTILINE)
+            m[2]: m[1]
+            for m in re.finditer(r"^([\w-]+) +(\S+) <- ", out, flags=re.MULTILINE)
         }
 
 

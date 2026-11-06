@@ -79,7 +79,9 @@ class Check(TempRepo):
         self.write_lock(*(tuple(row) for row in rows.values()))
         states = self.states()
         self.assertEqual(states[GATE], "deleted")
-        self.assertEqual(states[".github/workflows/maintenance-deps-audit.yml"], "absent")
+        self.assertEqual(
+            states[".github/workflows/maintenance-deps-audit.yml"], "absent"
+        )
         self.assertEqual(states[SCANNER], "symlink")
         self.assertEqual(states["scripts/old.sh"], "retired")
 
@@ -89,8 +91,14 @@ class Check(TempRepo):
             ("path\tsource\n", "line 1: expected the tab-separated header"),
             (LOCK_HEADER + "a\tb\tc\n", "line 2: expected 4 tab-separated fields"),
             (LOCK_HEADER + f"a\tb\t{SHA}\tsecret-value\n", "line 2: field sha256"),
-            (LOCK_HEADER + f"a\tb\tsecret-value\t{'0' * 64}\n", "line 2: field plugin_sha"),
-            (LOCK_HEADER + f"a\tb\t{SHA}\t{'0' * 64}\n" * 2, "line 3: field path repeats"),
+            (
+                LOCK_HEADER + f"a\tb\tsecret-value\t{'0' * 64}\n",
+                "line 2: field plugin_sha",
+            ),
+            (
+                LOCK_HEADER + f"a\tb\t{SHA}\t{'0' * 64}\n" * 2,
+                "line 3: field path repeats",
+            ),
         ):
             with self.subTest(message=message):
                 lock.write_text(text, encoding="utf-8")
@@ -114,8 +122,12 @@ class Update(Check):
         out = self.run_ok("update", "--plugin-sha", NEWER_SHA, SCANNER)
         self.assertIn(f"replaced {SCANNER}", out)
         self.assertEqual(self.scanner.read_bytes(), self.plugin_scanner)
-        self.assertEqual(self.scanner.stat().st_mode & 0o777, 0o700, "the file keeps its mode")
-        self.assertEqual(self.lock_rows()[SCANNER][2:], [NEWER_SHA, sha256(self.plugin_scanner)])
+        self.assertEqual(
+            self.scanner.stat().st_mode & 0o777, 0o700, "the file keeps its mode"
+        )
+        self.assertEqual(
+            self.lock_rows()[SCANNER][2:], [NEWER_SHA, sha256(self.plugin_scanner)]
+        )
         self.assertEqual(self.states()[SCANNER], "current")
 
     def test_an_unlocked_copy_only_gets_its_row(self):
@@ -140,11 +152,15 @@ class Update(Check):
             ("README.md", "not a target in the plugin's asset list"),
         ):
             with self.subTest(path=path):
-                proc = run_script(self.repo, "update", "--plugin-sha", NEWER_SHA, SCANNER, path)
+                proc = run_script(
+                    self.repo, "update", "--plugin-sha", NEWER_SHA, SCANNER, path
+                )
                 self.assertEqual(proc.returncode, 4)
                 self.assertIn(f"{path}: {reason}", proc.stderr)
                 self.assertEqual(self.scanner.read_bytes(), b"old scanner\n")
-                self.assertEqual((self.repo / "maintenance/assets.lock").read_bytes(), lock_before)
+                self.assertEqual(
+                    (self.repo / "maintenance/assets.lock").read_bytes(), lock_before
+                )
 
     def test_a_symlinked_lock_directory_is_refused(self):
         self.scanner.write_bytes(b"old scanner\n")
@@ -156,7 +172,10 @@ class Update(Check):
             lock_before = (moved / "assets.lock").read_bytes()
             proc = run_script(self.repo, "update", "--plugin-sha", NEWER_SHA, SCANNER)
             self.assertEqual(proc.returncode, 4)
-            self.assertIn("maintenance/assets.lock: parent directory maintenance is a symlink", proc.stderr)
+            self.assertIn(
+                "maintenance/assets.lock: parent directory maintenance is a symlink",
+                proc.stderr,
+            )
             self.assertEqual((moved / "assets.lock").read_bytes(), lock_before)
             self.assertEqual(self.scanner.read_bytes(), b"old scanner\n")
 
@@ -174,7 +193,9 @@ class Update(Check):
         out = self.run_ok("update", "--plugin-sha", NEWER_SHA, "--dry-run", SCANNER)
         self.assertIn(f"would be replaced {SCANNER}", out)
         self.assertEqual(self.scanner.read_bytes(), b"old scanner\n")
-        self.assertEqual((self.repo / "maintenance/assets.lock").read_bytes(), lock_before)
+        self.assertEqual(
+            (self.repo / "maintenance/assets.lock").read_bytes(), lock_before
+        )
 
 
 if __name__ == "__main__":
