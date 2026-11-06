@@ -1,4 +1,4 @@
-"""The modules behind maintenance-assets.py, split by what each one knows (#98).
+"""The modules behind maintenance-assets.py and maintenance-runs.py, one per topic (#98).
 
   errors      the exceptions main() turns into exit codes 3 and 4
   asset_list  what the plugin ships: each asset's source, target and the repos it applies to
@@ -6,7 +6,9 @@
   pins        `uses: action@ref` lines in workflows: normalizing and carrying over pins
   lock        maintenance/assets.lock: its format and the per-asset fingerprint
   catalog     the job table and open questions of MAINTENANCE.md, and append-jobs
+  runs        maintenance/runs/: the run record format and the score per job (#90)
+  migrate     the one-time move of a catalog's per-run fields into run records
 
-Imported only by ../maintenance-assets.py, which runs from the plugin; nothing here is
-copied into target repos.
+Imported only by ../maintenance-assets.py and ../maintenance-runs.py, which run from the
+plugin; nothing here is copied into target repos.
 """

@@ -81,6 +81,11 @@ Next job:  <name> (due from <date>)
 score = (today - last_run) / cooldown_days
 ```
 
+`last_run` is the date of the job's newest run record. Every run writes one,
+`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
+maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
+(format and migration: `skills/maintenance-run/references/run-records.md`).
+
 The highest score wins. A job that has never run scores infinity. Ties go to catalog
 order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
 as in progress. When nothing is due, the run reports that and ends. That counts as a
@@ -89,8 +94,9 @@ successful run.
 Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
 take every slot.
 
-The cooldown starts when the PR is merged. Until then, the skip rule keeps an unmerged PR
-from being duplicated.
+The cooldown starts when the PR is merged: the run record reaches the default branch with
+it. Until then, the skip rule keeps an unmerged PR from being duplicated, and a PR closed
+unmerged leaves its job due.
 
 ## The dividing line: CI gate, scanner, or agent
 
@@ -158,7 +164,8 @@ plugins/repo-maintenance/
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-assets.py               asset list, bootstrap copy, lock, asset-drift scanner; runs from the plugin, never copied
-  assets/maintenance_assets/                 its modules, one per topic (asset list, lock, pins, catalog); never copied
+  assets/maintenance-runs.py                 run records: next due job, record a run, migrate old catalogs; runs from the plugin, never copied
+  assets/maintenance_assets/                 the modules of both scripts, one per topic (asset list, lock, pins, catalog, runs); never copied
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol

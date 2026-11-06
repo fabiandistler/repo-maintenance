@@ -30,6 +30,7 @@ from maintenance_assets import asset_list, catalog, lock
 NOT_COPIED = {
     "assets/maintenance-assets.py": "runs from the plugin",
     "assets/maintenance_assets/": "imported by maintenance-assets.py",
+    "assets/maintenance-runs.py": "runs from the plugin",
 }
 SHA = "7d63597a2ec6"
 NEWER_SHA = "0123456789ab"

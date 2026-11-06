@@ -51,12 +51,15 @@ class AssetList(unittest.TestCase):
         targets = [a.target for a in (asset_list.CATALOG, *asset_list.ASSETS)]
         self.assertEqual(len(targets), len(set(targets)))
 
-    def test_skill_names_no_asset_but_the_script(self):
-        # The asset list lives only in maintenance-assets.py.
+    def test_skill_names_no_asset_but_the_scripts(self):
+        # The asset list lives only in maintenance-assets.py; the skill names only the
+        # scripts that run from the plugin, never a copied asset.
         named = set(
             re.findall(r"assets/[\w./-]+\.(?:sh|py|yml|md)", SKILL.read_text("utf-8"))
         )
-        self.assertEqual(named, {"assets/maintenance-assets.py"})
+        self.assertEqual(
+            named, {"assets/maintenance-assets.py", "assets/maintenance-runs.py"}
+        )
 
 
 class Copy(TempRepo):
