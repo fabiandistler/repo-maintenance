@@ -100,11 +100,11 @@ check() {
 
 check "ruff $RUFF" uvx "ruff@$RUFF" check .
 check "shellcheck" uvx --from "shellcheck-py==$SHELLCHECK_PY" shellcheck -S warning "$A/maintenance-scan.sh"
-check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py"
+check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py" "$A"/maintenance_assets/*.py
 check "zizmor $ZIZMOR" uvx "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml
 check "actionlint" uvx --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_assets.py
+check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_assets_*.py
 check "bats" uv run --no-project --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"
