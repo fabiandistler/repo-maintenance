@@ -5,7 +5,8 @@
 # Only the secrets job from the plugin template. Omitted deliberately:
 #   - python-lint / r-lint: gated on pyproject.toml / requirements.txt / DESCRIPTION,
 #     which this repo does not have, so they would never run.
-#   - workflow-security (zizmor): this file is the repo's only workflow.
+#   - workflow-security (zizmor): the `baseline` job already runs zizmor over this
+#     file and .github/dependabot.yml, next to the shipped gates (#110).
 #
 # Added for this repo: the `baseline` job runs scripts/maintenance-baseline.sh,
 # the same checks a maintenance run records before and after a change (#33),
