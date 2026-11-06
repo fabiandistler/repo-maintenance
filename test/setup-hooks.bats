@@ -323,3 +323,41 @@ commit_script() {
   assert_stderr --partial 'Could not add Bats submodule test/bats/bats-core at v1.14.0.'
   [ ! -e .pre-commit-config.yaml ]
 }
+
+# Shebang and executable bit (#93): both bases carry the two pre-commit-hooks
+# checks, which read the mode from the git index under core.fileMode=false,
+# where ruff's EXE rules are skipped on WSL. The token hook copy is staged
+# executable even there, so a fresh setup passes its own check.
+@test "both bases check shebang against the executable bit, from the index (#93)" {
+  local base
+  for base in --compat --builtin; do
+    rm -rf "${BATS_TEST_TMPDIR}/repo"
+    new_repo "${BATS_TEST_TMPDIR}/repo" pyproject.toml
+    cd "${BATS_TEST_TMPDIR}/repo"
+    git config core.fileMode false
+    run "$SETUP_HOOKS" "$base" --no-install
+    assert_success
+    grep -q 'id: check-shebang-scripts-are-executable' .pre-commit-config.yaml || fail "$base: no shebang hook"
+    grep -q 'id: check-executables-have-shebangs' .pre-commit-config.yaml || fail "$base: no executable hook"
+    grep -qF "exclude: '\.bats\$'" .pre-commit-config.yaml || fail "$base: .bats not excluded"
+    run git ls-files -s scripts/hooks/check-file-tokens.sh
+    assert_output --partial '100755 '
+  done
+}
+
+@test "the builtin base fails a shebang script staged at 100644, on any filesystem (#93)" {
+  new_repo "${BATS_TEST_TMPDIR}/repo" pyproject.toml
+  cd "${BATS_TEST_TMPDIR}/repo"
+  git config core.fileMode false
+  run "$SETUP_HOOKS" --builtin --no-install
+  assert_success
+  run prek run check-shebang-scripts-are-executable check-executables-have-shebangs --all-files
+  assert_success
+  printf '#!/usr/bin/env python3\nprint(1)\n' >tool.py
+  chmod 755 tool.py
+  git add tool.py
+  git update-index --chmod=-x tool.py
+  run prek run check-shebang-scripts-are-executable --all-files
+  assert_failure
+  assert_output --partial 'tool.py has a shebang but is not marked executable'
+}

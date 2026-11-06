@@ -12,3 +12,11 @@ repos:
       - id: check-toml
       - id: check-added-large-files
       - id: check-merge-conflict
+      # Shebang and executable bit must agree. Both hooks read the mode from
+      # the git index when core.fileMode=false (WSL on /mnt/c, Windows), so
+      # the result does not depend on the filesystem; ruff skips its EXE rules
+      # on WSL (#93). Bats files keep their `#!/usr/bin/env bats` line at
+      # 100644: `bats test/` runs them, not the shell.
+      - id: check-shebang-scripts-are-executable
+        exclude: '\.bats$'
+      - id: check-executables-have-shebangs
