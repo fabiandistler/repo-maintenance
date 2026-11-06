@@ -81,3 +81,13 @@ EOF
   assert_stderr "No rev for https://github.com/astral-sh/ruff-pre-commit in .pre-commit-config.yaml: the baseline takes that tool's version from the hook."
   assert_output ""
 }
+
+@test "the gate's hooks job takes prek's version from this script, not a second pin (#98)" {
+  local gate="${REPO_ROOT}/.github/workflows/maintenance-gate.yml"
+  run grep -E 'prek@[0-9]' "$gate"
+  assert_failure
+  run grep -F "sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh" "$gate"
+  assert_success
+  run grep -E '^PREK=[0-9]' "$BASELINE"
+  assert_success
+}

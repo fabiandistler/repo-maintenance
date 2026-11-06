@@ -9,7 +9,9 @@
 #
 # Added for this repo: the `baseline` job runs scripts/maintenance-baseline.sh,
 # the same checks a maintenance run records before and after a change (#33),
-# including the Bats suite `bats test/` from the vendored submodules (#73).
+# including the Bats suite `bats test/` from the vendored submodules (#73). The
+# `hooks` job runs the prek hooks over all files, so main stays clean for every
+# agent and commit that runs them (#98).
 name: maintenance-gate
 
 on:
@@ -49,3 +51,18 @@ jobs:
         run: pipx install uv==0.13.0
       - name: Baseline
         run: scripts/maintenance-baseline.sh
+
+  hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: pipx install uv==0.13.0
+      - name: prek run --all-files
+        # prek is pinned once, in scripts/maintenance-baseline.sh; the hook revs
+        # come from .pre-commit-config.yaml.
+        run: |
+          prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+          uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure
