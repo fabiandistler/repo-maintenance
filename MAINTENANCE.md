@@ -11,10 +11,10 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 
 | Field | Value |
 |---|---|
-| Last run | 2026-11-02 |
-| Last job | `asset-drift` (PR pending merge) |
-| Next due job | `deps-audit` (last run 2026-10-25, 7d cooldown, due since 2026-11-01) |
-| Baseline status | green, 2026-11-02, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
+| Last run | 2026-11-06 |
+| Last job | `deps-audit` (PR pending merge) |
+| Next due job | `error-edges` (last run 2026-10-18, 14d cooldown, due since 2026-11-01) |
+| Baseline status | green, 2026-11-06, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
 | Open maintenance PRs | see open PRs with head `maintenance/` |
 
 ## Rules
@@ -81,7 +81,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 
 | # | Job | Scanner | Output | Cooldown | Last run |
 |---|---|---|---|---|---|
-| 1 | `deps-audit` | yes | Report | 7d | 2026-10-25 |
+| 1 | `deps-audit` | yes | Report | 7d | 2026-11-06 |
 | 2 | `doc-drift` | no | PR | 14d | 2026-10-31 |
 | 3 | `dead-exports` | yes | PR | 14d | 2026-10-31 |
 | 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
@@ -157,6 +157,7 @@ The catalog-relevant analogues in this repository are:
 | 2026-10-31 | `doc-drift` | PR (5 doc fixes) | maintenance/doc-drift-2026-10-31 |
 | 2026-10-31 | `dead-exports` | report (0 findings) | maintenance/dead-exports-2026-10-31 |
 | 2026-11-02 | `asset-drift` | report (2 findings) | maintenance/asset-drift-2026-11-02 |
+| 2026-11-06 | `deps-audit` | report (3 findings) | maintenance/deps-audit-2026-11-06 |
 
 ## Sunset condition
 
