@@ -76,6 +76,24 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$ROOT" || exit 3
 
 has() { command -v "$1" >/dev/null 2>&1; }
+# has_update_automation - true if Renovate or Dependabot is configured: every
+# repository config location Renovate reads (docs.renovatebot.com,
+# configuration-options; checked 2026-11-06), the "renovate" key in
+# package.json, and both Dependabot file extensions (#102).
+has_update_automation() {
+  local f
+  for f in .github/dependabot.yml .github/dependabot.yaml \
+    renovate.json renovate.jsonc renovate.json5 \
+    .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
+    .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
+    .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
+    [ -f "$f" ] && return 0
+  done
+  # Bash-only match: deps-audit's Automation check needs no tools (see bare_path in the tests).
+  local re='"renovate"[[:space:]]*:'
+  [ -f package.json ] && [[ $(<package.json) =~ $re ]]
+}
+
 is_r_pkg() { [ -f DESCRIPTION ]; }
 is_python() { [ -f pyproject.toml ] || [ -f requirements.txt ]; }
 hdr() { printf '\n===== %s =====\n' "$1"; }
@@ -179,7 +197,7 @@ case "$JOB" in
     echo "Find call sites in the repo: git grep -n <package-name>"
 
     hdr "Automation"
-    if [ -f renovate.json ] || [ -f .github/renovate.json ] || [ -f .github/dependabot.yml ]; then
+    if has_update_automation; then
       echo "Renovate/Dependabot is configured - the update work belongs there."
     else
       echo "Neither Renovate nor Dependabot is configured. Add a recommendation to the report:"

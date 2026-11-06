@@ -124,6 +124,38 @@ bare_path() {
   assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
 }
 
+# Every Renovate and Dependabot config location deps-audit must recognize (#102).
+@test "deps-audit defers to Dependabot and Renovate in every config location they read" {
+  local f
+  for f in .github/dependabot.yaml \
+    renovate.json renovate.jsonc renovate.json5 \
+    .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
+    .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
+    .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
+    rm -rf "${BATS_TEST_TMPDIR}/repo"
+    new_repo "${BATS_TEST_TMPDIR}/repo"
+    cd "${BATS_TEST_TMPDIR}/repo"
+    mkdir -p "$(dirname "$f")"
+    : >"$f"
+    run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+    assert_success
+    assert_output --partial "Renovate/Dependabot is configured - the update work belongs there." ||
+      fail "not recognized: $f"
+  done
+}
+
+@test "deps-audit defers to a \"renovate\" key in package.json, not to any package.json" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '{\n  "name": "x",\n  "renovatebot": 1\n}\n' >package.json
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_output --partial "Neither Renovate nor Dependabot is configured."
+  printf '{\n  "name": "x",\n  "renovate" : { "extends": ["config:recommended"] }\n}\n' >package.json
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+}
+
 @test "R repo with tests/: finds the time candidate" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"

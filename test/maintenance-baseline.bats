@@ -82,6 +82,21 @@ EOF
   assert_output ""
 }
 
+@test "zizmor audits the repo's own workflow and Dependabot config, not only the shipped gates (#110)" {
+  fake_checkout
+  cat >.pre-commit-config.yaml <<'EOF2'
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+EOF2
+  run --separate-stderr "$BASELINE"
+  assert_success
+  run grep "zizmor@" "$TOOL_LOG"
+  assert_output --partial " .github/workflows/ .github/dependabot.yml"
+}
+
 @test "the gate's hooks job takes prek's version from this script, not a second pin (#98)" {
   local gate="${REPO_ROOT}/.github/workflows/maintenance-gate.yml"
   run grep -E 'prek@[0-9]' "$gate"

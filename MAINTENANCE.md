@@ -39,7 +39,7 @@ regularly finds nothing when CI is green only burns rotation slots.
 | Once planned as a job | Runs in CI instead |
 |---|---|
 | security-footguns (secrets) | `maintenance-gate` -> gitleaks |
-| workflow security of the shipped gates | baseline below -> zizmor over `assets/ci/` |
+| workflow security of the shipped gates and this repo's own workflow | baseline below -> zizmor over `assets/ci/`, `.github/workflows/` and `.github/dependabot.yml` |
 | formatting, types, file size | `maintenance-gate` -> `hooks`: `prek run --all-files` with the hooks of `.pre-commit-config.yaml` |
 | pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown). It does not read `assets/ci/`; those pins stay with `deps-audit` |
 
@@ -59,8 +59,9 @@ scripts/maintenance-baseline.sh
 ```
 
 Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
-`maintenance-r-advisories.py`, `maintenance-assets.py` and its `maintenance_assets/` package, zizmor and actionlint on the shipped
-gates, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
+`maintenance-r-advisories.py`, `maintenance-assets.py` and its `maintenance_assets/` package,
+zizmor on the shipped gates and on this repo's own workflow and Dependabot config,
+actionlint on the shipped gates, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py`,
 `tests/test_new_deps.py` and `tests/test_assets_*.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
