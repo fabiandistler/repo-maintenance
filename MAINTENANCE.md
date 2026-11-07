@@ -7,22 +7,13 @@ Review date: 2026-12-01 - see sunset condition below.
 Adapted catalog: this is the plugin's own repo, so it maintains itself with its own tooling.
 -->
 
-## Status
-
-| Field | Value |
-|---|---|
-| Last run | 2026-11-06 |
-| Last job | `deps-audit` (PR pending merge) |
-| Next due job | `error-edges` (last run 2026-10-18, 14d cooldown, due since 2026-11-01) |
-| Baseline status | green, 2026-11-06, 8/8, `scripts/maintenance-baseline.sh` (pinned, #33) |
-| Open maintenance PRs | see open PRs with head `maintenance/` |
-
 ## Rules
 
 1. **Exactly one job per run.**
 2. **Job choice by relative overdueness:** `score = (today - last_run) / cooldown`.
-   Highest score wins, `-` counts as infinite, ties go to catalog order.
+   Highest score wins, a job never run counts as infinite, ties go to catalog order.
    Reason: picking by absolute date, a 7-day job would take every slot.
+   `last_run` is the date of the job's newest record under *Runs* below.
 3. **A job with an open maintenance PR is skipped** and counts as in progress.
 4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
    too. No commit to the default branch.
@@ -63,12 +54,12 @@ Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-
 zizmor on the shipped gates and on this repo's own workflow and Dependabot config,
 actionlint on the shipped gates, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py`,
-`tests/test_new_deps.py` and `tests/test_assets_*.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
+`tests/test_new_deps.py`, `tests/test_assets_*.py` and `tests/test_runs_*.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. ruff and shellcheck take their
 version from the hook revs in `.pre-commit-config.yaml`, so hook and baseline run the same release. The `baseline` job in
 `maintenance-gate` runs the same script on every PR. Record the summary line
-(`baseline: N/8 passed`) in the status block.
+(`baseline: N/8 passed`) as the `baseline` of the run record.
 `zizmor --offline` because online audits need a GitHub token.
 
 `scripts/maintenance-scan.sh` is a symlink to `plugins/repo-maintenance/assets/maintenance-scan.sh`,
@@ -79,16 +70,16 @@ gate contents): those are product changes for a normal PR, not maintenance.
 
 ## Jobs
 
-| # | Job | Scanner | Output | Cooldown | Last run |
-|---|---|---|---|---|---|
-| 1 | `deps-audit` | yes | Report | 7d | 2026-11-06 |
-| 2 | `doc-drift` | no | PR | 14d | 2026-10-31 |
-| 3 | `dead-exports` | yes | PR | 14d | 2026-10-31 |
-| 4 | `error-edges` | no | Report | 14d | 2026-10-18 |
-| 5 | `test-flakiness` | yes | PR | 30d | 2026-10-20 |
-| 6 | `perf-quickwins` | no | Report | 30d | 2026-10-28 |
-| 7 | `semantic-duplication` | no | Report | 30d | 2026-10-30 |
-| 8 | `asset-drift` | yes | PR or report | 30d | 2026-11-02 |
+| # | Job | Scanner | Output | Cooldown |
+|---|---|---|---|---|
+| 1 | `deps-audit` | yes | Report | 7d |
+| 2 | `doc-drift` | no | PR | 14d |
+| 3 | `dead-exports` | yes | PR | 14d |
+| 4 | `error-edges` | no | Report | 14d |
+| 5 | `test-flakiness` | yes | PR | 30d |
+| 6 | `perf-quickwins` | no | Report | 30d |
+| 7 | `semantic-duplication` | no | Report | 30d |
+| 8 | `asset-drift` | yes | PR or report | 30d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -132,7 +123,7 @@ The catalog-relevant analogues in this repository are:
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh`, `maintenance-new-deps.py`, `maintenance-r-advisories.py` and `maintenance-assets.py` (with `maintenance_assets/`) paths that turn a failure into an empty result |
-| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py`, `tests/test_new_deps.py` and `tests/test_assets_*.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
+| `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_template.py`, `tests/test_r_advisories.py`, `tests/test_new_deps.py`, `tests/test_assets_*.py` and `tests/test_runs_*.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 | `asset-drift` | the one scanner job whose scanner is `maintenance-assets.py check`, not `maintenance-scan.sh`. Report only: run the in-tree scanner `python3 plugins/repo-maintenance/assets/maintenance-assets.py check --ci github`. This repo has no `maintenance/assets.lock` and gets none (its scanner is a symlink, skipped; its gate is adapted, so `unknown`), so there is nothing to `update`. What remains is this catalog against `assets/MAINTENANCE.template.md`: a `missing-job` is appended in a PR, a `changed-job` or `changed-question` is reported |
@@ -141,23 +132,14 @@ The catalog-relevant analogues in this repository are:
 
 *(empty)*
 
-## Run history
+## Runs
 
-| Date | Job | Output | PR |
-|---|---|---|---|
-| 2026-10-08 | *(bootstrap)* | catalog + scanner symlink + gitleaks gate | maintenance/init-2026-10-08 |
-| 2026-10-08 | `deps-audit` | report | maintenance/deps-audit-2026-10-08 |
-| 2026-10-08 | `doc-drift` | PR | maintenance/doc-drift-2026-10-08 |
-| 2026-10-09 | `dead-exports` | PR | maintenance/dead-exports-2026-10-09 |
-| 2026-10-18 | `error-edges` | report | maintenance/error-edges-2026-10-18 |
-| 2026-10-20 | `test-flakiness` | report (0 findings) | maintenance/test-flakiness-2026-10-20 |
-| 2026-10-25 | `deps-audit` | report (2 findings) | maintenance/deps-audit-2026-10-25 |
-| 2026-10-28 | `perf-quickwins` | report (0 findings) | maintenance/perf-quickwins-2026-10-28 |
-| 2026-10-30 | `semantic-duplication` | report (0 findings) | maintenance/semantic-duplication-2026-10-30 |
-| 2026-10-31 | `doc-drift` | PR (5 doc fixes) | maintenance/doc-drift-2026-10-31 |
-| 2026-10-31 | `dead-exports` | report (0 findings) | maintenance/dead-exports-2026-10-31 |
-| 2026-11-02 | `asset-drift` | report (2 findings) | maintenance/asset-drift-2026-11-02 |
-| 2026-11-06 | `deps-audit` | report (3 findings) | maintenance/deps-audit-2026-11-06 |
+Every run adds one record, `maintenance/runs/<YYYY-MM-DD>-<job>.md` (date, job, output,
+baseline, PR branch, report), and edits nothing else that runs share, so open maintenance
+PRs never conflict. Last run, score and the next due job are derived from these records by
+`python3 plugins/repo-maintenance/assets/maintenance-runs.py due`; this file holds only the
+catalog. Only merged runs count: a record reaches `main` with its PR. The records up to
+2026-11-06 were migrated from the former run history (#90); their `baseline` is `-`.
 
 ## Sunset condition
 

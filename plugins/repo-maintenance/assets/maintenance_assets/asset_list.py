@@ -42,7 +42,7 @@ def _always(repo: Repo) -> bool:
     return True
 
 
-# Copied once and then owned by the repo: its rows and run history are local state, so it
+# Copied once and then owned by the repo: its rows and local edits are its own, so it
 # has no lock row. `check` and `append-jobs` compare its job table with the template's.
 CATALOG = Asset("assets/MAINTENANCE.template.md", "MAINTENANCE.md", _always)
 

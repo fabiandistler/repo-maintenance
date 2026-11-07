@@ -5,11 +5,23 @@ Run: python3 -m unittest tests/test_assets_catalog.py
 
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests.asset_support import TEMPLATE, TempRepo, catalog, run_script
+
+
+def with_last_run_column(text: str) -> str:
+    """The catalog as it was before the run records (#90): a Last run column of `-`."""
+    text = text.replace(
+        "| Cooldown |\n|---|---|---|---|---|\n",
+        "| Cooldown | Last run |\n|---|---|---|---|---|---|\n",
+    )
+    return re.sub(
+        r"^(\| \d+ \| `[\w-]+` \|.*\| \d+d \|)$", r"\1 - |", text, flags=re.MULTILINE
+    )
 
 
 class CatalogJobs(TempRepo):
@@ -43,15 +55,14 @@ class CatalogJobs(TempRepo):
         out = self.run_ok("check", "--ci", "none")
         self.assertIn("missing-job      asset-drift: not in MAINTENANCE.md", out)
         self.assertIn("summary   1 for `update` or `append-jobs`", out)
-        self.assertIn(
-            "appended asset-drift as job 8, Last run -", self.run_ok("append-jobs")
-        )
+        self.assertEqual("appended asset-drift as job 8\n", self.run_ok("append-jobs"))
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), self.template)
 
     def test_local_rows_and_history_stay_untouched(self):
-        # A run date, a local-only job, and an edited cooldown survive; the new job is
-        # numbered after the local one.
-        local = self.without_asset_drift().replace(
+        # A catalog from before the run records (#90), with the Last run column: a run
+        # date, a local-only job, and an edited cooldown survive; the new job is numbered
+        # after the local one and gets `-` in the old column.
+        local = with_last_run_column(self.without_asset_drift()).replace(
             "| 2 | `doc-drift` | no | PR | 14d | - |",
             "| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |",
         )
@@ -60,7 +71,7 @@ class CatalogJobs(TempRepo):
             "| 7 | `semantic-duplication` | no | Report | 30d | - |\n| 8 | `own-job` | no | Report | 7d | - |\n",
         )
         self.write_catalog(local)
-        self.assertIn("as job 9", self.run_ok("append-jobs"))
+        self.assertIn("as job 9, Last run -", self.run_ok("append-jobs"))
         after = self.catalog.read_text(encoding="utf-8")
         self.assertIn("| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |", after)
         self.assertIn(
@@ -78,9 +89,9 @@ class CatalogJobs(TempRepo):
         )
 
     def test_changed_rows_and_questions_are_only_reported(self):
-        changed = self.template.replace(
-            "| PR | 14d | - |", "| PR | 7d | - |", 1
-        ).replace("Proven by running the", "Proven by reading the")
+        changed = self.template.replace("| PR | 14d |", "| PR | 7d |", 1).replace(
+            "Proven by running the", "Proven by reading the"
+        )
         self.write_catalog(changed)
         out = self.run_ok("check", "--ci", "none")
         self.assertIn(

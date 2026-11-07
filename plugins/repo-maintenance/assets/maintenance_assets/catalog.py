@@ -12,8 +12,10 @@ from maintenance_assets.asset_list import CATALOG, PLUGIN_ROOT
 from maintenance_assets.errors import CatalogUnreadable, Refused, RepoProblem
 from maintenance_assets.safe_write import overwrite_file, write_refusals
 
+# | # | Job | Scanner | Output | Cooldown |, and in catalogs from before the run records
+# (#90) a sixth cell, Last run, which only `maintenance-runs.py migrate` still reads.
 JOB_ROW = re.compile(
-    r"\|\s*(\d+)\s*\|\s*`([\w-]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|\s*"
+    r"\|\s*(\d+)\s*\|\s*`([\w-]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|(?:([^|]*)\|)?\s*"
 )
 QUESTION = re.compile(r"(\d+)\. \*\*([\w-]+)\*\* - ")
 JOB_FIELDS = ("scanner", "output", "cooldown")
@@ -24,6 +26,7 @@ class JobRow:
     index: int  # into Catalog.lines
     number: int
     fields: tuple[str, ...]  # JOB_FIELDS, stripped
+    last_run: str | None = None  # the old Last run cell, stripped; None without one
 
 
 @dataclass(frozen=True)
@@ -38,6 +41,11 @@ class Catalog:
     lines: list[str]  # with their line endings
     rows: dict[str, JobRow]
     questions: dict[str, Question]
+
+    @property
+    def has_last_run(self) -> bool:
+        """The job table still has the Last run column (not migrated to run records)."""
+        return any(row.last_run is not None for row in self.rows.values())
 
 
 def parse_catalog(text: str, label: str) -> Catalog:
@@ -56,7 +64,8 @@ def parse_catalog(text: str, label: str) -> Catalog:
     while i < end:
         if row := JOB_ROW.fullmatch(bare[i]):
             fields = tuple(row[group].strip() for group in (3, 4, 5))
-            rows.setdefault(row[2], JobRow(i, int(row[1]), fields))
+            last_run = row[6].strip() if row[6] is not None else None
+            rows.setdefault(row[2], JobRow(i, int(row[1]), fields, last_run))
         elif item := QUESTION.match(bare[i]):
             last = i
             while (
@@ -124,8 +133,9 @@ def catalog_drift(root: Path) -> list[str]:
 
 
 def append_jobs(root: Path, dry_run: bool) -> list[str]:
-    """Append each template job missing from MAINTENANCE.md: its table row, renumbered and
-    with Last run `-`, and its open question. Every other line stays byte-identical."""
+    """Append each template job missing from MAINTENANCE.md: its table row, renumbered, and
+    its open question. A table that still has the Last run column gets `-` there. Every
+    other line stays byte-identical."""
     local = parse_catalog(read_catalog(root), CATALOG.target)
     template = template_catalog()
     missing = [name for name in template.rows if name not in local.rows]
@@ -142,8 +152,9 @@ def append_jobs(root: Path, dry_run: bool) -> list[str]:
     for name in missing:
         number += 1
         scanner, output, cooldown = template.rows[name].fields
+        last_run_cell = " - |" if local.has_last_run else ""
         new_rows.append(
-            f"| {number} | `{name}` | {scanner} | {output} | {cooldown} | - |\n"
+            f"| {number} | `{name}` | {scanner} | {output} | {cooldown} |{last_run_cell}\n"
         )
         if question := template.questions.get(name):
             item = template.lines[question.first : question.last + 1]
@@ -152,7 +163,8 @@ def append_jobs(root: Path, dry_run: bool) -> list[str]:
                 *item[1:],
             ]
         lines.append(
-            f"{'would append' if dry_run else 'appended'} {name} as job {number}, Last run -"
+            f"{'would append' if dry_run else 'appended'} {name} as job {number}"
+            + (", Last run -" if local.has_last_run else "")
         )
     catalog = list(local.lines)
     insertions = [(max(row.index for row in local.rows.values()) + 1, new_rows)]

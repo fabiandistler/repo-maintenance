@@ -42,9 +42,16 @@ CI rule instead.
    bootstrap PR description.
 3. `MAINTENANCE.md` exists. Checked BEFORE precondition 2. If not: bootstrap (see below)
    and STOP THERE.
-4. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
+4. The catalog has no per-run fields left (no `Last run` column, no run history, no status
+   block). If it has: this run is the migration to run records (below), one PR, then STOP.
+5. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
    no branch pushed, no PR, no file changed. Report one line instead of the step 6 block:
    `Aborted: open maintenance PR check failed - <reason>`.
+
+## Migration to run records (once per repo)
+
+Branch `maintenance/migrate-runs-<YYYY-MM-DD>`, one PR, then stop. Follow *Migration* in
+`references/run-records.md`, which also defines the record format.
 
 ## Open maintenance PR check
 
@@ -201,19 +208,19 @@ baseline. Add the usethis-style anchored lines `^MAINTENANCE\.md$`, `^scripts$`,
 
 ## Step 1 - Pick the job
 
-From the job table in MAINTENANCE.md:
+On the default branch, pass the jobs with an open maintenance PR (precondition 5) and take
+the `next` line:
 
-```
-score = (today - last_run) / cooldown_days
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" due --skip <jobs with an open PR>
 ```
 
-- `last_run = -` -> score is infinite. A job the repo's table has no row for (`asset-drift`
-  in a catalog from before it existed) counts as `-`.
-- Highest score wins, ties go to catalog order.
-- Score < 1 -> not due.
-- Skip jobs with an open maintenance PR, from the precondition 4 check. They count as
-  in progress.
-- No job due -> report that and stop. A run with no due job is a successful run,
+It computes `score = (today - last_run) / cooldown_days` per job of the table, `last_run`
+being the job's newest record in `maintenance/runs/`. Never run -> infinite; highest score
+wins, ties go to catalog order; score < 1 -> not due. Only merged runs count
+(`references/run-records.md`). Do not compute the score by hand.
+
+- No job due (`next none`) -> report that and stop. A run with no due job is a successful run,
   not a reason to go looking for something.
 
 Never take the job that ran longest ago in absolute terms: a 7-day job would take every slot.
@@ -255,7 +262,7 @@ Re-run the open maintenance PR check immediately before pushing the branch, not 
 step 1: another run or a person may have opened a PR for this job since. If it now lists one
 for this job, or the check fails, abort: push nothing, open no PR, leave the local branch
 unpushed, and report one line naming the reason (`Aborted: open maintenance PR for <job>
-appeared during the run`, or the precondition 4 line).
+appeared during the run`, or the precondition 5 line).
 
 Branch `maintenance/<job>-<YYYY-MM-DD>`, one PR, also for report-only jobs. Open the PR: use
 the GitHub MCP tools if the session has them; otherwise `gh api` against the REST endpoint
@@ -273,7 +280,10 @@ Contents:
 
 1. The change, the report under `maintenance/reports/<YYYY-MM-DD>-<job>.md`, or both: a
    change job writes each finding it may not fix in this PR into that report (step 5b)
-2. Update of MAINTENANCE.md: the job's `Last run`, the status block, a row in the run history
+2. The run record, `maintenance/runs/<YYYY-MM-DD>-<job>.md`. Write it with the script, never
+   edit MAINTENANCE.md for a run:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" record --job <job> --output
+   "<PR|report (n findings)>" --baseline "<status>" --ref <branch> [--report <file>]`
 
 No commit to the default branch. The cooldown only starts when the PR is merged - on purpose;
 the skip rule in step 1 catches the PR that is left lying around.
@@ -287,8 +297,8 @@ for a change job too, with no code change. `maintenance/reports/<YYYY-MM-DD>-<jo
 the job and, for each `[blocked]` line of the scanner, the check, the missing tool or
 unreachable source, and the error class (`tool missing`, or `unreachable` with the HTTP
 status or error type the scanner printed). Findings of the checks that did run go into the
-same report. Update MAINTENANCE.md as for any run, `Last run` included, so the cooldown
-applies and the catalog does not starve; the run history output is `report (blocked)`.
+same report. Write the run record as for any run, so the cooldown applies and the catalog
+does not starve; its output is `report (blocked)`.
 
 ## Step 5b - One issue per actionable report finding
 
@@ -327,6 +337,9 @@ Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
+
+`Next job` is the `next` line of `due` on the run's branch, which holds this run's record,
+with the same `--skip` list.
 
 ## What this skill does not do
 

@@ -77,9 +77,10 @@ update on the routine page after the merge.
 | `.claude-plugin/marketplace.json` | Marketplace manifest |
 | `plugins/repo-maintenance/` | The plugin: skill, scanner, catalog template, CI gates |
 | `docs/agents/` | Conventions for coding agents working on this repo (issues, labels, domain docs), plus the weekly maintenance routine's prompt |
-| `MAINTENANCE.md` | This repo's own maintenance catalog: job table, baseline, run history |
+| `MAINTENANCE.md` | This repo's own maintenance catalog: job table and baseline |
 | `scripts/maintenance-scan.sh` | Symlink to the plugin's scanner, so runs here use the scanner this repo ships |
 | `scripts/maintenance-baseline.sh` | This repo's baseline checks with pinned tool versions, run by maintenance runs and CI |
+| `maintenance/runs/` | One record per maintenance run on this repo; the job choice is derived from them |
 | `maintenance/reports/` | Reports from report-only maintenance runs on this repo |
 | `tests/` | Python unittests for the shipped scripts, gate template and manifests, part of the baseline |
 | `test/` | Bats suite for the shell scripts, part of the baseline; Bats itself vendored as submodules under `test/bats/` |

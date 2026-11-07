@@ -6,21 +6,13 @@ Run by: plugin `repo-maintenance`, skill `maintenance-run`.
 Review date: 2026-12-01 - see sunset condition below.
 -->
 
-## Status
-
-| Field | Value |
-|---|---|
-| Last run | *(none yet)* |
-| Last job | - |
-| Next due job | `deps-audit` (no job has run yet -> catalog order) |
-| Open maintenance PRs | - |
-
 ## Rules
 
 1. **Exactly one job per run.**
 2. **Job choice by relative overdueness:** `score = (today - last_run) / cooldown`.
-   Highest score wins, `-` counts as infinite, ties go to catalog order.
+   Highest score wins, a job never run counts as infinite, ties go to catalog order.
    Reason: picking by absolute date, a 7-day job would take every slot.
+   `last_run` is the date of the job's newest record under *Runs* below.
 3. **A job with an open maintenance PR is skipped** and counts as in progress.
 4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
    too. No commit to the default branch.
@@ -53,16 +45,16 @@ and the triage half of `deps-audit`.
 
 ## Jobs
 
-| # | Job | Scanner | Output | Cooldown | Last run |
-|---|---|---|---|---|---|
-| 1 | `deps-audit` | yes | Report | 7d | - |
-| 2 | `doc-drift` | no | PR | 14d | - |
-| 3 | `dead-exports` | yes | PR | 14d | - |
-| 4 | `error-edges` | no | Report | 14d | - |
-| 5 | `test-flakiness` | yes | PR | 30d | - |
-| 6 | `perf-quickwins` | no | Report | 30d | - |
-| 7 | `semantic-duplication` | no | Report | 30d | - |
-| 8 | `asset-drift` | yes | PR or report | 30d | - |
+| # | Job | Scanner | Output | Cooldown |
+|---|---|---|---|---|
+| 1 | `deps-audit` | yes | Report | 7d |
+| 2 | `doc-drift` | no | PR | 14d |
+| 3 | `dead-exports` | yes | PR | 14d |
+| 4 | `error-edges` | no | Report | 14d |
+| 5 | `test-flakiness` | yes | PR | 30d |
+| 6 | `perf-quickwins` | no | Report | 30d |
+| 7 | `semantic-duplication` | no | Report | 30d |
+| 8 | `asset-drift` | yes | PR or report | 30d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -88,11 +80,13 @@ Open question per job (details in the skill under `references/jobs.md`):
 
 *(empty)*
 
-## Run history
+## Runs
 
-| Date | Job | Output | PR |
-|---|---|---|---|
-| - | - | - | - |
+Every run adds one record, `maintenance/runs/<YYYY-MM-DD>-<job>.md` (date, job, output,
+baseline, PR branch, report), and edits nothing else that runs share, so open maintenance
+PRs never conflict. Last run, score and the next due job are derived from these records by
+`maintenance-runs.py due`; this file holds only the catalog. Only merged runs count: a
+record reaches the default branch with its PR.
 
 ## Sunset condition
 

@@ -197,8 +197,8 @@ go into the report.
 Agent-written code accumulates the same logic written differently in several places.
 Token-based duplicate detectors do not see it, and a diff review only sees one side of it.
 
-Scope: functions added or changed since the job's last run, compared against the rest of
-the package.
+Scope: functions added or changed since the job's last run (its `last` date in the
+`maintenance-runs.py due` output), compared against the rest of the package.
 
 ```bash
 git log --since=<last_run> --name-only --pretty=format: -- '*.R' '*.py' | sort -u
@@ -275,8 +275,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" append-jobs
 For a workflow it takes the content from the plugin and the pins from the repo: every action
 the repo already pins keeps the repo's ref and comment, an action new to the repo gets the
 plugin's pin. An update never downgrades a pin, and the repo's Dependabot keeps owning them.
-`append-jobs` appends each missing job's row (renumbered, Last run `-`) and its open
-question; existing rows, the run history and local edits stay byte-identical. List the
+`append-jobs` appends each missing job's row (renumbered; `-` in a `Last run` column that a
+catalog not yet migrated to run records still has) and its open question; existing rows and
+local edits stay byte-identical. List the
 re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
 
 **Report** everything else in `maintenance/reports/<date>-asset-drift.md`: per `adapted` or
