@@ -10,7 +10,7 @@
 
 set -uo pipefail
 
-ZIZMOR=1.30.1
+ZIZMOR=1.32.0
 ACTIONLINT_PY=1.7.12.25
 PREK=0.5.5
 
