@@ -16,7 +16,7 @@ always conflicted, and the second one needed a manual rebase.
 - date: 2026-11-06
 - job: deps-audit
 - output: report (3 findings)
-- baseline: green, 8/8
+- baseline: 8/8 passed
 - ref: maintenance/deps-audit-2026-11-06
 - report: maintenance/reports/2026-11-06-deps-audit.md
 ```

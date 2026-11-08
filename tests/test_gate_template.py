@@ -1,20 +1,28 @@
-"""Guards the zizmor pin in the shipped maintenance-gate template (#71).
+"""Guards the shipped CI templates.
 
-Without a `version` input, zizmor-action runs whatever it treats as `latest`, so an
-action bump silently moves zizmor and new audits can turn consumer gates red. The
-template must pass an exact X.Y.Z, which deps-audit then tracks.
+maintenance-gate (#71): without a `version` input, zizmor-action runs whatever it treats
+as `latest`, so an action bump silently moves zizmor and new audits can turn consumer
+gates red. The template must pass an exact X.Y.Z, which deps-audit then tracks.
+
+maintenance-deps-audit (#123): the weekly report step tolerates uv's exit 1 (findings)
+only. Exit 2 (stale uv.lock, OSV or index unreachable) must fail the scheduled run, or
+an empty SARIF reads as "no findings".
 
 Run: python3 -m unittest tests/test_gate_template.py
 """
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
+DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
 
 
 def zizmor_step(workflow: str) -> str:
@@ -33,6 +41,46 @@ class ZizmorVersionPinned(unittest.TestCase):
     def test_zizmor_step_pins_an_exact_version(self):
         step = zizmor_step(GATE.read_text(encoding="utf-8"))
         self.assertRegex(step, r"(?m)^\s+version: ['\"]?\d+\.\d+\.\d+['\"]?\s*$")
+
+
+def step_run(workflow: str, name: str) -> str:
+    """The one-line `run:` of the step called NAME."""
+    match = re.search(
+        rf"^\s*- name: {re.escape(name)}\n(?:\s+(?!- )\S.*\n)*?\s+run: (.+)$",
+        workflow,
+        flags=re.MULTILINE,
+    )
+    if match is None:
+        raise AssertionError(f"no one-line run: in step {name!r}")
+    return match.group(1)
+
+
+class DepsAuditReportStep(unittest.TestCase):
+    """Runs the report step's command as GitHub does (bash -e) with a stub uv."""
+
+    def run_step(self, uv_exit: int) -> int:
+        command = step_run(DEPS_AUDIT.read_text(encoding="utf-8"), "uv audit (report)")
+        with tempfile.TemporaryDirectory() as tmp:
+            uv = Path(tmp, "uv")
+            uv.write_text(f"#!/bin/sh\nexit {uv_exit}\n", encoding="utf-8")
+            uv.chmod(0o755)
+            env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}"}
+            return subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", command],
+                cwd=tmp,
+                env=env,
+                check=False,
+            ).returncode
+
+    def test_clean_audit_passes(self):
+        self.assertEqual(self.run_step(0), 0)
+
+    def test_findings_pass_so_the_weekly_report_stays_green(self):
+        self.assertEqual(self.run_step(1), 0)
+
+    def test_a_uv_error_fails_the_scheduled_run(self):
+        # uv exits 2 on a stale uv.lock under --locked and when OSV or the index is down.
+        self.assertNotEqual(self.run_step(2), 0)
 
 
 if __name__ == "__main__":

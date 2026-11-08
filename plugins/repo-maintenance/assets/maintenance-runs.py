@@ -55,7 +55,7 @@ HELP_EPILOG = """\
 Examples:
   python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" due --skip doc-drift
   python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" record --job deps-audit \\
-    --output "report (3 findings)" --baseline "green, 8/8" \\
+    --output "report (3 findings)" --baseline "8/8 passed" \\
     --ref maintenance/deps-audit-2026-11-06 --report maintenance/reports/2026-11-06-deps-audit.md
   python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" migrate --dry-run
 Exit codes: 0 done (due: also when no job is due), 2 usage, 3 environment (no Git repo,
@@ -168,7 +168,11 @@ def parser() -> argparse.ArgumentParser:
     rec = verbs.add_parser("record", help="write this run's record")
     rec.add_argument("--job", required=True)
     rec.add_argument("--output", required=True, help='e.g. "PR", "report (2 findings)"')
-    rec.add_argument("--baseline", required=True, help='e.g. "green, 8/8"')
+    rec.add_argument(
+        "--baseline",
+        required=True,
+        help='the baseline summary, e.g. "8/8 passed" (free text)',
+    )
     rec.add_argument("--ref", required=True, help="the run's branch or PR URL")
     rec.add_argument(
         "--report", default=None, help="the report file, if the run wrote one"

@@ -44,5 +44,21 @@ class BaseRevision(unittest.TestCase):
         )
 
 
+class Latin1Description(unittest.TestCase):
+    def test_new_r_deps_reads_a_latin1_description_at_base_and_in_the_worktree(self):
+        # R and CRAN accept `Encoding: latin1`; only the author name is non-ASCII (#125).
+        head = "Package: p\nAuthor: J\u00f6rg\nEncoding: latin1\nImports: gh\n"
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run(["git", "init", "-q"], check=True)  # nosec B603 B607
+            Path("DESCRIPTION").write_text(head, encoding="latin-1")
+            subprocess.run([*git, "add", "DESCRIPTION"], check=True)  # nosec B603
+            subprocess.run([*git, "commit", "-qm", "base"], check=True)  # nosec B603
+            Path("DESCRIPTION").write_text(
+                head.replace("gh\n", "gh, jsonlite\n"), encoding="latin-1"
+            )
+            self.assertEqual(new_deps_mod.new_r_deps("HEAD"), ({"jsonlite"}, set()))
+
+
 if __name__ == "__main__":
     unittest.main()

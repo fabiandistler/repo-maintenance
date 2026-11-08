@@ -159,10 +159,12 @@ class Advisories(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
-    def run_main(self, description: str, *extra: str) -> tuple[int, str, str]:
+    def run_main(
+        self, description: str, *extra: str, encoding: str = "utf-8"
+    ) -> tuple[int, str, str]:
         with tempfile.TemporaryDirectory() as tmp:
             desc = Path(tmp) / "DESCRIPTION"
-            desc.write_text(description, encoding="utf-8")
+            desc.write_text(description, encoding=encoding)
             dump = Path(tmp) / "all.zip"
             dump.write_bytes(dump_bytes(RECORDS))
             out, err = StringIO(), StringIO()
@@ -180,6 +182,15 @@ class Main(unittest.TestCase):
         self.assertIn("raise the lower bound: readxl (>= 1.4.2)", out)
         self.assertIn("no fixed version for an admitted range", out)
         self.assertIn("ok           Imports: readxl (>= 1.3.0) - RSEC-2023-0", out)
+
+    def test_latin1_description_is_audited(self):
+        # R and CRAN accept `Encoding: latin1`; only the author name is non-ASCII (#125).
+        code, out, _ = self.run_main(
+            "Package: p\nAuthor: J\u00f6rg\nEncoding: latin1\nImports: readxl (>= 1.3.0)\n",
+            encoding="latin-1",
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("raise the lower bound: readxl (>= 1.4.2)", out)
 
     def test_no_advisory_says_so(self):
         code, out, _ = self.run_main("Package: p\nImports: cli\n")

@@ -58,8 +58,8 @@ actionlint on the shipped gates, the two manifests as JSON, the unittests `tests
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. ruff and shellcheck take their
 version from the hook revs in `.pre-commit-config.yaml`, so hook and baseline run the same release. The `baseline` job in
-`maintenance-gate` runs the same script on every PR. Record the summary line
-(`baseline: N/8 passed`) as the `baseline` of the run record.
+`maintenance-gate` runs the same script on every PR. Record `N/8 passed` (the summary line
+without its `baseline:` prefix) as the `baseline` of the run record.
 `zizmor --offline` because online audits need a GitHub token.
 
 `scripts/maintenance-scan.sh` is a symlink to `plugins/repo-maintenance/assets/maintenance-scan.sh`,

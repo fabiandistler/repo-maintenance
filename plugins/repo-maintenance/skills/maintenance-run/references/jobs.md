@@ -13,7 +13,10 @@ For every job: a finding without evidence is not reported.
 
 - uv projects (`uv.lock`) with GitHub Actions: in CI, workflow `maintenance-deps-audit`
   (`uv audit`). It blocks PRs that touch `uv.lock` / `pyproject.toml` and uploads a weekly
-  SARIF report (artifact `uv-audit`). This job triages the latest weekly report.
+  SARIF report (artifact `uv-audit`). This job triages the latest weekly report. Findings
+  keep that scheduled run green. A **failed** scheduled run means the audit did not run (a
+  stale `uv.lock`, or OSV or the index unreachable; the uv error is in the run log): report
+  deps-audit as blocked, not as "no findings", and do not triage its artifact.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
   Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
   (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, `uv pip list
@@ -23,7 +26,9 @@ For every job: a finding without evidence is not reported.
   goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
   prints `[skipped]` for the package audit and only checks for Renovate or Dependabot.
   `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
-  as not covered rather than clean.
+  as not covered rather than clean. `[not checked]` means a check failed with an error of
+  its own (the traceback is above the line): report that check as not covered and the error
+  as a finding, which step 5b files as an issue.
 
 What a tool decides conclusively (is package X in version Y affected) does not belong in this
 job. Add per finding:
@@ -107,7 +112,10 @@ linter can judge, because their use lies outside the file.
 
 `scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
 references in tests/, vignettes/, inst/, demo/). Without `DESCRIPTION`, `pyproject.toml` or
-`requirements.txt` it exits 3: no tooling coverage, not "nothing found".
+`requirements.txt` it exits 3: no tooling coverage, not "nothing found". Without Rscript, or
+when uvx is missing or cannot fetch vulture or ruff from PyPI, it reports that check as
+`[blocked]` with the uvx error above the line and exits 6, so a scan that never ran does not
+read as "no candidates".
 
 Prove each candidate individually before removing it:
 
