@@ -110,7 +110,10 @@ linter can judge, because their use lies outside the file.
 
 `scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
 references in tests/, vignettes/, inst/, demo/). Without `DESCRIPTION`, `pyproject.toml` or
-`requirements.txt` it exits 3: no tooling coverage, not "nothing found".
+`requirements.txt` it exits 3: no tooling coverage, not "nothing found". Without Rscript, or
+when uvx is missing or cannot fetch vulture or ruff from PyPI, it reports that check as
+`[blocked]` with the uvx error above the line and exits 6, so a scan that never ran does not
+read as "no candidates".
 
 Prove each candidate individually before removing it:
 

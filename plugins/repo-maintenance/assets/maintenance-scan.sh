@@ -107,6 +107,21 @@ blocked() {
   BLOCKED+=("$1: $2")
 }
 
+# uvx_ready TOOL CHECK - true if uvx can provide TOOL. Otherwise CHECK is [blocked], with
+# uv's error above the line: the tool's own exit code cannot tell a fetch failure from a
+# finding, and a run on nothing must not read as a clean scan (#124).
+uvx_ready() {
+  local err
+  if ! has uvx; then
+    blocked "$2" "tool missing - uvx"
+    return 1
+  fi
+  err="$(uvx "$1" --version 2>&1)" && return 0
+  printf '%s\n' "$err"
+  blocked "$2" "unreachable - PyPI via uvx (uvx error above)"
+  return 1
+}
+
 case "$JOB" in
 
   deps-audit)
@@ -232,10 +247,11 @@ case "$JOB" in
 
     if is_python; then
       hdr "Python: vulture (min-confidence 80, CANDIDATES)"
-      if has uvx; then uvx vulture . --min-confidence 80 2>&1 || true; else blocked "vulture" "tool missing - uvx"; fi
+      # Findings never fail the scan; only a tool uvx cannot provide is blocked.
+      if uvx_ready vulture "vulture"; then uvx vulture . --min-confidence 80 2>&1 || true; fi
 
       hdr "Python: __all__ entries with no reference outside the module"
-      if has uvx; then uvx ruff check --select F822 . 2>&1 || true; else blocked "ruff F822" "tool missing - uvx"; fi
+      if uvx_ready ruff "ruff F822"; then uvx ruff check --select F822 . 2>&1 || true; fi
     fi
 
     hdr "Required evidence per removal"

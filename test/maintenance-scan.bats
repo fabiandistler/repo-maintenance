@@ -4,7 +4,8 @@
 # test-flakiness job against temp Git repos. Needs git only: test-flakiness is a pure
 # grep; deps-audit runs with python3, Rscript and uv stubbed or absent (which checks
 # run or are blocked, not their findings - those are in tests/test_r_advisories.py);
-# dead-exports needs R/Python tooling and is exercised only without it (blocked).
+# dead-exports runs with Rscript absent (blocked) and uvx stubbed or absent (which
+# checks run or are blocked, not their candidates).
 # In a repo with no DESCRIPTION, pyproject.toml or requirements.txt only dead-exports
 # exits 3; test-flakiness and deps-audit's Renovate/Dependabot check still run.
 
@@ -185,6 +186,47 @@ bare_path() {
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" dead-exports
   assert_failure 6
   assert_output --partial "[blocked] vulture: tool missing - uvx"
+}
+
+# uvx_stub PROBE_STATUS RUN_STATUS - a uvx that exits PROBE_STATUS for `<tool> --version`
+# and RUN_STATUS for any other call, logging its arguments to $STUB_LOG.
+uvx_stub() {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/usr/bin/env bash\necho "uvx $*" >>"%s"\n[ "${2:-}" = "--version" ] && exit %s\nexit %s\n' \
+    "$STUB_LOG" "$1" "$2" >"${BATS_TEST_TMPDIR}/bin/uvx"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/uvx"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+}
+
+@test "dead-exports with uvx unable to fetch vulture and ruff blocks both, exit 6, runs neither" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  uvx_stub 1 0
+  run --separate-stderr "$SCAN" dead-exports
+  assert_failure 6
+  assert_output --partial "[blocked] vulture: unreachable - PyPI via uvx"
+  assert_output --partial "[blocked] ruff F822: unreachable - PyPI via uvx"
+  assert_output --partial "Required evidence per removal"
+  assert_stderr --partial "Blocked: 2 check(s)"
+  run cat "$STUB_LOG"
+  assert_output --partial "uvx vulture --version"
+  assert_output --partial "uvx ruff --version"
+  refute_output --partial "--min-confidence"
+  refute_output --partial "--select F822"
+}
+
+@test "dead-exports with vulture and ruff reachable runs both; their findings never fail the scan" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  uvx_stub 0 3
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  refute_output --partial "[blocked]"
+  run cat "$STUB_LOG"
+  assert_output --partial "uvx vulture . --min-confidence 80"
+  assert_output --partial "uvx ruff check --select F822 ."
 }
 
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {
