@@ -221,6 +221,11 @@ class Refusals(RunsRepo):
 
 
 class Record(RunsRepo):
+    def test_record_help_shows_the_baseline_as_the_summary_without_its_prefix(self):
+        # The baseline script prints "baseline: N/8 passed"; the record holds "N/8 passed" (#126).
+        self.assertIn('e.g. "8/8 passed"', self.runs("record", "--help"))
+        self.assertIn('--baseline "8/8 passed"', self.runs("--help"))
+
     def test_record_writes_every_field_on_one_line(self):
         self.runs(
             "record",
@@ -229,7 +234,7 @@ class Record(RunsRepo):
             "--output",
             "report (3\nfindings)",
             "--baseline",
-            "green, 8/8",
+            "8/8 passed",
             "--ref",
             "maintenance/deps-audit-2026-11-06",
             "--report",
@@ -243,7 +248,7 @@ class Record(RunsRepo):
         self.assertEqual(
             text,
             "# Run 2026-11-06 deps-audit\n\n- date: 2026-11-06\n- job: deps-audit\n"
-            "- output: report (3 findings)\n- baseline: green, 8/8\n"
+            "- output: report (3 findings)\n- baseline: 8/8 passed\n"
             "- ref: maintenance/deps-audit-2026-11-06\n"
             "- report: maintenance/reports/2026-11-06-deps-audit.md\n",
         )
