@@ -47,6 +47,8 @@ In the target repo, start from a clean working tree on the default branch, then 
 - `scripts/maintenance-scan.sh`, the scanner; for R projects also
   `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
+  Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
+  the PR adds with them.
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
@@ -106,13 +108,20 @@ A job belongs in the catalog only if a question is still open after the tools ha
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), vulture, grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
 `dead-exports`, the part no linter can judge across the package boundary.
+
+The `instruction-unicode` job reads every tracked instruction file (`AGENTS.md`, `CLAUDE.md`,
+`SKILL.md`, `.claude/`, ...) and fails on invisible characters: zero-width, bidirectional and tag
+characters that can carry text a reviewer does not see in a diff. Emoji joiners and variation
+selectors pass only inside an emoji. Which files and characters count is in the docstring of
+`assets/maintenance-instruction-unicode.py`, the one place both gates read it from. Readable
+but malicious text still needs review.
 
 The ruff step has no `--select`: that would replace ruff's default rule set (blind
 `except Exception` as `BLE001`, blocking calls in `async def` as `ASYNC2xx`) and the repo's own
@@ -171,6 +180,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
+  assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates
   assets/maintenance-r-advisories.py         R advisory check (OSV CRAN vs. DESCRIPTION), run by the scanner
   assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
 ```

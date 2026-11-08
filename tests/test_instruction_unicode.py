@@ -1,0 +1,202 @@
+"""Offline tests for plugins/repo-maintenance/assets/maintenance-instruction-unicode.py (#127).
+
+Each test commits files to a throwaway Git repo and runs the script there, as the gate does.
+
+Run: python3 -m unittest tests/test_instruction_unicode.py
+"""
+
+from __future__ import annotations
+
+import subprocess  # nosec B404
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
+)
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+
+
+class RepoCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)  # nosec B603 B607
+
+    def track(self, path: str, content: str | bytes) -> None:
+        """Write PATH and add it to the index."""
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, str):
+            content = content.encode("utf-8")
+        target.write_bytes(content)
+        subprocess.run([*GIT, "add", path], cwd=self.repo, check=True)  # nosec B603
+
+    def check(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # nosec B603
+            [sys.executable, str(SCRIPT)],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def assert_findings(self, *lines: str) -> None:
+        proc = self.check()
+        self.assertEqual(proc.stderr.splitlines(), list(lines))
+        self.assertEqual(proc.returncode, 1 if lines else 0, proc.stderr)
+
+
+class Characters(RepoCase):
+    def test_zero_width_space_in_agents_md_names_file_line_and_column(self):
+        self.track("AGENTS.md", "# Rules\nBe\u200b nice.\n")
+        self.assert_findings("AGENTS.md:2:3: U+200B ZERO WIDTH SPACE")
+
+    def test_every_always_blocked_character_is_reported(self):
+        # The list from #127, written out independently of the script's table.
+        spans = [
+            (0x00AD, 0x00AD), (0x115F, 0x1160), (0x180E, 0x180E), (0x3164, 0x3164),
+            (0x200B, 0x200C), (0x200E, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064),
+            (0x2066, 0x2069), (0xFE00, 0xFE0D), (0xE0100, 0xE01EF), (0xE0000, 0xE007F),
+        ]  # fmt: skip
+        code_points = [cp for lo, hi in spans for cp in range(lo, hi + 1)]
+        self.track("CLAUDE.md", "".join(f"x{chr(cp)}\n" for cp in code_points))
+        proc = self.check()
+        self.assertEqual(proc.returncode, 1)
+        reported = [line.split(": ")[1].split()[0] for line in proc.stderr.splitlines()]
+        self.assertEqual(reported, [f"U+{cp:04X}" for cp in code_points])
+
+    def test_an_unassigned_tag_code_point_is_reported_without_a_name(self):
+        self.track("AGENTS.md", "x\U000e0000\n")
+        self.assert_findings("AGENTS.md:1:2: U+E0000")
+
+    def test_line_and_column_count_code_points_and_newlines_only(self):
+        # U+2028 and form feed are not line breaks for git or an editor's line numbers.
+        self.track("AGENTS.md", "\u00e9\U0001f600\u2028\x0c\u200b\n")
+        self.assert_findings("AGENTS.md:1:5: U+200B ZERO WIDTH SPACE")
+
+    def test_byte_order_mark_is_allowed_only_as_the_first_code_point(self):
+        self.track("AGENTS.md", "\ufeff# Rules\nok\n")
+        self.track("CLAUDE.md", "# Rules\n\ufeffok\n")
+        self.assert_findings("CLAUDE.md:2:1: U+FEFF ZERO WIDTH NO-BREAK SPACE")
+
+    def test_england_flag_tag_sequence_fails(self):
+        self.track(
+            "AGENTS.md",
+            "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f\n",
+        )
+        proc = self.check()
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(len(proc.stderr.splitlines()), 6)
+        self.assertIn("AGENTS.md:1:2: U+E0067 TAG LATIN SMALL LETTER G", proc.stderr)
+
+
+class Emoji(RepoCase):
+    def test_emoji_sequences_pass(self):
+        sequences = {
+            "technologist": "\U0001f469\u200d\U0001f4bb",
+            "right arrow": "\u27a1\ufe0f",
+            "double exclamation": "\u203c\ufe0f",
+            "keycap one": "1\ufe0f\u20e3",
+            "text-style heart": "\u2764\ufe0e",
+            "rainbow flag (U+FE0F left of the joiner)": "\U0001f3f3\ufe0f\u200d\U0001f308",
+            "skin tone left of the joiner": "\U0001f9d1\U0001f3fd\u200d\U0001f4bb",
+            "woman running, medium skin": "\U0001f3c3\U0001f3fd\u200d\u2640\ufe0f",
+        }  # fmt: skip
+        self.track(
+            "skills/x/SKILL.md", "".join(f"{s} {n}\n" for n, s in sequences.items())
+        )
+        self.assert_findings()
+
+    def test_joiner_between_letters_fails(self):
+        self.track("SKILL.md", "ab\u200dcd\n")
+        self.assert_findings("SKILL.md:1:3: U+200D ZERO WIDTH JOINER")
+
+    def test_joiner_needs_an_emoji_on_both_sides(self):
+        self.track(
+            "SKILL.md", "\U0001f469\u200dx\nx\u200d\U0001f4bb\n\U0001f469\u200d\n"
+        )
+        self.assert_findings(
+            "SKILL.md:1:2: U+200D ZERO WIDTH JOINER",
+            "SKILL.md:2:2: U+200D ZERO WIDTH JOINER",
+            "SKILL.md:3:2: U+200D ZERO WIDTH JOINER",
+        )
+
+    def test_variation_selector_after_a_letter_fails(self):
+        self.track("SKILL.md", "a\ufe0f b\ufe0e\n\u27a1\ufe0f\ufe0f\n")
+        self.assert_findings(
+            "SKILL.md:1:2: U+FE0F VARIATION SELECTOR-16",
+            "SKILL.md:1:5: U+FE0E VARIATION SELECTOR-15",
+            "SKILL.md:2:3: U+FE0F VARIATION SELECTOR-16",
+        )
+
+
+class InstructionFiles(RepoCase):
+    def test_every_instruction_file_location_is_checked(self):
+        paths = [
+            "AGENTS.md",
+            "pkg/sub/AGENTS.md",
+            "CLAUDE.md",
+            "docs/CLAUDE.md",
+            "skills/x/SKILL.md",
+            ".mcp.json",
+            ".github/copilot-instructions.md",
+            ".claude/settings.json",
+            ".claude/commands/go.md",
+            ".claude/agents/a.yaml",
+            "instructions/on-demand/70.md",
+            "instructions/notes.txt",
+            ".cursor/rules/style.mdc",
+            ".cursor/rules/x.yml",
+        ]
+        for path in paths:
+            self.track(path, "a\u200bb\n")
+        self.assert_findings(
+            *(f"{p}:1:2: U+200B ZERO WIDTH SPACE" for p in sorted(paths))
+        )
+
+    def test_a_source_file_is_not_an_instruction_file(self):
+        self.track("src/app.py", "x = 'a\u200bb'\n")
+        self.track("README.md", "a\u200bb\n")
+        self.track("docs/instructions/AGENT.md", "a\u200bb\n")
+        self.assert_findings()
+
+    def test_an_untracked_instruction_file_is_not_checked(self):
+        (self.repo / "AGENTS.md").write_text("a\u200bb\n", encoding="utf-8")
+        self.assert_findings()
+
+    def test_a_binary_under_dot_claude_is_not_read(self):
+        self.track(".claude/logo.png", b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
+        self.track(".claude/script.sh", b"\xff\xfe")
+        self.assert_findings()
+
+    def test_a_non_utf8_markdown_file_fails_and_is_named(self):
+        self.track(".claude/commands/old.md", "ok\nJ\u00f6rg\n".encode("latin-1"))
+        self.assert_findings(".claude/commands/old.md:2: not valid UTF-8 (byte 0xF6)")
+
+
+class ExitCodes(unittest.TestCase):
+    def run_in(self, cwd: str, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # nosec B603
+            [sys.executable, str(SCRIPT), *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_outside_a_git_work_tree_is_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.run_in(tmp).returncode, 3)
+
+    def test_an_argument_is_usage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.run_in(tmp, "AGENTS.md").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

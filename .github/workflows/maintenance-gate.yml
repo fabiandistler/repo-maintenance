@@ -2,7 +2,9 @@
 # spends a rotation slot on it. Paired with MAINTENANCE.md, which lists under
 # "What does NOT belong in this catalog" the jobs these checks replace.
 #
-# Only the secrets job from the plugin template. Omitted deliberately:
+# The secrets and instruction-unicode jobs from the plugin template; the latter
+# runs the script from its plugin path, since this repo has no copy under
+# scripts/ (#127). Omitted deliberately:
 #   - python-lint / r-lint: gated on pyproject.toml / requirements.txt / DESCRIPTION,
 #     which this repo does not have, so they would never run.
 #   - workflow-security (zizmor): the `baseline` job already runs zizmor over this
@@ -40,6 +42,15 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  instruction-unicode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: invisible characters in instruction files
+        run: python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py
 
   baseline:
     runs-on: ubuntu-latest

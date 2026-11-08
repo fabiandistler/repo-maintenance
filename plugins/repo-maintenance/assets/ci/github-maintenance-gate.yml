@@ -1,6 +1,7 @@
 # maintenance-gate - blocks what a tool can decide conclusively.
 # These checks replace the former catalog jobs `security-footguns` and
 # `dead-code` (local variables/imports). What is green here needs no agent run.
+# Needs scripts/maintenance-instruction-unicode.py (copied by the bootstrap run).
 #
 # Actions are pinned to commit SHAs: zizmor's `unpinned-uses` audit (job
 # workflow-security) blocks tag refs, so the gate would otherwise fail itself.
@@ -64,6 +65,19 @@ jobs:
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  instruction-unicode:
+    # Invisible characters (zero-width, bidirectional, tag) in the files coding
+    # agents load as trusted guidance: AGENTS.md, CLAUDE.md, SKILL.md, .claude/,
+    # ... (#127). Which files and characters count lives in the script only.
+    # The runner's own python3 runs it: standard library, Python 3.10+.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: invisible characters in instruction files
+        run: python3 scripts/maintenance-instruction-unicode.py
 
   python-lint:
     runs-on: ubuntu-latest

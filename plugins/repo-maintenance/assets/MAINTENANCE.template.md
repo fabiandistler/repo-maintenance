@@ -31,6 +31,7 @@ regularly finds nothing when CI is green only burns rotation slots.
 | security-footguns | gitleaks, bandit, ruff default rules (`BLE001`, `S110`, `ASYNC`) + prek hooks (gitleaks on commit) |
 | dead-code (local vars/imports) | `ruff F401/F841`, `lintr::object_usage_linter` |
 | workflow security | zizmor (GitHub Actions) |
+| invisible characters in instruction files | `maintenance-instruction-unicode.py` in the maintenance gate |
 | deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
 | new dependencies (slopsquatting) | `maintenance-new-deps`: report on PRs that add a dependency |
 

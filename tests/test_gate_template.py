@@ -8,6 +8,9 @@ maintenance-deps-audit (#123): the weekly report step tolerates uv's exit 1 (fin
 only. Exit 2 (stale uv.lock, OSV or index unreachable) must fail the scheduled run, or
 an empty SARIF reads as "no findings".
 
+instruction-unicode (#127): both maintenance gates run the shipped script, so the character
+set lives in that script only, and the GitHub job adds no third-party action.
+
 Run: python3 -m unittest tests/test_gate_template.py
 """
 
@@ -23,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
 DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
+AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
+UNICODE_RUN = "python3 scripts/maintenance-instruction-unicode.py"
 
 
 def zizmor_step(workflow: str) -> str:
@@ -81,6 +86,36 @@ class DepsAuditReportStep(unittest.TestCase):
     def test_a_uv_error_fails_the_scheduled_run(self):
         # uv exits 2 on a stale uv.lock under --locked and when OSV or the index is down.
         self.assertNotEqual(self.run_step(2), 0)
+
+
+def github_job(workflow: str, name: str) -> str:
+    """The job NAME: from its key under `jobs:` up to the next job or the end."""
+    match = re.search(
+        rf"^  {re.escape(name)}:\n.*?(?=^  \S|\Z)",
+        workflow,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"no job {name!r}")
+    return match.group(0)
+
+
+class InstructionUnicodeInBothGates(unittest.TestCase):
+    def test_github_gate_runs_the_script_with_checkout_as_its_only_action(self):
+        job = github_job(GATE.read_text(encoding="utf-8"), "instruction-unicode")
+        self.assertIn(f"run: {UNICODE_RUN}", job)
+        actions = re.findall(r"uses: ([\w.-]+/[\w.-]+)@", job)
+        self.assertEqual(actions, ["actions/checkout"])
+
+    def test_azure_gate_runs_the_script(self):
+        self.assertIn(UNICODE_RUN, AZURE_GATE.read_text(encoding="utf-8"))
+
+    def test_neither_gate_repeats_the_character_list(self):
+        for gate in (GATE, AZURE_GATE):
+            with self.subTest(gate=gate.name):
+                self.assertNotRegex(
+                    gate.read_text(encoding="utf-8"), r"(?i)200B|\\u200b|FEFF|E0000"
+                )
 
 
 if __name__ == "__main__":

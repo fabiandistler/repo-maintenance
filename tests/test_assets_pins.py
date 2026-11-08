@@ -37,8 +37,8 @@ class Pins(TempRepo):
         )
         self.assertEqual(
             self.plugin_gate.count(self.CHECKOUT),
-            4,
-            "fixture: checkout is used 4 times",
+            5,
+            "fixture: checkout is used 5 times",
         )
         self.assertEqual(
             self.plugin_gate.count(self.GITLEAKS), 1, "fixture: gitleaks is used once"
