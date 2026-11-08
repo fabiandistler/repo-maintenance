@@ -70,6 +70,10 @@ follow the `## Prompt` block of that file on `main`, so a merged change to that 
 applies from the next run. Only a change to the bootstrap or to the settings needs a hand
 update on the routine page after the merge.
 
+Routines that maintain other repos use the same pattern with one shared prompt, versioned
+in
+[`docs/agents/target-repo-maintenance-routine.md`](docs/agents/target-repo-maintenance-routine.md).
+
 ## Repository layout
 
 | Path | What it is |
