@@ -13,7 +13,10 @@ For every job: a finding without evidence is not reported.
 
 - uv projects (`uv.lock`) with GitHub Actions: in CI, workflow `maintenance-deps-audit`
   (`uv audit`). It blocks PRs that touch `uv.lock` / `pyproject.toml` and uploads a weekly
-  SARIF report (artifact `uv-audit`). This job triages the latest weekly report.
+  SARIF report (artifact `uv-audit`). This job triages the latest weekly report. Findings
+  keep that scheduled run green. A **failed** scheduled run means the audit did not run (a
+  stale `uv.lock`, or OSV or the index unreachable; the uv error is in the run log): report
+  deps-audit as blocked, not as "no findings", and do not triage its artifact.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
   Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
   (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, `uv pip list

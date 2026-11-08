@@ -39,9 +39,12 @@ jobs:
       - name: uv audit (blocking)
         if: hashFiles('uv.lock') != '' && github.event_name == 'pull_request'
         run: uv audit --locked --preview-features audit-command
+      # uv audit exits 0 clean, 1 on findings (SARIF written), 2 on any error (stale
+      # uv.lock under --locked, OSV or the index unreachable). Only 1 keeps the report
+      # green: on 2 the SARIF is empty, and a green run would read as "no findings".
       - name: uv audit (report)
         if: hashFiles('uv.lock') != '' && github.event_name != 'pull_request'
-        run: uv audit --locked --preview-features audit-command --output-format sarif > uv-audit.sarif || true
+        run: uv audit --locked --preview-features audit-command --output-format sarif > uv-audit.sarif || [ "$?" -eq 1 ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: hashFiles('uv.lock') != '' && github.event_name != 'pull_request'
         with:
