@@ -27,7 +27,9 @@ Requirements:
 
 The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
 blocked checks with exit 6 ([Exit codes](#exit-codes)) instead of silently skipping them; the
-run then delivers a report PR and files one issue per blocked source.
+run then delivers a report PR and files one issue per blocked source. A check that fails
+with an error of its own prints `[not checked]` and does not change the exit code; the run
+reports it as not covered and files the error as a finding.
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance

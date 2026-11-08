@@ -298,6 +298,24 @@ uvx_stub() {
   assert_success
   assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
   refute_output --partial "[blocked] OSV CRAN advisories"
+  refute_output --partial "[not checked] OSV CRAN advisories"
+  refute_stderr --partial "Blocked:"
+  refute_stderr --partial "Not checked:"
+}
+
+@test "deps-audit with the OSV CRAN helper crashing (exit 1) reports the check as not checked" {
+  # Not blocked: a crash is a bug in the helper, not a missing tool or source (#125).
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 1
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[not checked] OSV CRAN advisories: maintenance-r-advisories.py exited 1 (error above)"
+  refute_output --partial "[blocked] OSV CRAN advisories"
+  assert_stderr --partial "Not checked: 1 check(s) failed with an error"
+  assert_stderr --partial "  OSV CRAN advisories: maintenance-r-advisories.py exited 1 (error above)"
   refute_stderr --partial "Blocked:"
 }
 
