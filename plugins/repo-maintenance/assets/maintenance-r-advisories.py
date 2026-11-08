@@ -296,9 +296,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
-    # R accepts a non-UTF-8 DESCRIPTION (`Encoding: latin1`). Dependency names are ASCII,
-    # so undecodable bytes (an author name) are replaced instead of crashing the check (#125).
-    description = Path(args.description).read_text(encoding="utf-8", errors="replace")
+    description = Path(args.description).read_text(
+        encoding="utf-8", errors=new_deps.DECODE_ERRORS
+    )
     deps = new_deps.r_dep_entries(description)
     try:
         dump = (
