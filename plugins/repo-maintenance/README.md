@@ -119,8 +119,8 @@ A job belongs in the catalog only if a question is still open after the tools ha
 The `instruction-unicode` job reads every tracked instruction file (`AGENTS.md`, `CLAUDE.md`,
 `SKILL.md`, `.claude/`, ...) and fails on invisible characters: zero-width, bidirectional and tag
 characters that can carry text a reviewer does not see in a diff. Emoji joiners and variation
-selectors pass only inside an emoji. Which files and characters count is in the docstring of
-`assets/maintenance-instruction-unicode.py`, the one place both gates read it from. Readable
+selectors pass only inside an emoji. Both gates call `assets/maintenance-instruction-unicode.py`,
+so which files and characters count is decided there alone; its `--help` lists them. Readable
 but malicious text still needs review.
 
 The ruff step has no `--select`: that would replace ruff's default rule set (blind

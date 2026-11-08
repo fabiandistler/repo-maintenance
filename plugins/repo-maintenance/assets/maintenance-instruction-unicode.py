@@ -7,7 +7,8 @@ in a diff; GitHub's hidden-Unicode warning exists only in its web UI. This check
 tracked instruction file and reports each invisible character in it.
 
 Instruction files, as `git ls-files` lists them from the repo root (untracked files are not
-checked, and no base branch is compared - every run checks every file):
+checked, and no base branch is compared - every run checks every file). A tracked symlink is
+read through, so its target's content is checked under the link's path:
 - AGENTS.md, CLAUDE.md and SKILL.md at any depth
 - .mcp.json and .github/copilot-instructions.md
 - under .claude/, instructions/ and .cursor/rules/: files ending in .md, .mdc, .txt, .json,
@@ -26,8 +27,9 @@ is reported like any other finding: extend the table, do not allow the character
 
 Output: one line per finding on stderr, `path:line:col: U+200B ZERO WIDTH SPACE`. Line and
 column are 1-based, the column counts code points, and only a line feed ends a line. A file
-that is not valid UTF-8 is a finding too, `path:line: not valid UTF-8 (byte 0xF6)`, and is
-not checked further.
+that is not valid UTF-8 is a finding too, `path:line: not valid UTF-8 (byte 0xF6)`, and so is
+one that cannot be read, `path: not readable (No such file or directory)` - a dangling
+symlink, or a file deleted from the work tree.
 
 Not checked: readable but malicious text. That still needs review.
 
@@ -35,7 +37,8 @@ Exit codes:
   0  no finding
   1  at least one finding
   2  bad arguments
-  3  environment: git is missing, or the working directory is not in a Git work tree
+  3  environment: the working directory is not in a Git work tree
+  6  git is not on PATH
 Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
 (repo fabiandistler/repo-maintenance).
 
@@ -43,7 +46,7 @@ Source: issue fabiandistler/repo-maintenance#127, after the CSA research note on
 instruction-file poisoning (2026-10-27).
 Part of: plugin `repo-maintenance`; run by the `instruction-unicode` job of maintenance-gate.
 
-Usage:   scripts/maintenance-instruction-unicode.py   (from the repo root)
+Usage:   scripts/maintenance-instruction-unicode.py   (anywhere in the work tree)
 """
 
 from __future__ import annotations
@@ -58,11 +61,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 # Instruction files: by file name at any depth, or by path from the repo root.
-NAMES = {"AGENTS.md", "CLAUDE.md", "SKILL.md"}
-PATHS = {".mcp.json", ".github/copilot-instructions.md"}
+INSTRUCTION_NAMES = {"AGENTS.md", "CLAUDE.md", "SKILL.md"}
+INSTRUCTION_PATHS = {".mcp.json", ".github/copilot-instructions.md"}
 # Under these directories only text formats count.
-DIRS = (".claude/", "instructions/", ".cursor/rules/")
-SUFFIXES = {".md", ".mdc", ".txt", ".json", ".yaml", ".yml"}
+INSTRUCTION_DIRS = (".claude/", "instructions/", ".cursor/rules/")
+INSTRUCTION_DIR_SUFFIXES = {".md", ".mdc", ".txt", ".json", ".yaml", ".yml"}
 
 ZWJ = 0x200D
 VARIATION_SELECTORS = (0xFE0E, 0xFE0F)  # text style, emoji style
@@ -148,13 +151,20 @@ def invisible_characters(text: str) -> Iterator[tuple[int, int, str]]:
 
 def is_instruction_file(path: str) -> bool:
     """PATH is relative to the repo root, with forward slashes (as git prints it)."""
-    if path.rpartition("/")[2] in NAMES or path in PATHS:
+    if path.rpartition("/")[2] in INSTRUCTION_NAMES or path in INSTRUCTION_PATHS:
         return True
-    return path.startswith(DIRS) and Path(path).suffix in SUFFIXES
+    return (
+        path.startswith(INSTRUCTION_DIRS)
+        and Path(path).suffix in INSTRUCTION_DIR_SUFFIXES
+    )
 
 
-def file_findings(path: str) -> list[str]:
-    raw = Path(path).read_bytes()
+def file_findings(root: Path, path: str) -> list[str]:
+    """Findings in the instruction file at PATH, relative to the repo ROOT."""
+    try:
+        raw = (root / path).read_bytes()
+    except OSError as exc:
+        return [f"{path}: not readable ({exc.strerror})"]
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -167,26 +177,35 @@ def file_findings(path: str) -> list[str]:
     ]
 
 
+def git(*args: str, cwd: Path | None) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(  # nosec B603 B607
+        ["git", *args], cwd=cwd, capture_output=True, check=False
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     ).parse_args(argv)
     try:
-        listed = subprocess.run(  # nosec B603 B607
-            ["git", "ls-files", "-z"], capture_output=True, check=False
-        )
+        toplevel = git("rev-parse", "--show-toplevel", cwd=None)
     except FileNotFoundError:
         print("maintenance-instruction-unicode: git not on PATH.", file=sys.stderr)
+        return 6
+    if toplevel.returncode != 0:
+        sys.stderr.write(toplevel.stderr.decode(errors="replace"))
         return 3
-    if listed.returncode != 0:
-        sys.stderr.write(listed.stderr.decode(errors="replace"))
+    root = Path(os.fsdecode(toplevel.stdout.rstrip(b"\n")))
+    tracked = git("ls-files", "-z", cwd=root)
+    if tracked.returncode != 0:
+        sys.stderr.write(tracked.stderr.decode(errors="replace"))
         return 3
-    paths = [os.fsdecode(p) for p in listed.stdout.split(b"\0") if p]
+    paths = [os.fsdecode(p) for p in tracked.stdout.split(b"\0") if p]
     findings = [
         finding
         for path in paths
         if is_instruction_file(path)
-        for finding in file_findings(path)
+        for finding in file_findings(root, path)
     ]
     for finding in findings:
         print(finding, file=sys.stderr)

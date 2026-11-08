@@ -68,8 +68,8 @@ jobs:
 
   instruction-unicode:
     # Invisible characters (zero-width, bidirectional, tag) in the files coding
-    # agents load as trusted guidance: AGENTS.md, CLAUDE.md, SKILL.md, .claude/,
-    # ... (#127). Which files and characters count lives in the script only.
+    # agents load as trusted guidance (#127). Which files and characters count
+    # lives in the script only; its --help lists them.
     # The runner's own python3 runs it: standard library, Python 3.10+.
     runs-on: ubuntu-latest
     steps:

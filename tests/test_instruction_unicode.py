@@ -20,6 +20,19 @@ SCRIPT = (
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
 
+def run_script(
+    cwd: Path | str, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # nosec B603
+        [sys.executable, str(SCRIPT), *args],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 class RepoCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -37,13 +50,7 @@ class RepoCase(unittest.TestCase):
         subprocess.run([*GIT, "add", path], cwd=self.repo, check=True)  # nosec B603
 
     def check(self) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # nosec B603
-            [sys.executable, str(SCRIPT)],
-            cwd=self.repo,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        return run_script(self.repo)
 
     def assert_findings(self, *lines: str) -> None:
         proc = self.check()
@@ -165,6 +172,25 @@ class InstructionFiles(RepoCase):
         self.track("docs/instructions/AGENT.md", "a\u200bb\n")
         self.assert_findings()
 
+    def test_a_run_from_a_subdirectory_checks_the_whole_repo(self):
+        self.track("AGENTS.md", "a\u200bb\n")
+        self.track("sub/.claude/x.md", "a\u200bb\n")
+        proc = run_script(self.repo / "sub")
+        self.assertEqual(
+            proc.stderr.splitlines(), ["AGENTS.md:1:2: U+200B ZERO WIDTH SPACE"]
+        )
+        self.assertEqual(proc.returncode, 1)
+
+    def test_a_tracked_file_that_cannot_be_read_fails_and_is_named(self):
+        (self.repo / ".claude").mkdir()
+        (self.repo / ".claude/broken.md").symlink_to("missing.md")
+        subprocess.run([*GIT, "add", ".claude/broken.md"], cwd=self.repo, check=True)  # nosec B603
+        self.track("AGENTS.md", "a\u200bb\n")
+        self.assert_findings(
+            ".claude/broken.md: not readable (No such file or directory)",
+            "AGENTS.md:1:2: U+200B ZERO WIDTH SPACE",
+        )
+
     def test_an_untracked_instruction_file_is_not_checked(self):
         (self.repo / "AGENTS.md").write_text("a\u200bb\n", encoding="utf-8")
         self.assert_findings()
@@ -180,22 +206,17 @@ class InstructionFiles(RepoCase):
 
 
 class ExitCodes(unittest.TestCase):
-    def run_in(self, cwd: str, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # nosec B603
-            [sys.executable, str(SCRIPT), *args],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
     def test_outside_a_git_work_tree_is_environment(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_in(tmp).returncode, 3)
+            self.assertEqual(run_script(tmp).returncode, 3)
+
+    def test_without_git_on_path_is_a_missing_tool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(run_script(tmp, env={"PATH": tmp}).returncode, 6)
 
     def test_an_argument_is_usage(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(self.run_in(tmp, "AGENTS.md").returncode, 2)
+            self.assertEqual(run_script(tmp, "AGENTS.md").returncode, 2)
 
 
 if __name__ == "__main__":
