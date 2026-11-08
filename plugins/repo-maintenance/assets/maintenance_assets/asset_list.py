@@ -67,6 +67,12 @@ ASSETS = (
         "scripts/maintenance-python-eol.py",
         lambda r: r.ci == "github" and r.has("pyproject.toml", ".python-version"),
     ),
+    # Run by both gates, so it follows them, not a language marker.
+    Asset(
+        "assets/maintenance-instruction-unicode.py",
+        "scripts/maintenance-instruction-unicode.py",
+        lambda r: r.ci in ("github", "azure"),
+    ),
     Asset(
         "assets/ci/github-maintenance-gate.yml",
         ".github/workflows/maintenance-gate.yml",

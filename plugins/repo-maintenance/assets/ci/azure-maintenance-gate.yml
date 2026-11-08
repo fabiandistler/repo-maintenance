@@ -1,7 +1,9 @@
 # maintenance-gate for Azure Pipelines.
 # Blocks what a tool can decide conclusively - secrets, injection patterns,
 # unused local variables and imports. Replaces the catalog jobs `security-footguns`
-# and `dead-code` (local).
+# and `dead-code` (local). Also blocks invisible characters in agent instruction
+# files (#127); needs scripts/maintenance-instruction-unicode.py (copied by the
+# bootstrap run).
 #
 # Location: azure-maintenance-gate.yml in the repo root, registered as a pipeline.
 trigger:
@@ -24,6 +26,11 @@ steps:
         | tar -xz -C /usr/local/bin gitleaks
       gitleaks detect --no-banner --redact --exit-code 1
     displayName: "gitleaks (Secrets)"
+
+  # Which files and characters count lives in the script only (standard library,
+  # Python 3.10+, the build agent's python3).
+  - script: python3 scripts/maintenance-instruction-unicode.py
+    displayName: "invisible characters (instruction files)"
 
   - script: |
       set -e

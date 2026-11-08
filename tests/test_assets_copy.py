@@ -70,6 +70,7 @@ class Copy(TempRepo):
             SCANNER,
             "scripts/maintenance-new-deps.py",
             "scripts/maintenance-python-eol.py",
+            "scripts/maintenance-instruction-unicode.py",
             GATE,
             ".github/workflows/maintenance-new-deps.yml",
             ".github/workflows/maintenance-python-eol.yml",
@@ -120,6 +121,10 @@ class Copy(TempRepo):
     def test_azure_gate_goes_to_the_repo_root(self):
         self.run_ok("copy", "--ci", "azure", "--plugin-sha", SHA)
         self.assertIn("azure-maintenance-gate.yml", self.files())
+
+    def test_azure_gate_gets_the_instruction_unicode_script_it_runs(self):
+        self.run_ok("copy", "--ci", "azure", "--plugin-sha", SHA)
+        self.assertIn("scripts/maintenance-instruction-unicode.py", self.files())
 
     def test_an_existing_gate_is_kept_and_not_locked(self):
         gate = self.repo / GATE
