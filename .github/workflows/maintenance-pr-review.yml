@@ -2,8 +2,9 @@
 #
 # A PR opened on a maintenance/ branch of this repository gets one comment whose first word
 # is the verdict, PASS or FAIL. FAIL turns this check red with the annotation "Review verdict:
-# FAIL". A run that could not finish the review is also red, but with the annotation "Review
-# run failed" and no comment: that is an outage, not a bad PR. Re-run the job from the
+# FAIL". A run that posted no verdict (checkout, fetching the PR, the review or posting it
+# failed) is also red, but with the annotation "Review run failed" from the last step and no
+# comment: that is an outage, not a bad PR. Re-run the job from the
 # Actions page for a fresh review; it posts a new comment.
 #
 # What the review is held to comes from the default branch: the only checkout is the default
@@ -26,7 +27,7 @@
 #
 # Off on purpose: synchronize (no capped rework task yet), claude/ branches and the
 # maintainer's own PRs. tests/test_review_workflow.py guards trigger, branch restriction,
-# permissions and instruction source.
+# permissions, the model's reads, instruction source and how a run reads red.
 name: maintenance-pr-review
 
 on:
@@ -87,6 +88,7 @@ jobs:
             --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","job","summary","findings"],"properties":{"verdict":{"type":"string","enum":["PASS","FAIL"]},"job":{"type":"string"},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["file","line","finding"],"properties":{"file":{"type":"string"},"line":{"type":"integer","minimum":0},"finding":{"type":"string"}}}}}}'
 
       - name: Post the verdict
+        id: post
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -95,7 +97,7 @@ jobs:
         run: |
           if [ "$OUTCOME" != success ] ||
             ! verdict=$(jq -er '.verdict | select(. == "PASS" or . == "FAIL")' <<<"$RESULT"); then
-            echo "::error title=Review run failed::No verdict: the review did not finish. This is not a FAIL; see the log of the review step and re-run the job."
+            echo "No verdict: the review step ended with outcome '$OUTCOME' or returned no PASS or FAIL."
             exit 1
           fi
           jq -r '
@@ -103,7 +105,16 @@ jobs:
             + (.findings | map("\n- `\(.file)\(if .line > 0 then ":\(.line)" else "" end)`: \(.finding)") | join(""))
           ' <<<"$RESULT" > "$RUNNER_TEMP/review-comment.md"
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review-comment.md"
+          # Set only once the comment is posted: the next step tells a FAIL from a failed run by it.
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
           if [ "$verdict" = FAIL ]; then
             echo "::error title=Review verdict: FAIL::The review found problems; see its comment on the PR."
             exit 1
           fi
+
+      - name: Report a failed run
+        # Any red step but a posted FAIL verdict: checkout, fetching the PR, the review or
+        # posting its comment failed.
+        if: failure() && steps.post.outputs.verdict != 'FAIL'
+        run: |
+          echo "::error title=Review run failed::No verdict was posted. This is not a FAIL; see the log of the failed step and re-run the job."

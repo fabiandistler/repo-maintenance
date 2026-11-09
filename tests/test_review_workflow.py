@@ -263,20 +263,36 @@ FAIL_RESULT = {
 }
 
 
-class VerdictStep(unittest.TestCase):
-    """Runs the posting step as GitHub does (bash -eo pipefail) with a stub gh."""
+class JobTail(WorkflowCase):
+    """Runs the job's last steps as GitHub does (bash -eo pipefail) with a stub gh.
 
-    def post(self, outcome: str, result: dict | str) -> tuple[int, str, str | None]:
-        """Exit code, stdout, and the posted comment (None if nothing was posted)."""
-        steps = review_steps(WORKFLOW.read_text(encoding="utf-8"))
-        script = run_script(step_named(steps, "Post the verdict"))
+    The posting step runs unless a step before it failed; the failed-run step runs when
+    the job has failed and the posting step set no FAIL verdict, as its `if:` says.
+    """
+
+    FAILED_RUN_IF = "failure() && steps.post.outputs.verdict != 'FAIL'"
+
+    def run_tail(
+        self,
+        outcome: str,
+        result: dict | str,
+        *,
+        earlier_step_failed: bool = False,
+        gh_exit: int = 0,
+    ) -> tuple[bool, str, str | None]:
+        """Whether the job is red, the steps' stdout, and the posted comment (or None)."""
+        post, failed_run = self.steps[-2], self.steps[-1]
+        red, out, comment = earlier_step_failed, "", None
         with tempfile.TemporaryDirectory() as tmp:
             posted = Path(tmp, "posted.md")
+            outputs = Path(tmp, "outputs")
+            outputs.touch()
             gh = Path(tmp, "bin", "gh")
             gh.parent.mkdir()
             gh.write_text(
                 "#!/bin/sh\n"
                 '[ "$1 $2" = "pr comment" ] || exit 9\n'
+                f"[ {gh_exit} = 0 ] || exit {gh_exit}\n"
                 'while [ "$#" -gt 0 ]; do\n'
                 f'  [ "$1" = --body-file ] && cat "$2" >> "{posted}"\n'
                 "  shift\n"
@@ -288,51 +304,99 @@ class VerdictStep(unittest.TestCase):
                 **os.environ,
                 "PATH": f"{gh.parent}{os.pathsep}{os.environ['PATH']}",
                 "RUNNER_TEMP": tmp,
+                "GITHUB_OUTPUT": str(outputs),
                 "GITHUB_REPOSITORY": "owner/repo",
                 "PR": "7",
                 "OUTCOME": outcome,
                 "RESULT": result if isinstance(result, str) else json.dumps(result),
             }
-            done = subprocess.run(
-                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            comment = posted.read_text(encoding="utf-8") if posted.exists() else None
-            return done.returncode, done.stdout, comment
+
+            def run(step: str) -> int:
+                nonlocal out
+                done = subprocess.run(
+                    [
+                        "bash",
+                        "--noprofile",
+                        "--norc",
+                        "-eo",
+                        "pipefail",
+                        "-c",
+                        run_script(step),
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                out += done.stdout
+                return done.returncode
+
+            if not earlier_step_failed:
+                red = run(post) != 0
+            verdict = dict(
+                line.split("=", 1)
+                for line in outputs.read_text(encoding="utf-8").splitlines()
+            ).get("verdict")
+            if red and verdict != "FAIL":
+                run(failed_run)
+            if posted.exists():
+                comment = posted.read_text(encoding="utf-8")
+        return red, out, comment
+
+    def test_the_last_two_steps_post_and_report_a_failed_run(self):
+        post, failed_run = self.steps[-2], self.steps[-1]
+        self.assertRegex(post, r"(?m)^ +id: post$")
+        self.assertNotRegex(
+            post, r"(?m)^ +if:", "the posting step runs only when all did"
+        )
+        self.assertRegex(failed_run, rf"(?m)^ +if: {re.escape(self.FAILED_RUN_IF)}$")
+
+    def test_only_the_review_step_continues_on_error(self):
+        # A step that continues on error would fail without failure() seeing it.
+        for step in self.steps:
+            with self.subTest(step=step.splitlines()[0]):
+                if "continue-on-error: true" in step:
+                    self.assertEqual(step, self.review_step())
 
     def test_pass_posts_one_comment_starting_with_pass_and_stays_green(self):
-        code, _, comment = self.post("success", PASS_RESULT)
-        self.assertEqual(code, 0)
+        red, _, comment = self.run_tail("success", PASS_RESULT)
+        self.assertFalse(red)
         self.assertRegex(comment or "", r"\APASS")
 
     def test_fail_posts_a_comment_starting_with_fail_and_turns_red(self):
-        code, out, comment = self.post("success", FAIL_RESULT)
-        self.assertNotEqual(code, 0)
+        red, out, comment = self.run_tail("success", FAIL_RESULT)
+        self.assertTrue(red)
         self.assertRegex(comment or "", r"\AFAIL")
         self.assertIn("title=Review verdict: FAIL", out)
+        self.assertNotIn("Review run failed", out)
 
     def test_each_finding_names_its_file_and_line(self):
-        _, _, comment = self.post("success", FAIL_RESULT)
+        _, _, comment = self.run_tail("success", FAIL_RESULT)
         self.assertIn("`scripts/x.sh:12`", comment or "")
         self.assertIn("`pr.json`", comment or "")
 
-    def test_a_failed_review_run_is_red_without_a_verdict_comment(self):
-        code, out, comment = self.post("failure", "")
-        self.assertNotEqual(code, 0)
+    def assert_failed_run(self, red: bool, out: str, comment: str | None) -> None:
+        self.assertTrue(red)
         self.assertIsNone(comment)
         self.assertIn("title=Review run failed", out)
         self.assertNotIn("Review verdict", out)
 
+    def test_a_failed_review_run_is_red_without_a_verdict_comment(self):
+        self.assert_failed_run(*self.run_tail("failure", ""))
+
     def test_a_result_without_a_verdict_counts_as_a_failed_run(self):
         for result in ("", "{}", '{"verdict": "MAYBE"}', "not json"):
             with self.subTest(result=result):
-                code, out, comment = self.post("success", result)
-                self.assertNotEqual(code, 0)
-                self.assertIsNone(comment)
-                self.assertIn("title=Review run failed", out)
+                self.assert_failed_run(*self.run_tail("success", result))
+
+    def test_a_failed_step_before_the_review_counts_as_a_failed_run(self):
+        # Checkout or fetching the PR failed: the posting step is skipped.
+        self.assert_failed_run(*self.run_tail("skipped", "", earlier_step_failed=True))
+
+    def test_a_comment_that_cannot_be_posted_counts_as_a_failed_run(self):
+        for result in (PASS_RESULT, FAIL_RESULT):
+            with self.subTest(verdict=result["verdict"]):
+                self.assert_failed_run(*self.run_tail("success", result, gh_exit=1))
 
 
 if __name__ == "__main__":
