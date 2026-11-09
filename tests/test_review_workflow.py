@@ -1,0 +1,249 @@
+"""Guards the automated review of maintenance PRs (#133, #135).
+
+The workflow runs a model with a secret on code a maintenance run wrote, so what a later
+edit could silently widen is checked here: which events start it, which branches it
+reviews, what its token may do, and where its instructions come from. The prompt's wording
+and the model's judgment are not tested; the first live maintenance PR is the acceptance.
+
+Run: python3 -m unittest tests/test_review_workflow.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/maintenance-pr-review.yml"
+PROMPT = ROOT / "instructions/maintenance-pr-review.md"
+
+
+def top_level(workflow: str, key: str) -> str:
+    """The top-level block KEY: from its line up to the next top-level key."""
+    match = re.search(
+        rf"^{re.escape(key)}:.*?(?=^\S|\Z)", workflow, flags=re.MULTILINE | re.DOTALL
+    )
+    if match is None:
+        raise AssertionError(f"no top-level {key}: in {WORKFLOW.name}")
+    return match.group(0)
+
+
+class Trigger(unittest.TestCase):
+    def setUp(self):
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_only_event_is_pull_request_opened(self):
+        on = top_level(self.workflow, "on")
+        self.assertEqual(
+            on.strip().splitlines(),
+            ["on:", "  pull_request:", "    types: [opened]"],
+        )
+
+    def test_pull_request_target_is_absent(self):
+        self.assertNotIn("pull_request_target", self.workflow)
+
+    def test_the_only_job_runs_only_for_maintenance_head_branches(self):
+        jobs = top_level(self.workflow, "jobs")
+        self.assertEqual(re.findall(r"(?m)^  (\S+):", jobs), ["review"])
+        (condition,) = re.findall(r"(?m)^    if: (.+)$", jobs)
+        self.assertIn("startsWith(github.head_ref, 'maintenance/')", condition)
+        self.assertNotRegex(condition, r"\|\|", "an || would widen the restriction")
+
+
+def steps_using(workflow: str, action: str) -> list[str]:
+    """Each step that uses ACTION: from its `uses:` line up to the next step or the end."""
+    return re.findall(
+        rf"^ +- uses: {re.escape(action)}@.*?(?=^ +- |\Z)",
+        workflow,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+
+class InstructionSource(unittest.TestCase):
+    """A PR must not rewrite the rules it is reviewed by."""
+
+    def setUp(self):
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_every_checkout_is_the_default_branch_without_credentials(self):
+        checkouts = steps_using(self.workflow, "actions/checkout")
+        self.assertTrue(checkouts, "no actions/checkout step")
+        for step in checkouts:
+            with self.subTest(step=step):
+                self.assertRegex(
+                    step,
+                    r"(?m)^ +ref: \$\{\{ github\.event\.repository\.default_branch \}\}$",
+                )
+                self.assertRegex(step, r"(?m)^ +persist-credentials: false$")
+
+    def test_review_prompt_is_the_instruction_file_from_the_checkout(self):
+        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
+        self.assertIn(f"{PROMPT.relative_to(ROOT)}", review)
+        self.assertTrue(PROMPT.is_file(), f"{PROMPT.relative_to(ROOT)} missing")
+
+    def test_prompt_lies_where_the_instruction_unicode_gate_scans(self):
+        self.assertEqual(PROMPT.relative_to(ROOT).parts[0], "instructions")
+
+
+class Token(unittest.TestCase):
+    def setUp(self):
+        self.workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_permissions_are_exactly_contents_read_and_pull_requests_write(self):
+        permissions = top_level(self.workflow, "permissions")
+        granted = [
+            line
+            for line in permissions.strip().splitlines()[1:]
+            if not line.strip().startswith("#")
+        ]
+        self.assertEqual(
+            sorted(granted), ["  contents: read", "  pull-requests: write"]
+        )
+
+    def test_no_job_sets_its_own_permissions(self):
+        # Job-level permissions replace the top-level ones and could widen them unseen.
+        self.assertEqual(self.workflow.count("permissions:"), 1)
+
+    def test_the_model_only_gets_read_tools(self):
+        # With Bash it could call gh with this job's pull-requests: write token.
+        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
+        self.assertEqual(
+            re.findall(r"--allowedTools (\S+)", review), ["Read,Glob,Grep"]
+        )
+        self.assertNotRegex(review, r"--(?:allowed-tools|mcp-config|dangerously)")
+
+    def test_one_run_per_pull_request_at_a_time(self):
+        concurrency = top_level(self.workflow, "concurrency")
+        self.assertIn("github.event.pull_request.number", concurrency)
+        self.assertRegex(concurrency, r"(?m)^  cancel-in-progress: false$")
+
+
+class Pinning(unittest.TestCase):
+    def test_every_action_is_pinned_to_a_commit_sha_with_its_version(self):
+        uses = re.findall(
+            r"(?m)^ +(?:- )?uses: (.+)$", WORKFLOW.read_text(encoding="utf-8")
+        )
+        self.assertTrue(uses)
+        for ref in uses:
+            with self.subTest(ref=ref):
+                self.assertRegex(
+                    ref, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$"
+                )
+
+
+def step_script(workflow: str, name: str) -> str:
+    """The block `run: |` of the step called NAME, dedented."""
+    match = re.search(
+        rf"^( +)- name: {re.escape(name)}\n(?:\1  .*\n)*?\1  run: \|\n((?:\1    .*\n|\n)+)",
+        workflow,
+        flags=re.MULTILINE,
+    )
+    if match is None:
+        raise AssertionError(f"no block run: in step {name!r}")
+    return textwrap.dedent(match.group(2))
+
+
+PASS_RESULT = {
+    "verdict": "PASS",
+    "job": "doc-drift",
+    "summary": "Fixes two stale argument names in the README.",
+    "findings": [],
+}
+FAIL_RESULT = {
+    "verdict": "FAIL",
+    "job": "doc-drift",
+    "summary": "Changes a default value.",
+    "findings": [
+        {
+            "file": "scripts/x.sh",
+            "line": 12,
+            "finding": "Default changed: behavior change.",
+        },
+        {
+            "file": "pr.json",
+            "line": 0,
+            "finding": "412 lines, over the 300-line budget.",
+        },
+    ],
+}
+
+
+class VerdictStep(unittest.TestCase):
+    """Runs the posting step as GitHub does (bash -eo pipefail) with a stub gh."""
+
+    def post(self, outcome: str, result: dict | str) -> tuple[int, str, str | None]:
+        """Exit code, stdout, and the posted comment (None if nothing was posted)."""
+        script = step_script(WORKFLOW.read_text(encoding="utf-8"), "Post the verdict")
+        with tempfile.TemporaryDirectory() as tmp:
+            posted = Path(tmp, "posted.md")
+            gh = Path(tmp, "bin", "gh")
+            gh.parent.mkdir()
+            gh.write_text(
+                "#!/bin/sh\n"
+                '[ "$1 $2" = "pr comment" ] || exit 9\n'
+                'while [ "$#" -gt 0 ]; do\n'
+                f'  [ "$1" = --body-file ] && cat "$2" >> "{posted}"\n'
+                "  shift\n"
+                "done\n",
+                encoding="utf-8",
+            )
+            gh.chmod(0o755)
+            env = {
+                **os.environ,
+                "PATH": f"{gh.parent}{os.pathsep}{os.environ['PATH']}",
+                "RUNNER_TEMP": tmp,
+                "GITHUB_REPOSITORY": "owner/repo",
+                "PR": "7",
+                "OUTCOME": outcome,
+                "RESULT": result if isinstance(result, str) else json.dumps(result),
+            }
+            done = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            comment = posted.read_text(encoding="utf-8") if posted.exists() else None
+            return done.returncode, done.stdout, comment
+
+    def test_pass_posts_one_comment_starting_with_pass_and_stays_green(self):
+        code, _, comment = self.post("success", PASS_RESULT)
+        self.assertEqual(code, 0)
+        self.assertRegex(comment or "", r"\APASS")
+
+    def test_fail_posts_a_comment_starting_with_fail_and_turns_red(self):
+        code, out, comment = self.post("success", FAIL_RESULT)
+        self.assertNotEqual(code, 0)
+        self.assertRegex(comment or "", r"\AFAIL")
+        self.assertIn("title=Review verdict: FAIL", out)
+
+    def test_each_finding_names_its_file_and_line(self):
+        _, _, comment = self.post("success", FAIL_RESULT)
+        self.assertIn("`scripts/x.sh:12`", comment or "")
+        self.assertIn("`pr.json`", comment or "")
+
+    def test_a_failed_review_run_is_red_without_a_verdict_comment(self):
+        code, out, comment = self.post("failure", "")
+        self.assertNotEqual(code, 0)
+        self.assertIsNone(comment)
+        self.assertIn("title=Review run failed", out)
+        self.assertNotIn("Review verdict", out)
+
+    def test_a_result_without_a_verdict_counts_as_a_failed_run(self):
+        for result in ("", "{}", '{"verdict": "MAYBE"}', "not json"):
+            with self.subTest(result=result):
+                code, out, comment = self.post("success", result)
+                self.assertNotEqual(code, 0)
+                self.assertIsNone(comment)
+                self.assertIn("title=Review run failed", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
