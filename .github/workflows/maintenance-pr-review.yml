@@ -62,7 +62,7 @@ jobs:
             > pr-under-review/pr.json
           gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" > pr-under-review/diff.patch
 
-      - uses: anthropics/claude-code-action@9eb012b6d0900c2b9eede65ee1758cec4d2973e9 # v1.0.270
+      - uses: anthropics/claude-code-action@d535f5172dec02b204866b393d6b20b9b2aaf98d # v1.0.266
         id: review
         # The next step tells a run failure from a FAIL verdict, so it must run either way.
         continue-on-error: true
