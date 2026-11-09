@@ -26,8 +26,9 @@ These three conventions come from spec #133 (user stories 6 to 8).
    3. **Docs**: `README.md`, the plugin README, `GLOSSARY.md`, `docs/`.
    4. **Tests**: `tests/`, `test/`.
 
-   Findings about the PR as a whole come before all of these: they decide whether the PR
-   should exist in this shape at all.
+   Findings about the PR as a whole, cost class `PR`, come before all of these: they decide
+   whether the PR should exist in this shape at all. A finding starts with its cost class:
+   `PR`, `API surface`, `Implementation`, `Docs` or `Tests`.
 3. **A complaint a linter could catch is reported once, as a missing CI gate.** Formatting,
    naming patterns, line length, import order and the like: one finding that names the tool
    or rule that would catch it and the first occurrence's file and line, never one finding
@@ -58,18 +59,20 @@ finding is a judgement call; a judgement call alone does not fail the PR.
 2. **ADR conflicts are stated.** A change that contradicts an ADR under `docs/adr/` says so
    and why. Source: `docs/agents/domain.md`.
 3. **Actions are pinned to a full commit SHA with its version as a comment**
-   (`uses: owner/action@<40 hex> # vX.Y.Z`). Source: `README.md` (repository layout,
-   Dependabot row); guarded for the shipped gates and the review workflow by
-   `tests/test_gate_template.py` and `tests/test_review_workflow.py`.
+   (`uses: owner/action@<40 hex> # vX.Y.Z`). Source: the header of `.github/dependabot.yml`,
+   which bumps the SHA-pinned actions and their version comments; guarded for the review
+   workflow by `tests/test_review_workflow.py`.
 4. **Baseline tools are pinned.** `scripts/maintenance-baseline.sh` pins every tool version,
    and ruff and shellcheck take theirs from the hook revs in `.pre-commit-config.yaml`. An
    unpinned or second, diverging version is a finding. Source: `MAINTENANCE.md`, *Baseline*.
 5. **A new unittest module is in the baseline.** The baseline's `unittest` check lists its
    modules by name; a new `tests/test_*.py` that is not added there (and to the list in
-   `MAINTENANCE.md`, *Baseline*) never runs in CI. Source: `MAINTENANCE.md`, *Baseline*.
+   `MAINTENANCE.md`, *Baseline*) never runs in CI. Sources: the `unittest` check in
+   `scripts/maintenance-baseline.sh`, `MAINTENANCE.md`, *Baseline*.
 6. **Tests stay offline and deterministic.** The unittests run offline; a time, randomness
    or network dependency is replaced at its source, never by loosening the assertion.
-   Sources: `MAINTENANCE.md` (test-flakiness row), the job reference (`test-flakiness`).
+   Sources: `MAINTENANCE.md` (*Jobs*, question 5, and the test-flakiness row of the table
+   of analogues), the job reference (`test-flakiness`).
 7. **A failure never becomes an empty result.** An error, a 403, missing auth or a page not
    fetched means the check failed, not "nothing found". Code that turns a failure into an
    empty list, a skipped section or exit 0 is a finding. Sources:
@@ -82,7 +85,7 @@ finding is a judgement call; a judgement call alone does not fail the PR.
 9. **A rule lives in one place.** A rule restated in a second file, instead of referenced,
    is a finding (judgement call). Source: `MAINTENANCE.md` (semantic-duplication row).
 10. **Instruction files are checked for invisible characters.** A new instruction file lies
-    where the instruction-unicode gate scans (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, and
-    files under `.claude/`, `instructions/`, `.cursor/rules/`) or is named with
-    `--include` in the gate. Source: `MAINTENANCE.md` (*What does NOT belong*, invisible
+    where the instruction-unicode gate scans, as its `--help` lists it (the docstring of
+    `plugins/repo-maintenance/assets/maintenance-instruction-unicode.py`), or is named with
+    `--include` in the gate. Sources: `MAINTENANCE.md` (*What does NOT belong*, invisible
     characters row), `GLOSSARY.md` (instruction file).
