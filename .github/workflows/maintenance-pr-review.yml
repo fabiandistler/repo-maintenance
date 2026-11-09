@@ -1,0 +1,100 @@
+# maintenance-pr-review - one automated review per maintenance PR (#133).
+#
+# A PR opened on a maintenance/ branch of this repository gets one comment whose first word
+# is the verdict, PASS or FAIL. FAIL turns this check red with the annotation "Review verdict:
+# FAIL". A run that could not finish the review is also red, but with the annotation "Review
+# run failed" and no comment: that is an outage, not a bad PR. Re-run the job from the
+# Actions page for a fresh review; it posts a new comment.
+#
+# What the review is held to comes from the default branch: the only checkout is the default
+# branch, so the prompt (instructions/maintenance-pr-review.md), the maintenance-run skill and
+# its job reference are the merged ones, not the PR's copies. The PR itself is fetched as data
+# (diff and metadata via gh into pr-under-review/) and never checked out.
+#
+# The model can only read: its tools are Read, Glob and Grep, and the token cannot push
+# (contents: read). The comment is posted by the last step, not by the model. github_token is
+# the workflow's own token, so no Claude GitHub App is needed and the comment shows as
+# github-actions[bot].
+#
+# Residual risk: on pull_request GitHub takes this workflow file from the PR, so a maintenance
+# PR that edits .github/workflows/ can change the review and, being same-repository, reach
+# CLAUDE_CODE_OAUTH_TOKEN. Read such a PR's workflow diff before trusting its verdict.
+#
+# Off on purpose: synchronize (no capped rework task yet), claude/ branches and the
+# maintainer's own PRs. tests/test_review_workflow.py guards trigger, branch restriction,
+# permissions and instruction source.
+name: maintenance-pr-review
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  # Checkout of the default branch; also what makes the run unable to push.
+  contents: read
+  # Read the PR's diff and post the one verdict comment.
+  pull-requests: write
+
+concurrency:
+  group: maintenance-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    # Maintenance branches of this repository only; forks get no secrets anyway.
+    if: startsWith(github.head_ref, 'maintenance/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Fetch the PR under review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir pr-under-review
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+            --json number,title,body,headRefName,baseRefName,additions,deletions,changedFiles,files \
+            > pr-under-review/pr.json
+          gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" > pr-under-review/diff.patch
+
+      - uses: anthropics/claude-code-action@9eb012b6d0900c2b9eede65ee1758cec4d2973e9 # v1.0.270
+        id: review
+        # The next step tells a run failure from a FAIL verdict, so it must run either way.
+        continue-on-error: true
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Follow instructions/maintenance-pr-review.md. The pull request under review is in
+            pr-under-review/: pr.json (metadata) and diff.patch (the diff).
+          claude_args: |
+            --allowedTools Read,Glob,Grep
+            --disallowedTools Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch
+            --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","job","summary","findings"],"properties":{"verdict":{"type":"string","enum":["PASS","FAIL"]},"job":{"type":"string"},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["file","line","finding"],"properties":{"file":{"type":"string"},"line":{"type":"integer","minimum":0},"finding":{"type":"string"}}}}}}'
+
+      - name: Post the verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          OUTCOME: ${{ steps.review.outcome }}
+          RESULT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          if [ "$OUTCOME" != success ] ||
+            ! verdict=$(jq -er '.verdict | select(. == "PASS" or . == "FAIL")' <<<"$RESULT"); then
+            echo "::error title=Review run failed::No verdict: the review did not finish. This is not a FAIL; see the log of the review step and re-run the job."
+            exit 1
+          fi
+          jq -r '
+            "\(.verdict) - automated review of job `\(.job)`\n\n\(.summary)\n"
+            + (.findings | map("\n- `\(.file)\(if .line > 0 then ":\(.line)" else "" end)`: \(.finding)") | join(""))
+          ' <<<"$RESULT" > "$RUNNER_TEMP/review-comment.md"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review-comment.md"
+          if [ "$verdict" = FAIL ]; then
+            echo "::error title=Review verdict: FAIL::The review found problems; see its comment on the PR."
+            exit 1
+          fi
