@@ -85,7 +85,7 @@ finding is a judgement call; a judgement call alone does not fail the PR.
 9. **A rule lives in one place.** A rule restated in a second file, instead of referenced,
    is a finding (judgement call). Source: `MAINTENANCE.md` (semantic-duplication row).
 10. **Instruction files are checked for invisible characters.** A new instruction file lies
-    where the instruction-unicode gate scans, as
-    `python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py --help`
-    lists it, or is named with `--include` in the gate. Sources: `MAINTENANCE.md` (*What
-    does NOT belong*, invisible characters row), `GLOSSARY.md` (instruction file).
+    where the instruction-unicode gate scans, as its `--help` lists it (the docstring of
+    `plugins/repo-maintenance/assets/maintenance-instruction-unicode.py`), or is named with
+    `--include` in the gate. Sources: `MAINTENANCE.md` (*What does NOT belong*, invisible
+    characters row), `GLOSSARY.md` (instruction file).
