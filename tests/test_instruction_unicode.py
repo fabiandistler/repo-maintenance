@@ -13,10 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = (
-    Path(__file__).resolve().parents[1]
-    / "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
-)
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_PATH = "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
+SCRIPT = ROOT / SCRIPT_PATH
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
 
@@ -203,6 +202,32 @@ class InstructionFiles(RepoCase):
     def test_a_non_utf8_markdown_file_fails_and_is_named(self):
         self.track(".claude/commands/old.md", "ok\nJ\u00f6rg\n".encode("latin-1"))
         self.assert_findings(".claude/commands/old.md:2: not valid UTF-8 (byte 0xF6)")
+
+
+class IncludedFiles(RepoCase):
+    """--include FILE: a repo names a file of its own that agents load as instructions."""
+
+    def test_an_included_file_is_checked_like_an_instruction_file(self):
+        self.track("docs/agents/routine.md", "# Prompt\nRun\u200b it.\n")
+        proc = run_script(self.repo, "--include", "docs/agents/routine.md")
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            ["docs/agents/routine.md:2:4: U+200B ZERO WIDTH SPACE"],
+        )
+        self.assertEqual(proc.returncode, 1)
+
+    def test_an_included_file_that_is_not_tracked_fails_and_is_named(self):
+        # A moved or renamed file must not drop out of the check unnoticed.
+        self.track("AGENTS.md", "ok\n")
+        (self.repo / "untracked.md").write_text("ok\n", encoding="utf-8")
+        proc = run_script(
+            self.repo, "--include", "docs/old.md", "--include", "untracked.md"
+        )
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            ["docs/old.md: not a tracked file", "untracked.md: not a tracked file"],
+        )
+        self.assertEqual(proc.returncode, 1)
 
 
 class ExitCodes(unittest.TestCase):
