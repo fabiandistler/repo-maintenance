@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # A user's lint configuration must not change the repository's baseline, and
-# the repository keeps Ruff's default rules (#60). Runs offline. Needs `ruff`
+# the repository keeps Ruff's default rules (#60) plus E501 at 100 characters. Runs offline. Needs `ruff`
 # on PATH; scripts/maintenance-baseline.sh supplies its pinned version.
 
 setup() {
@@ -31,15 +31,28 @@ lint_status_and_report() {
   cmp "${BATS_TEST_TMPDIR}/clean.json" "${BATS_TEST_TMPDIR}/strict.json"
 }
 
-@test "the repository's own files keep Ruff's default lint results" {
+@test "the repository's own files keep Ruff's default lint results plus E501 at 100" {
   XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/clean" lint_status_and_report clean .
   # git ls-files lists this repository's files only, not the vendored
-  # submodules that ruff.toml excludes; --isolated ignores ruff.toml.
+  # submodules that ruff.toml excludes; --isolated ignores ruff.toml, so the
+  # E501 selection is repeated here.
   local own_python_files=() own_python_file
   while IFS= read -r own_python_file; do
     own_python_files+=("$own_python_file")
   done < <(git ls-files -- '*.py' '*.pyi')
-  lint_status_and_report default --isolated "${own_python_files[@]}"
+  lint_status_and_report default --isolated --extend-select E501 \
+    --config 'lint.pycodestyle.max-line-length = 100' "${own_python_files[@]}"
   cmp "${BATS_TEST_TMPDIR}/clean.status" "${BATS_TEST_TMPDIR}/default.status"
   cmp "${BATS_TEST_TMPDIR}/clean.json" "${BATS_TEST_TMPDIR}/default.json"
+}
+
+@test "a line over 100 characters fails the repository's lint, one of 100 passes" {
+  local comment_100 comment_101
+  comment_100="# $(printf 'x%.0s' {1..98})"
+  comment_101="${comment_100}x"
+  run ruff check --no-cache --output-format concise --stdin-filename probe.py - <<<"$comment_101"
+  assert_failure 1
+  assert_output --partial "E501"
+  run ruff check --no-cache --stdin-filename probe.py - <<<"$comment_100"
+  assert_success
 }
