@@ -66,4 +66,6 @@ Setup (do this first): fabiandistler/repo-maintenance is attached to this routin
 Hard limits: never push to main, never merge or approve, never touch other repositories, touch only this run's own PR and issues.
 
 End with the SKILL.md step 6 block, plus the main commit SHA the run started from, plus any friction in the skill or this prompt (search open issues first; do not file duplicates). Send that block as a push notification.
+
+The run ends with that report. Do not subscribe to PR activity: never call mcp__claude-code-remote__subscribe_pr_activity or any other tool that would wake this session on a later CI result, comment, review or merge. Do not offer or announce follow-up work on the PR, such as fixing CI failures or answering review requests. A red check on the PR waits for the maintainer.
 ```
