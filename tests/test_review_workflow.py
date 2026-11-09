@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 import textwrap
@@ -82,6 +83,25 @@ def run_script(step: str) -> str:
     """The block `run: |` of STEP, dedented; empty if the step has none."""
     match = re.search(r"(?m)^( +)run: \|\n((?:\1  .*\n|\n)*)", step)
     return textwrap.dedent(match.group(2)) if match else ""
+
+
+def claude_args(step: str) -> dict[str, list[str]]:
+    """The flags in the `claude_args: |` block of STEP and their values.
+
+    Read as claude-code-action reads them: a flag takes every value up to the next flag,
+    and a value is split at commas.
+    """
+    match = re.search(r"(?m)^( +)claude_args: \|\n((?:\1  .*\n)*)", step)
+    if match is None:
+        raise AssertionError("no claude_args: | block")
+    flags: dict[str, list[str]] = {}
+    current: list[str] = []
+    for word in shlex.split(match.group(2)):
+        if word.startswith("--"):
+            current = flags.setdefault(word, [])
+        else:
+            current.extend(word.split(","))
+    return flags
 
 
 class WorkflowCase(unittest.TestCase):
@@ -177,10 +197,27 @@ class Token(WorkflowCase):
     def test_the_model_only_gets_read_tools(self):
         # With Bash it could call gh with this job's pull-requests: write token.
         review = self.review_step()
-        self.assertEqual(
-            re.findall(r"--allowedTools (\S+)", review), ["Read,Glob,Grep"]
-        )
+        denied = claude_args(review)["--disallowedTools"]
+        self.assertTrue({"Bash", "Edit", "Write"} <= set(denied))
         self.assertNotRegex(review, r"--(?:allowed-tools|mcp-config|dangerously)")
+
+    def test_the_model_reads_only_inside_the_workspace(self):
+        # /proc/self/environ holds both tokens. dontAsk denies every call no rule
+        # pre-approves, and a read outside the working directory needs approval, so
+        # only reads under ./ may be pre-approved: a bare Read, Glob or Grep would
+        # approve them everywhere.
+        args = claude_args(self.review_step())
+        self.assertEqual(args.get("--permission-mode"), ["dontAsk"])
+        for rule in args.get("--allowedTools", []):
+            with self.subTest(rule=rule):
+                self.assertRegex(rule, r"^Read\(\./[^)]*\)$")
+
+    def test_the_model_cannot_read_the_git_config_or_proc(self):
+        # claude-code-action writes github_token into the origin URL in .git/config,
+        # inside the workspace. A deny rule outranks any allow rule a later edit adds.
+        denied = claude_args(self.review_step())["--disallowedTools"]
+        self.assertIn("Read(./.git/**)", denied)
+        self.assertIn("Read(//proc/**)", denied)
 
     def test_one_run_per_pull_request_at_a_time(self):
         concurrency = top_level(self.workflow, "concurrency")
