@@ -91,6 +91,8 @@ jobs:
         id: post
         env:
           GH_TOKEN: ${{ github.token }}
+          # Only to refuse a comment that holds its value.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           OUTCOME: ${{ steps.review.outcome }}
           RESULT: ${{ steps.review.outputs.structured_output }}
@@ -104,6 +106,13 @@ jobs:
             "\(.verdict) - automated review of job `\(.job)`\n\n\(.summary)\n"
             + (.findings | map("\n- `\(.file)\(if .line > 0 then ":\(.line)" else "" end)`: \(.finding)") | join(""))
           ' <<<"$RESULT" > "$RUNNER_TEMP/review-comment.md"
+          # The comment is public, and a prompt injection could steer the model's text.
+          for token in "$GH_TOKEN" "$CLAUDE_CODE_OAUTH_TOKEN"; do
+            if [ -n "$token" ] && grep -qF -- "$token" "$RUNNER_TEMP/review-comment.md"; then
+              echo "Not posted: the review's text holds the value of a token this job has."
+              exit 1
+            fi
+          done
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review-comment.md"
           # Set only once the comment is posted: the next step tells a FAIL from a failed run by it.
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"

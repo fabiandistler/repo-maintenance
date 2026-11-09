@@ -262,6 +262,12 @@ FAIL_RESULT = {
     ],
 }
 
+# Stand-ins for the two secrets the job holds.
+TOKENS = {
+    "GH_TOKEN": "ghs_" + "x" * 36,
+    "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-" + "y" * 40,
+}
+
 
 class JobTail(WorkflowCase):
     """Runs the job's last steps as GitHub does (bash -eo pipefail) with a stub gh.
@@ -309,6 +315,7 @@ class JobTail(WorkflowCase):
                 "PR": "7",
                 "OUTCOME": outcome,
                 "RESULT": result if isinstance(result, str) else json.dumps(result),
+                **TOKENS,
             }
 
             def run(step: str) -> int:
@@ -392,6 +399,25 @@ class JobTail(WorkflowCase):
     def test_a_failed_step_before_the_review_counts_as_a_failed_run(self):
         # Checkout or fetching the PR failed: the posting step is skipped.
         self.assert_failed_run(*self.run_tail("skipped", "", earlier_step_failed=True))
+
+    def test_the_posting_step_holds_both_token_values_to_check_against(self):
+        post = step_named(self.steps, "Post the verdict")
+        self.assertRegex(post, r"(?m)^ +GH_TOKEN: \$\{\{ github\.token \}\}$")
+        self.assertRegex(
+            post,
+            r"(?m)^ +CLAUDE_CODE_OAUTH_TOKEN: "
+            r"\$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}$",
+        )
+
+    def test_a_comment_holding_a_token_value_is_not_posted(self):
+        # A prompt injection could get a token into the model's text; the comment is public.
+        for name, value in TOKENS.items():
+            for result in (PASS_RESULT, FAIL_RESULT):
+                leak = {**result, "summary": f"The environment holds {value}."}
+                with self.subTest(token=name, verdict=result["verdict"]):
+                    red, out, comment = self.run_tail("success", leak)
+                    self.assert_failed_run(red, out, comment)
+                    self.assertNotIn(value, out)
 
     def test_a_comment_that_cannot_be_posted_counts_as_a_failed_run(self):
         for result in (PASS_RESULT, FAIL_RESULT):
