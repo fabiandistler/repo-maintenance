@@ -37,7 +37,8 @@ regularly finds nothing when CI is green only burns rotation slots.
 
 ## Preconditions per run
 
-- Clean working tree, on the default branch, `git fetch` has run.
+- Clean working tree. The run switches a clean checkout to the default branch and
+  fast-forwards it itself; a dirty tree stops the run.
 - Baseline recorded **before** the run - see *Baseline* below. This repo is neither an R
   package nor a Python package, so `R CMD check` and `pytest` do not apply as written.
 - Red or missing baseline -> report jobs only.

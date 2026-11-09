@@ -36,8 +36,9 @@ claude plugin marketplace add fabiandistler/repo-maintenance
 claude plugin install repo-maintenance@repo-maintenance
 ```
 
-In the target repo, start from a clean working tree on the default branch, then run
-`/maintenance-run` in Claude Code.
+In the target repo, start from a clean working tree, then run `/maintenance-run` in Claude
+Code. A run started on another branch switches to the default branch and fast-forwards it
+first; uncommitted changes or untracked files stop it.
 
 **First run (bootstrap).** If `MAINTENANCE.md` does not exist, the run opens one PR on
 `maintenance/init-<YYYY-MM-DD>` and stops. The PR adds:
@@ -170,7 +171,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 ```
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
-  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), setup-dependabot.sh, fix-artipacked.sh (bootstrap)
+  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh (bootstrap)
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run

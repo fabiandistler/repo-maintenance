@@ -33,7 +33,11 @@ CI rule instead.
 
 ## Preconditions - on violation, abort and report
 
-1. Git repo, clean working tree, on the default branch, `git fetch` has run.
+1. Git repo, clean working tree, on the up-to-date default branch. Run
+   `"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/sync-default-branch.sh"`
+   without asking: on a clean tree it leaves any other branch (often one an earlier run left
+   checked out) for the default branch, fast-forwards it and prints one line saying so; show
+   that line. A non-zero exit (4: dirty tree) is a violation; its message is the reason.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, with no code or documentation corrections.
    Record doc-drift findings in a report; report artifacts and catalog updates still follow
