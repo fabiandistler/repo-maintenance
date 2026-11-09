@@ -5,9 +5,10 @@ ASSETS in maintenance_assets/asset_list.py is the one list of what the maintenan
 bootstrap vendors: each asset's source in the plugin, its target path in the repo, and the
 repo facts it applies to (CI system and marker files at the repo root). The repo's
 maintenance/assets.lock has one row per copied asset: its path, its source, the plugin
-commit it came from, and the SHA-256 of the copy as written. For the CI workflows (assets/ci/) that hash is pin-normalized: the ref
-and trailing comment of every `uses: <action>@<ref>  # vX` are replaced by a placeholder
-first, because the action pins belong to the target repo and its Dependabot.
+commit it came from, and the SHA-256 of the copy as written. For the CI workflows
+(assets/ci/) that hash is pin-normalized: the ref and trailing comment of every
+`uses: <action>@<ref>  # vX` are replaced by a placeholder first, because the action pins
+belong to the target repo and its Dependabot.
 
   copy         bootstrap: copy the applicable assets the repo is missing, and lock them
   check        job asset-drift, read-only: each copy against its lock row and the installed

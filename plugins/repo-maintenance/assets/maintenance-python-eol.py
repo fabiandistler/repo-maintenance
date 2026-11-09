@@ -210,12 +210,14 @@ def main(argv: list[str] | None = None) -> int:
         eol = load_eol_table(args.eol_data)
     except EolTableUnreachable as exc:
         print(
-            f"::{level}::maintenance-python-eol: endoflife.date unreachable ({exc}). Nothing was checked."
+            f"::{level}::maintenance-python-eol: endoflife.date unreachable ({exc})."
+            " Nothing was checked."
         )
         return 6 if args.mode == "block" else 0
     except (OSError, KeyError, ValueError) as exc:
         print(
-            f"::{level}::maintenance-python-eol: EOL table not read ({type(exc).__name__}: {exc}). Nothing was checked."
+            f"::{level}::maintenance-python-eol: EOL table not read"
+            f" ({type(exc).__name__}: {exc}). Nothing was checked."
         )
         return 3 if args.mode == "block" else 0
 

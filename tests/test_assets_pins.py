@@ -26,7 +26,10 @@ class Pins(TempRepo):
 
     CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
     BUMPED = "actions/checkout@" + "1" * 40 + " # v8.0.0"
-    GITLEAKS = "        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0\n"
+    GITLEAKS = (
+        "        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e"
+        " # v3.0.0\n"
+    )
 
     def setUp(self):
         super().setUp()
