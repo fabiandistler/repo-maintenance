@@ -252,7 +252,7 @@ def repo_gate_arguments() -> list[str]:
 
 
 class RoutinePromptsInThisRepo(RepoCase):
-    def test_this_repos_gate_fails_on_a_hidden_character_in_a_routine_prompt(self):
+    def test_this_repos_gate_fails_on_an_invisible_character_in_a_routine_prompt(self):
         self.track("AGENTS.md", "ok\n")
         for path in ROUTINE_PROMPTS:
             self.track(path, "## Prompt\nRun\u200b it.\n")
