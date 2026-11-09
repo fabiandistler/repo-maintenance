@@ -90,7 +90,8 @@ in
 | `test/` | Bats suite for the shell scripts, part of the baseline; Bats itself vendored as submodules under `test/bats/` |
 | `ruff.toml` | Ruff config for the baseline, independent of user-level settings |
 | `.github/dependabot.yml` | Weekly bumps of the SHA-pinned actions in `.github/workflows/`, 7-day cooldown |
-| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline |
+| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline; `maintenance-pr-review`: one automated review per maintenance PR |
+| `instructions/` | Instruction files of the automated review, read from the default branch: its prompt and the review standards |
 
 ## Contributing
 

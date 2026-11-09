@@ -7,8 +7,9 @@
 # Actions page for a fresh review; it posts a new comment.
 #
 # What the review is held to comes from the default branch: the only checkout is the default
-# branch, so the prompt (instructions/maintenance-pr-review.md), the maintenance-run skill and
-# its job reference are the merged ones, not the PR's copies. The PR itself is fetched as data
+# branch, so the prompt (instructions/maintenance-pr-review.md), the review standards
+# (instructions/review-standards.md), the maintenance-run skill and its job reference are the
+# merged ones, not the PR's copies. The PR itself is fetched as data
 # (diff and metadata via gh into pr-under-review/) and never checked out.
 #
 # The model can only read: its tools are Read, Glob and Grep, and the token cannot push
@@ -70,7 +71,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: |
-            Follow instructions/maintenance-pr-review.md. The pull request under review is in
+            Follow instructions/maintenance-pr-review.md, with the review standards in
+            instructions/review-standards.md. The pull request under review is in
             pr-under-review/: pr.json (metadata) and diff.patch (the diff).
           claude_args: |
             --allowedTools Read,Glob,Grep

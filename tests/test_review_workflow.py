@@ -1,4 +1,4 @@
-"""Guards the automated review of maintenance PRs (#133, #135).
+"""Guards the automated review of maintenance PRs (#133, #135, #136).
 
 The workflow runs a model with a secret on code a maintenance run wrote, so what a later
 edit could silently widen is checked here: which events start it, which branches it
@@ -10,6 +10,7 @@ Run: python3 -m unittest tests/test_review_workflow.py
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -22,6 +23,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/maintenance-pr-review.yml"
 PROMPT = ROOT / "instructions/maintenance-pr-review.md"
+STANDARDS = ROOT / "instructions/review-standards.md"
+UNICODE_GATE = (
+    ROOT / "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
+)
+
+
+def unicode_gate_scans(path: Path) -> bool:
+    """Whether the instruction-unicode gate checks PATH without an --include."""
+    spec = importlib.util.spec_from_file_location("instruction_unicode", UNICODE_GATE)
+    assert spec is not None and spec.loader is not None
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate.is_instruction_file(path.relative_to(ROOT).as_posix())
 
 
 def top_level(workflow: str, key: str) -> str:
@@ -87,8 +101,15 @@ class InstructionSource(unittest.TestCase):
         self.assertIn(f"{PROMPT.relative_to(ROOT)}", review)
         self.assertTrue(PROMPT.is_file(), f"{PROMPT.relative_to(ROOT)} missing")
 
-    def test_prompt_lies_where_the_instruction_unicode_gate_scans(self):
-        self.assertEqual(PROMPT.relative_to(ROOT).parts[0], "instructions")
+    def test_review_standards_are_the_instruction_file_from_the_checkout(self):
+        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
+        self.assertIn(f"{STANDARDS.relative_to(ROOT)}", review)
+        self.assertTrue(STANDARDS.is_file(), f"{STANDARDS.relative_to(ROOT)} missing")
+
+    def test_prompt_and_standards_lie_where_the_instruction_unicode_gate_scans(self):
+        for instruction_file in (PROMPT, STANDARDS):
+            with self.subTest(instruction_file=instruction_file.name):
+                self.assertTrue(unicode_gate_scans(instruction_file))
 
 
 class Token(unittest.TestCase):

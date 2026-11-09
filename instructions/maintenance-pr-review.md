@@ -48,19 +48,30 @@ Check each of these and FAIL on any breach:
   job delivers a report and no code change, a docs job touches only docs, and the run record
   `maintenance/runs/<YYYY-MM-DD>-<job>.md` is present.
 
-<!-- #136 adds the standards axis here: a versioned review-standards document read from the
-default branch, and findings ordered by cost to change later. Until then, review only
-against the spec above. -->
+## The standards this PR is held to
+
+Read `instructions/review-standards.md` from this checkout and check the diff against it.
+It also says how to report: every finding names its file and line, findings are ordered by
+cost to change later, and a complaint a linter could catch is one finding about a missing CI
+gate, never one per occurrence. A breach of one of its rules fails the PR; a judgement call
+it marks as such does not, on its own.
+
+Keep the two axes apart in each finding: say whether it breaks the spec above or a rule of
+the standards, and which one.
 
 ## Output
 
 Return the structured result, nothing else:
 
-- `verdict`: `PASS` if no check above failed, otherwise `FAIL`.
+- `verdict`: `PASS` if no check of the spec and no rule of the standards failed, otherwise
+  `FAIL`.
 - `job`: the job name from the branch.
 - `summary`: two or three sentences for the maintainer: what the PR does and, on FAIL, the
   decisive reason.
 - `findings`: one entry per problem, each with `file` and `line` (the line in the new
-  version of the file; `0` when the finding concerns the PR as a whole, such as its size)
-  and `finding` (what is wrong and which rule it breaks, in one or two sentences). A PASS
-  may carry findings that do not break a rule; a FAIL carries at least the one that does.
+  version of the file; `0` only when the finding concerns the PR as a whole, such as its
+  size) and `finding` (what is wrong and which rule it breaks, in one or two sentences,
+  starting with its cost class: `PR`, `API surface`, `Implementation`, `Docs` or `Tests`).
+  Order the list by cost to change later as the standards define it, most expensive first;
+  the comment shows them in this order. A PASS may carry findings that do not break a rule;
+  a FAIL carries at least the one that does.
