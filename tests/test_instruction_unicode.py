@@ -7,15 +7,25 @@ Run: python3 -m unittest tests/test_instruction_unicode.py
 
 from __future__ import annotations
 
+import shlex
 import subprocess  # nosec B404
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from tests.test_gate_template import github_job
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
 SCRIPT = ROOT / SCRIPT_PATH
+# This repo's own gate, not the shipped template.
+REPO_GATE = ROOT / ".github/workflows/maintenance-gate.yml"
+# Loaded by every routine run as trusted guidance, outside the default instruction paths (#138).
+ROUTINE_PROMPTS = (
+    "docs/agents/weekly-maintenance-routine.md",
+    "docs/agents/target-repo-maintenance-routine.md",
+)
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
 
@@ -226,6 +236,33 @@ class IncludedFiles(RepoCase):
         self.assertEqual(
             proc.stderr.splitlines(),
             ["docs/old.md: not a tracked file", "untracked.md: not a tracked file"],
+        )
+        self.assertEqual(proc.returncode, 1)
+
+
+def repo_gate_arguments() -> list[str]:
+    """The arguments this repo's `instruction-unicode` job passes to the script."""
+    job = github_job(REPO_GATE.read_text(encoding="utf-8"), "instruction-unicode")
+    command = shlex.split(job.partition("run:")[2].removeprefix(" >-"))
+    if command[:2] != ["python3", SCRIPT_PATH]:
+        raise AssertionError(
+            f"instruction-unicode does not run {SCRIPT_PATH}: {command}"
+        )
+    return command[2:]
+
+
+class RoutinePromptsInThisRepo(RepoCase):
+    def test_this_repos_gate_fails_on_a_hidden_character_in_a_routine_prompt(self):
+        self.track("AGENTS.md", "ok\n")
+        for path in ROUTINE_PROMPTS:
+            self.track(path, "## Prompt\nRun\u200b it.\n")
+        proc = run_script(self.repo, *repo_gate_arguments())
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            [
+                f"{path}:2:4: U+200B ZERO WIDTH SPACE"
+                for path in sorted(ROUTINE_PROMPTS)
+            ],
         )
         self.assertEqual(proc.returncode, 1)
 
