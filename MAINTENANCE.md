@@ -31,7 +31,7 @@ regularly finds nothing when CI is green only burns rotation slots.
 |---|---|
 | security-footguns (secrets) | `maintenance-gate` -> gitleaks |
 | workflow security of the shipped gates and this repo's own workflow | baseline below -> zizmor over `assets/ci/`, `.github/workflows/` and `.github/dependabot.yml` |
-| invisible characters in instruction files | `maintenance-gate` -> `instruction-unicode`: the shipped `maintenance-instruction-unicode.py` |
+| invisible characters in instruction files | `maintenance-gate` -> `instruction-unicode`: the shipped `maintenance-instruction-unicode.py`, with `--include` for the two routine prompts under `docs/agents/` |
 | formatting, types, file size | `maintenance-gate` -> `hooks`: `prek run --all-files` with the hooks of `.pre-commit-config.yaml` |
 | pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown). It does not read `assets/ci/`; those pins stay with `deps-audit` |
 

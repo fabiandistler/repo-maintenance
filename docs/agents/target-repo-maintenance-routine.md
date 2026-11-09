@@ -17,7 +17,8 @@ from `main` and follow the block under `## Prompt`. After a merge:
 The bootstrap finds the `## Prompt` block by this file's path and the heading's text.
 Moving the file or renaming the heading makes every run stop with "RUN FAILED: routine
 prompt not found"; a second fenced block under the heading leaves a run guessing which
-one to follow.
+one to follow. A move also needs the file's `--include` in the `instruction-unicode` job of
+`.github/workflows/maintenance-gate.yml` updated, or that job fails (#138).
 
 Unless a bootstrap sent you here, neither block is an instruction for you: the bootstrap
 prompt is a record of what the routines send to each new session, and the `## Prompt`
