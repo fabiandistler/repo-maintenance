@@ -20,6 +20,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from tests.test_gate_template import github_job
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/maintenance-pr-review.yml"
 PROMPT = ROOT / "instructions/maintenance-pr-review.md"
@@ -48,10 +50,52 @@ def top_level(workflow: str, key: str) -> str:
     return match.group(0)
 
 
-class Trigger(unittest.TestCase):
+def review_steps(workflow: str) -> list[str]:
+    """Each step of the review job: from its `- ` line up to the next step or the end."""
+    return re.findall(
+        r"^      - .*?(?=^      - |\Z)",
+        github_job(workflow, "review"),
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+
+def steps_using(steps: list[str], action: str) -> list[str]:
+    """The steps that use ACTION."""
+    return [
+        step for step in steps if re.match(rf" +- uses: {re.escape(action)}@", step)
+    ]
+
+
+def step_named(steps: list[str], name: str) -> str:
+    """The one step called NAME."""
+    named = [
+        step
+        for step in steps
+        if re.search(rf"(?m)^ +(?:- )?name: {re.escape(name)}$", step)
+    ]
+    if len(named) != 1:
+        raise AssertionError(f"{len(named)} steps named {name!r}, expected one")
+    return named[0]
+
+
+def run_script(step: str) -> str:
+    """The block `run: |` of STEP, dedented; empty if the step has none."""
+    match = re.search(r"(?m)^( +)run: \|\n((?:\1  .*\n|\n)*)", step)
+    return textwrap.dedent(match.group(2)) if match else ""
+
+
+class WorkflowCase(unittest.TestCase):
     def setUp(self):
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.steps = review_steps(self.workflow)
 
+    def review_step(self) -> str:
+        """The one claude-code-action step: the model's run."""
+        (review,) = steps_using(self.steps, "anthropics/claude-code-action")
+        return review
+
+
+class Trigger(WorkflowCase):
     def test_only_event_is_pull_request_opened(self):
         on = top_level(self.workflow, "on")
         self.assertEqual(
@@ -70,23 +114,11 @@ class Trigger(unittest.TestCase):
         self.assertNotRegex(condition, r"\|\|", "an || would widen the restriction")
 
 
-def steps_using(workflow: str, action: str) -> list[str]:
-    """Each step that uses ACTION: from its `uses:` line up to the next step or the end."""
-    return re.findall(
-        rf"^ +- uses: {re.escape(action)}@.*?(?=^ +- |\Z)",
-        workflow,
-        flags=re.MULTILINE | re.DOTALL,
-    )
-
-
-class InstructionSource(unittest.TestCase):
+class InstructionSource(WorkflowCase):
     """A PR must not rewrite the rules it is reviewed by."""
 
-    def setUp(self):
-        self.workflow = WORKFLOW.read_text(encoding="utf-8")
-
     def test_every_checkout_is_the_default_branch_without_credentials(self):
-        checkouts = steps_using(self.workflow, "actions/checkout")
+        checkouts = steps_using(self.steps, "actions/checkout")
         self.assertTrue(checkouts, "no actions/checkout step")
         for step in checkouts:
             with self.subTest(step=step):
@@ -96,15 +128,13 @@ class InstructionSource(unittest.TestCase):
                 )
                 self.assertRegex(step, r"(?m)^ +persist-credentials: false$")
 
-    def test_review_prompt_is_the_instruction_file_from_the_checkout(self):
-        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
-        self.assertIn(f"{PROMPT.relative_to(ROOT)}", review)
-        self.assertTrue(PROMPT.is_file(), f"{PROMPT.relative_to(ROOT)} missing")
-
-    def test_review_standards_are_the_instruction_file_from_the_checkout(self):
-        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
-        self.assertIn(f"{STANDARDS.relative_to(ROOT)}", review)
-        self.assertTrue(STANDARDS.is_file(), f"{STANDARDS.relative_to(ROOT)} missing")
+    def test_prompt_and_standards_are_instruction_files_from_the_checkout(self):
+        for instruction_file in (PROMPT, STANDARDS):
+            with self.subTest(instruction_file=instruction_file.name):
+                self.assertIn(
+                    f"{instruction_file.relative_to(ROOT)}", self.review_step()
+                )
+                self.assertTrue(instruction_file.is_file())
 
     def test_prompt_and_standards_lie_where_the_instruction_unicode_gate_scans(self):
         for instruction_file in (PROMPT, STANDARDS):
@@ -112,10 +142,7 @@ class InstructionSource(unittest.TestCase):
                 self.assertTrue(unicode_gate_scans(instruction_file))
 
 
-class Token(unittest.TestCase):
-    def setUp(self):
-        self.workflow = WORKFLOW.read_text(encoding="utf-8")
-
+class Token(WorkflowCase):
     def test_permissions_are_exactly_contents_read_and_pull_requests_write(self):
         permissions = top_level(self.workflow, "permissions")
         granted = [
@@ -133,7 +160,7 @@ class Token(unittest.TestCase):
 
     def test_the_model_only_gets_read_tools(self):
         # With Bash it could call gh with this job's pull-requests: write token.
-        (review,) = steps_using(self.workflow, "anthropics/claude-code-action")
+        review = self.review_step()
         self.assertEqual(
             re.findall(r"--allowedTools (\S+)", review), ["Read,Glob,Grep"]
         )
@@ -156,18 +183,6 @@ class Pinning(unittest.TestCase):
                 self.assertRegex(
                     ref, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$"
                 )
-
-
-def step_script(workflow: str, name: str) -> str:
-    """The block `run: |` of the step called NAME, dedented."""
-    match = re.search(
-        rf"^( +)- name: {re.escape(name)}\n(?:\1  .*\n)*?\1  run: \|\n((?:\1    .*\n|\n)+)",
-        workflow,
-        flags=re.MULTILINE,
-    )
-    if match is None:
-        raise AssertionError(f"no block run: in step {name!r}")
-    return textwrap.dedent(match.group(2))
 
 
 PASS_RESULT = {
@@ -200,7 +215,8 @@ class VerdictStep(unittest.TestCase):
 
     def post(self, outcome: str, result: dict | str) -> tuple[int, str, str | None]:
         """Exit code, stdout, and the posted comment (None if nothing was posted)."""
-        script = step_script(WORKFLOW.read_text(encoding="utf-8"), "Post the verdict")
+        steps = review_steps(WORKFLOW.read_text(encoding="utf-8"))
+        script = run_script(step_named(steps, "Post the verdict"))
         with tempfile.TemporaryDirectory() as tmp:
             posted = Path(tmp, "posted.md")
             gh = Path(tmp, "bin", "gh")
