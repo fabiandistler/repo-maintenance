@@ -40,7 +40,8 @@ and the triage half of `deps-audit`.
 
 ## Preconditions per run
 
-- Clean working tree, on the default branch, `git fetch` has run.
+- Clean working tree. The run switches a clean checkout to the default branch and
+  fast-forwards it itself; a dirty tree stops the run.
 - Baseline recorded: `R CMD check` / `pytest` **before** the run.
 - Red or missing baseline -> report jobs only.
 

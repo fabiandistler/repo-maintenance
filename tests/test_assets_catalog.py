@@ -68,14 +68,16 @@ class CatalogJobs(TempRepo):
         )
         local = local.replace(
             "| 7 | `semantic-duplication` | no | Report | 30d | - |\n",
-            "| 7 | `semantic-duplication` | no | Report | 30d | - |\n| 8 | `own-job` | no | Report | 7d | - |\n",
+            "| 7 | `semantic-duplication` | no | Report | 30d | - |\n"
+            "| 8 | `own-job` | no | Report | 7d | - |\n",
         )
         self.write_catalog(local)
         self.assertIn("as job 9, Last run -", self.run_ok("append-jobs"))
         after = self.catalog.read_text(encoding="utf-8")
         self.assertIn("| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |", after)
         self.assertIn(
-            "| 8 | `own-job` | no | Report | 7d | - |\n| 9 | `asset-drift` | yes | PR or report | 30d | - |\n",
+            "| 8 | `own-job` | no | Report | 7d | - |\n"
+            "| 9 | `asset-drift` | yes | PR or report | 30d | - |\n",
             after,
         )
         self.assertIn("\n9. **asset-drift** - ", after)

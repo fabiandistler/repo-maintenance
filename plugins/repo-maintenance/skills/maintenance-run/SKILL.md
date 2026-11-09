@@ -33,7 +33,11 @@ CI rule instead.
 
 ## Preconditions - on violation, abort and report
 
-1. Git repo, clean working tree, on the default branch, `git fetch` has run.
+1. Git repo, clean working tree, on the up-to-date default branch. Run
+   `"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/sync-default-branch.sh"`
+   without asking: on a clean tree it leaves any other branch (often one an earlier run left
+   checked out) for the default branch, fast-forwards it and prints one line saying so; show
+   that line. A non-zero exit (4: dirty tree) is a violation; its message is the reason.
 2. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, with no code or documentation corrections.
    Record doc-drift findings in a report; report artifacts and catalog updates still follow
@@ -129,12 +133,14 @@ The GitHub gate runs zizmor over the whole repo, and its `unpinned-uses` audit f
 action ref that is a tag or a branch. Pin the actions of the repo's existing workflows to commit
 SHAs, with the zizmor version the gate pins. The fix looks up each tag through the GitHub API, so
 it needs the token; without one it pins nothing, and the tag refs go into the PR description as
-not pinned.
+not pinned. `--exclude-newer-package zizmor=false` exempts that pin from a uv cooldown
+(`exclude-newer`) in the user's `uv.toml`, which would otherwise hide a zizmor release younger
+than the cooldown; keep it on every zizmor call below and do not swap the version by hand.
 
 ```bash
 v="$(sed -n 's/^[[:space:]]*version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' .github/workflows/maintenance-gate.yml)"
-GH_TOKEN="$(gh auth token)" uvx "zizmor@${v:?}" --no-online-audits --min-severity=high \
-  --fix=unsafe-only .github/workflows/
+GH_TOKEN="$(gh auth token)" uvx --exclude-newer-package zizmor=false "zizmor@${v:?}" \
+  --no-online-audits --min-severity=high --fix=unsafe-only .github/workflows/
 git diff -U0 -- .github/workflows/ | grep -E '^[-+][^-+]' | grep -vE '^[-+][[:space:]]*(-[[:space:]]+)?uses:'
 ```
 
@@ -161,7 +167,7 @@ Then run zizmor as the gate does and list its findings in the PR description. It
 need the token too:
 
 ```bash
-GH_TOKEN="$(gh auth token)" uvx "zizmor@${v}" --persona=regular --min-severity=medium .
+GH_TOKEN="$(gh auth token)" uvx --exclude-newer-package zizmor=false "zizmor@${v}" --persona=regular --min-severity=medium .
 ```
 
 Without a token, zizmor runs offline and says so in a WARN line ("running in offline mode");
@@ -170,7 +176,7 @@ findings. In either case, run with `--offline` and note in the PR description th
 audits were skipped locally; the CI gate runs them with the workflow token.
 
 ```bash
-uvx "zizmor@${v}" --offline --persona=regular --min-severity=medium .
+uvx --exclude-newer-package zizmor=false "zizmor@${v}" --offline --persona=regular --min-severity=medium .
 ```
 
 An `unpinned-uses` finding that is left names a ref the fix could not resolve, such as a tag

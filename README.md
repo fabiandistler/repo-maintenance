@@ -19,8 +19,8 @@ claude plugin marketplace add fabiandistler/repo-maintenance
 claude plugin install repo-maintenance@repo-maintenance
 ```
 
-Then, in a clean checkout of the target repo on its default branch, run
-`/maintenance-run` in Claude Code. The first run only opens a setup PR on
+Then, in a clean checkout of the target repo, run `/maintenance-run` in Claude Code; it
+switches to the default branch itself. The first run only opens a setup PR on
 `maintenance/init-<YYYY-MM-DD>` that adds `MAINTENANCE.md`, `scripts/maintenance-scan.sh`,
 any missing CI gates, and `maintenance/assets.lock`, which records what was copied. Merge
 it, then every later run executes one job.

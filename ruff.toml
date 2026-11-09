@@ -4,3 +4,10 @@
 extend-exclude = ["test/bats"]
 
 [lint]
+# E501 with a 100-character limit: the formatter wraps code at its default 88
+# but leaves comments, docstrings and long strings as they are, so without the
+# rule such lines passed every check.
+extend-select = ["E501"]
+
+[lint.pycodestyle]
+max-line-length = 100

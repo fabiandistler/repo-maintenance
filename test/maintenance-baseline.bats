@@ -62,8 +62,8 @@ EOF
   assert_success
   assert_line "PASS  ruff 9.8.7"
   run cat "$TOOL_LOG"
-  assert_line "uvx ruff@9.8.7 check ."
-  assert_line --partial "uvx --from shellcheck-py==1.2.3.4 shellcheck"
+  assert_line --regexp '^uvx .* ruff@9\.8\.7 check \.$'
+  assert_line --regexp '^uvx .* --from shellcheck-py==1\.2\.3\.4 shellcheck '
   assert_line --partial "--with ruff==9.8.7"
 }
 
@@ -95,6 +95,27 @@ EOF2
   assert_success
   run grep "zizmor@" "$TOOL_LOG"
   assert_output --partial " .github/workflows/ .github/dependabot.yml"
+}
+
+@test "every pinned tool is exempt from a user's uv cooldown (exclude-newer)" {
+  fake_checkout
+  cat >.pre-commit-config.yaml <<'EOF2'
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1-1
+EOF2
+  run --separate-stderr "$BASELINE"
+  assert_success
+  local package pin_line
+  for package in ruff shellcheck-py zizmor actionlint-py prek; do
+    # The log line that installs the pinned package, by `pkg@` or `pkg==`.
+    pin_line=$(grep -E "(^| )(--from |--with )?${package}(@|==)[0-9]" "$TOOL_LOG" | head -1)
+    [ -n "$pin_line" ] || fail "no uv or uvx call pins ${package}"
+    [[ " $pin_line " == *" --exclude-newer-package ${package}=false "* ]] ||
+      fail "the call that pins ${package} does not exempt it from the cooldown: ${pin_line}"
+  done
 }
 
 @test "the gate's hooks job takes prek's version from this script, not a second pin (#98)" {

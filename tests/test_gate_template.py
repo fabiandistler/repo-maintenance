@@ -2,7 +2,9 @@
 
 maintenance-gate (#71): without a `version` input, zizmor-action runs whatever it treats
 as `latest`, so an action bump silently moves zizmor and new audits can turn consumer
-gates red. The template must pass an exact X.Y.Z, which deps-audit then tracks.
+gates red. The template must pass an exact X.Y.Z, which deps-audit then tracks. The
+bootstrap in SKILL.md runs that pin locally, where a uv cooldown in the user's uv.toml
+(`exclude-newer`) would hide a release younger than the cooldown, so it exempts the pin.
 
 maintenance-deps-audit (#123): the weekly report step tolerates uv's exit 1 (findings)
 only. Exit 2 (stale uv.lock, OSV or index unreachable) must fail the scheduled run, or
@@ -24,6 +26,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "plugins/repo-maintenance/skills/maintenance-run/SKILL.md"
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
 DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
 AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
@@ -46,6 +49,19 @@ class ZizmorVersionPinned(unittest.TestCase):
     def test_zizmor_step_pins_an_exact_version(self):
         step = zizmor_step(GATE.read_text(encoding="utf-8"))
         self.assertRegex(step, r"(?m)^\s+version: ['\"]?\d+\.\d+\.\d+['\"]?\s*$")
+
+    def test_skill_runs_the_pinned_zizmor_exempt_from_the_uv_cooldown(self):
+        calls = [
+            line
+            for line in SKILL.read_text(encoding="utf-8").splitlines()
+            if "zizmor@" in line
+        ]
+        self.assertTrue(calls, f"no zizmor@<version> call in {SKILL.name}")
+        for line in calls:
+            with self.subTest(line=line):
+                self.assertRegex(
+                    line, r"uvx --exclude-newer-package zizmor=false \S*zizmor@"
+                )
 
 
 def step_run(workflow: str, name: str) -> str:

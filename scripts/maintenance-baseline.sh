@@ -82,6 +82,18 @@ hook_version() {
 RUFF=$(hook_version https://github.com/astral-sh/ruff-pre-commit) || exit 3
 SHELLCHECK_PY=$(hook_version https://github.com/shellcheck-py/shellcheck-py) || exit 3
 
+# A uv cooldown in the user's uv.toml (`exclude-newer = "7 days"`) filters exact
+# pins too: a pin younger than the cooldown does not resolve and its check fails
+# for reasons unrelated to the repository. These pins are chosen on purpose, so
+# each pinned package is exempt from the cooldown; its dependencies are not.
+COOLDOWN_EXEMPT=(
+  --exclude-newer-package "ruff=false"
+  --exclude-newer-package "shellcheck-py=false"
+  --exclude-newer-package "zizmor=false"
+  --exclude-newer-package "actionlint-py=false"
+  --exclude-newer-package "prek=false"
+)
+
 A=plugins/repo-maintenance/assets
 passed=0
 total=0
@@ -98,17 +110,17 @@ check() {
   fi
 }
 
-check "ruff $RUFF" uvx "ruff@$RUFF" check .
-check "shellcheck" uvx --from "shellcheck-py==$SHELLCHECK_PY" shellcheck -S warning "$A/maintenance-scan.sh"
+check "ruff $RUFF" uvx "${COOLDOWN_EXEMPT[@]}" "ruff@$RUFF" check .
+check "shellcheck" uvx "${COOLDOWN_EXEMPT[@]}" --from "shellcheck-py==$SHELLCHECK_PY" shellcheck -S warning "$A/maintenance-scan.sh"
 check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py" "$A/maintenance-runs.py" "$A/maintenance-instruction-unicode.py" "$A"/maintenance_assets/*.py
 # The shipped gates and this repo's own workflow and Dependabot config (#110):
 # the gate below has no workflow-security job, so this is the only zizmor run
 # over the pins Dependabot moves.
-check "zizmor $ZIZMOR" uvx "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml .github/workflows/ .github/dependabot.yml
-check "actionlint" uvx --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
+check "zizmor $ZIZMOR" uvx "${COOLDOWN_EXEMPT[@]}" "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml .github/workflows/ .github/dependabot.yml
+check "actionlint" uvx "${COOLDOWN_EXEMPT[@]}" --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
 check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_instruction_unicode.py tests/test_assets_*.py tests/test_runs_*.py
-check "bats" uv run --no-project --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
+check "bats" uv run --no-project "${COOLDOWN_EXEMPT[@]}" --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"
 [ "$passed" -eq "$total" ]
