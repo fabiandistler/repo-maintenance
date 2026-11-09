@@ -106,11 +106,16 @@ class Trigger(WorkflowCase):
     def test_pull_request_target_is_absent(self):
         self.assertNotIn("pull_request_target", self.workflow)
 
-    def test_the_only_job_runs_only_for_maintenance_head_branches(self):
+    def test_the_only_job_runs_only_for_maintenance_branches_of_this_repository(self):
         jobs = top_level(self.workflow, "jobs")
         self.assertEqual(re.findall(r"(?m)^  (\S+):", jobs), ["review"])
         (condition,) = re.findall(r"(?m)^    if: (.+)$", jobs)
         self.assertIn("startsWith(github.head_ref, 'maintenance/')", condition)
+        # Same-repository: a fork's branch may be called maintenance/ too.
+        self.assertIn(
+            "github.event.pull_request.head.repo.full_name == github.repository",
+            condition,
+        )
         self.assertNotRegex(condition, r"\|\|", "an || would widen the restriction")
 
 
@@ -127,6 +132,17 @@ class InstructionSource(WorkflowCase):
                     r"(?m)^ +ref: \$\{\{ github\.event\.repository\.default_branch \}\}$",
                 )
                 self.assertRegex(step, r"(?m)^ +persist-credentials: false$")
+
+    def test_no_step_checks_out_or_fetches_the_pr_head(self):
+        # The PR arrives as diff and metadata only; its files never reach the workspace.
+        for step in self.steps:
+            with self.subTest(step=step.splitlines()[0]):
+                self.assertNotRegex(
+                    step,
+                    r"\bgh (?:pr checkout|repo clone)\b"
+                    r"|\bgit\s+(?:fetch|checkout|switch|pull|clone|worktree|restore)\b"
+                    r"|refs/pull/|pull_request\.head\.(?:sha|ref)",
+                )
 
     def test_prompt_and_standards_are_instruction_files_from_the_checkout(self):
         for instruction_file in (PROMPT, STANDARDS):
