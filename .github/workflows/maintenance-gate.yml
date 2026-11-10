@@ -1,6 +1,10 @@
-# maintenance-gate - blocks what a tool can decide conclusively, so no agent run
+# maintenance-gate - checks what a tool can decide conclusively, so no agent run
 # spends a rotation slot on it. Paired with MAINTENANCE.md, which lists under
 # "What does NOT belong in this catalog" the jobs these checks replace.
+#
+# Advisory in this repository (#143): a red gate does not block a merge, because
+# rulesets are not available on this private repo's plan. A human merges every
+# PR and does not merge on red. Revisit when a task can merge without a human.
 #
 # The secrets and instruction-unicode jobs from the plugin template; the latter
 # runs the script from its plugin path, since this repo has no copy under
