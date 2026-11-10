@@ -1,0 +1,91 @@
+# Review standards
+
+The standards axis of the automated review of maintenance PRs (#133, #136). The review reads
+this file from the default branch, next to `instructions/maintenance-pr-review.md`; change it
+by PR like any other file.
+
+It is a copy, not a link: the review runner cannot read the maintainer's home directory. Each
+rule names the file in this repo it comes from, so a rule that drifts from its source can be
+found. The maintainer's global coding standards were not available when this file was first
+written; rules from them belong here, each with its source, added by PR.
+
+## How findings are reported
+
+These three conventions come from spec #133 (user stories 6 to 8).
+
+1. **Every finding names its file and line**: the line in the new version of the file. Line
+   `0` only when the finding concerns the PR as a whole, such as its size or its scope.
+2. **Findings are ordered by cost to change later**, most expensive first:
+   1. **API surface**: what a caller, a target repo or a scheduled run relies on. Here that is
+      everything under `plugins/repo-maintenance/` that ships (assets, skill procedures, the
+      catalog template, CI gates), the command-line flags, exit codes and output formats of
+      the shipped scripts, the manifests, a workflow's trigger and permissions, and any path
+      another file finds by name (the weekly routine prompt is found by its path). A shipped
+      change reaches every target repo at its next plugin update (`README.md`, *Updates*).
+   2. **Implementation**: code behind that surface that no caller sees.
+   3. **Docs**: `README.md`, the plugin README, `GLOSSARY.md`, `docs/`.
+   4. **Tests**: `tests/`, `test/`.
+
+   Findings about the PR as a whole, cost class `PR`, come before all of these: they decide
+   whether the PR should exist in this shape at all. A finding starts with its cost class:
+   `PR`, `API surface`, `Implementation`, `Docs` or `Tests`.
+3. **A complaint a linter could catch is reported once, as a missing CI gate.** Formatting,
+   naming patterns, line length, import order and the like: one finding that names the tool
+   or rule that would catch it and the first occurrence's file and line, never one finding
+   per occurrence. If a gate listed below already covers it, do not report it: CI decides.
+
+## Already decided by CI
+
+Do not report what these catch; a red check already says it. Sources: `MAINTENANCE.md`
+(*What does NOT belong in this catalog*, *Baseline*), `.pre-commit-config.yaml`, `ruff.toml`.
+
+- Secrets: gitleaks.
+- Python: ruff with its defaults plus `E501` at 100 characters, ruff-format, ty.
+- Shell: shellcheck at severity warning, shfmt with `-i 2 -ci`.
+- Text files: trailing whitespace, final newline, YAML and TOML syntax, merge-conflict
+  markers, shebang and executable bit in agreement, at most 5000 tokens (bytes / 4) per file.
+- Invisible characters in instruction files: `instruction-unicode`.
+- Workflows: zizmor and actionlint; action pins in `.github/workflows/` move with Dependabot.
+- The plugin manifests declare no `version` (`tests/test_plugin_manifests.py`).
+
+## Rules
+
+A breach of a rule below is a finding that fails the PR. Where a rule needs judgement (is
+this name a glossary term's avoided synonym, is this restatement a duplicate), say that the
+finding is a judgement call; a judgement call alone does not fail the PR.
+
+1. **Glossary vocabulary.** A domain concept is named with its term from `GLOSSARY.md`, not
+   with a synonym the glossary lists under *Avoid*. Source: `docs/agents/domain.md`.
+2. **ADR conflicts are stated.** A change that contradicts an ADR under `docs/adr/` says so
+   and why. Source: `docs/agents/domain.md`.
+3. **Actions are pinned to a full commit SHA with its version as a comment**
+   (`uses: owner/action@<40 hex> # vX.Y.Z`). Source: the header of `.github/dependabot.yml`,
+   which bumps the SHA-pinned actions and their version comments; guarded for the review
+   workflow by `tests/test_review_workflow.py`.
+4. **Baseline tools are pinned.** `scripts/maintenance-baseline.sh` pins every tool version,
+   and ruff and shellcheck take theirs from the hook revs in `.pre-commit-config.yaml`. An
+   unpinned or second, diverging version is a finding. Source: `MAINTENANCE.md`, *Baseline*.
+5. **A new unittest module is in the baseline.** The baseline's `unittest` check lists its
+   modules by name; a new `tests/test_*.py` that is not added there (and to the list in
+   `MAINTENANCE.md`, *Baseline*) never runs in CI. Sources: the `unittest` check in
+   `scripts/maintenance-baseline.sh`, `MAINTENANCE.md`, *Baseline*.
+6. **Tests stay offline and deterministic.** The unittests run offline; a time, randomness
+   or network dependency is replaced at its source, never by loosening the assertion.
+   Sources: `MAINTENANCE.md` (*Jobs*, question 5, and the test-flakiness row of the table
+   of analogues), the job reference (`test-flakiness`).
+7. **A failure never becomes an empty result.** An error, a 403, missing auth or a page not
+   fetched means the check failed, not "nothing found". Code that turns a failure into an
+   empty list, a skipped section or exit 0 is a finding. Sources:
+   `plugins/repo-maintenance/skills/maintenance-run/SKILL.md` (open-PR check),
+   `MAINTENANCE.md` (error-edges row and the note on exit 3 and `[skipped]`).
+8. **Docs follow the change.** A change that adds, removes or renames a job, gate, check,
+   script, asset or top-level path updates the places that list it: both READMEs (the
+   repository layout table included), `SKILL.md`, the catalog template. Source:
+   `MAINTENANCE.md` (doc-drift row).
+9. **A rule lives in one place.** A rule restated in a second file, instead of referenced,
+   is a finding (judgement call). Source: `MAINTENANCE.md` (semantic-duplication row).
+10. **Instruction files are checked for invisible characters.** A new instruction file lies
+    where the instruction-unicode gate scans, as its `--help` lists it (the docstring of
+    `plugins/repo-maintenance/assets/maintenance-instruction-unicode.py`), or is named with
+    `--include` in the gate. Sources: `MAINTENANCE.md` (*What does NOT belong*, invisible
+    characters row), `GLOSSARY.md` (instruction file).

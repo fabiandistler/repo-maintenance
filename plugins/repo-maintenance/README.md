@@ -122,7 +122,10 @@ The `instruction-unicode` job reads every tracked instruction file (`AGENTS.md`,
 characters that can carry text a reviewer does not see in a diff. Emoji joiners and variation
 selectors pass only inside an emoji. Both gates call `assets/maintenance-instruction-unicode.py`,
 so which files and characters count is decided there alone; its `--help` lists them. Readable
-but malicious text still needs review.
+but malicious text still needs review. A repo whose agents load an instruction file outside
+those paths, such as a routine prompt under `docs/`, adds it to its own gate's call with
+`--include FILE`; an included file that is not tracked fails the job, so moving it needs the
+same edit. The shipped gates pass no `--include`, so a target repo's check is unchanged.
 
 The ruff step has no `--select`: that would replace ruff's default rule set (blind
 `except Exception` as `BLE001`, blocking calls in `async def` as `ASYNC2xx`) and the repo's own

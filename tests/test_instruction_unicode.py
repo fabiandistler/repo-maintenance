@@ -7,15 +7,24 @@ Run: python3 -m unittest tests/test_instruction_unicode.py
 
 from __future__ import annotations
 
+import shlex
 import subprocess  # nosec B404
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = (
-    Path(__file__).resolve().parents[1]
-    / "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
+from tests.test_gate_template import github_job
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_PATH = "plugins/repo-maintenance/assets/maintenance-instruction-unicode.py"
+SCRIPT = ROOT / SCRIPT_PATH
+# This repo's own gate, not the shipped template.
+REPO_GATE = ROOT / ".github/workflows/maintenance-gate.yml"
+# Loaded by every routine run as trusted guidance, outside the default instruction paths (#138).
+ROUTINE_PROMPTS = (
+    "docs/agents/weekly-maintenance-routine.md",
+    "docs/agents/target-repo-maintenance-routine.md",
 )
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
@@ -203,6 +212,59 @@ class InstructionFiles(RepoCase):
     def test_a_non_utf8_markdown_file_fails_and_is_named(self):
         self.track(".claude/commands/old.md", "ok\nJ\u00f6rg\n".encode("latin-1"))
         self.assert_findings(".claude/commands/old.md:2: not valid UTF-8 (byte 0xF6)")
+
+
+class IncludedFiles(RepoCase):
+    """--include FILE: a repo names a file of its own that agents load as instructions."""
+
+    def test_an_included_file_is_checked_like_an_instruction_file(self):
+        self.track("docs/agents/routine.md", "# Prompt\nRun\u200b it.\n")
+        proc = run_script(self.repo, "--include", "docs/agents/routine.md")
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            ["docs/agents/routine.md:2:4: U+200B ZERO WIDTH SPACE"],
+        )
+        self.assertEqual(proc.returncode, 1)
+
+    def test_an_included_file_that_is_not_tracked_fails_and_is_named(self):
+        # A moved or renamed file must not drop out of the check unnoticed.
+        self.track("AGENTS.md", "ok\n")
+        (self.repo / "untracked.md").write_text("ok\n", encoding="utf-8")
+        proc = run_script(
+            self.repo, "--include", "docs/old.md", "--include", "untracked.md"
+        )
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            ["docs/old.md: not a tracked file", "untracked.md: not a tracked file"],
+        )
+        self.assertEqual(proc.returncode, 1)
+
+
+def repo_gate_arguments() -> list[str]:
+    """The arguments this repo's `instruction-unicode` job passes to the script."""
+    job = github_job(REPO_GATE.read_text(encoding="utf-8"), "instruction-unicode")
+    command = shlex.split(job.partition("run:")[2].removeprefix(" >-"))
+    if command[:2] != ["python3", SCRIPT_PATH]:
+        raise AssertionError(
+            f"instruction-unicode does not run {SCRIPT_PATH}: {command}"
+        )
+    return command[2:]
+
+
+class RoutinePromptsInThisRepo(RepoCase):
+    def test_this_repos_gate_fails_on_an_invisible_character_in_a_routine_prompt(self):
+        self.track("AGENTS.md", "ok\n")
+        for path in ROUTINE_PROMPTS:
+            self.track(path, "## Prompt\nRun\u200b it.\n")
+        proc = run_script(self.repo, *repo_gate_arguments())
+        self.assertEqual(
+            proc.stderr.splitlines(),
+            [
+                f"{path}:2:4: U+200B ZERO WIDTH SPACE"
+                for path in sorted(ROUTINE_PROMPTS)
+            ],
+        )
+        self.assertEqual(proc.returncode, 1)
 
 
 class ExitCodes(unittest.TestCase):

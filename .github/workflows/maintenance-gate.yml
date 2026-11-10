@@ -4,7 +4,8 @@
 #
 # The secrets and instruction-unicode jobs from the plugin template; the latter
 # runs the script from its plugin path, since this repo has no copy under
-# scripts/ (#127). Omitted deliberately:
+# scripts/ (#127), and adds the two routine prompts under docs/agents/ with
+# --include (#138). Omitted deliberately:
 #   - python-lint / r-lint: gated on pyproject.toml / requirements.txt / DESCRIPTION,
 #     which this repo does not have, so they would never run.
 #   - workflow-security (zizmor): the `baseline` job already runs zizmor over this
@@ -50,7 +51,12 @@ jobs:
         with:
           persist-credentials: false
       - name: invisible characters in instruction files
-        run: python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py
+        # The routine prompts are instruction files of this repo outside the shipped
+        # script's default paths; the weekly bootstrap finds its prompt by path (#138).
+        run: >-
+          python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py
+          --include docs/agents/weekly-maintenance-routine.md
+          --include docs/agents/target-repo-maintenance-routine.md
 
   baseline:
     runs-on: ubuntu-latest
