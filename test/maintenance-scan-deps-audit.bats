@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # maintenance-scan.sh deps-audit against temp Git repos, with python3, Rscript and uv
 # stubbed or absent: which checks run or are blocked (exit 6, #83, #96), not their
-# findings - those are in tests/test_r_advisories.py. Its Renovate/Dependabot check
-# needs no tools.
+# findings - those are in tests/test_r_advisories.py. Its Renovate/Dependabot config
+# check needs no tools; the Dependabot run check is in maintenance-scan-dependabot.bats.
 
 setup() {
   load test_helper

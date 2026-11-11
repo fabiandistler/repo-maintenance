@@ -4,7 +4,7 @@
 # dead-exports and test-flakiness jobs against temp Git repos. Needs git only:
 # test-flakiness is a pure grep; dead-exports runs with Rscript absent (blocked) and
 # uvx stubbed or absent (which checks run or are blocked, not their candidates).
-# deps-audit is in maintenance-scan-deps-audit.bats.
+# deps-audit is in maintenance-scan-deps-audit.bats and maintenance-scan-dependabot.bats.
 # In a repo with no DESCRIPTION, pyproject.toml or requirements.txt only dead-exports
 # exits 3; test-flakiness and deps-audit's Renovate/Dependabot check still run.
 

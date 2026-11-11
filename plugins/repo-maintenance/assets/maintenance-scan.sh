@@ -25,7 +25,8 @@ Deterministic scanner for the catalog jobs that have tool support. Produces
 raw findings so the agent answers only the open question (breaking-change
 risk, export really dead, nondeterminism intentional?). Works in any
 directory inside the target repo.
-  deps-audit      vulnerable or outdated dependencies (renv::vulns, OSV CRAN, uv, pip-audit)
+  deps-audit      vulnerable or outdated dependencies (renv::vulns, OSV CRAN, uv, pip-audit),
+                  Dependabot update runs that never ran (gh)
   dead-exports    exports with no reference outside the package (NAMESPACE, __all__)
   test-flakiness  time, randomness, network candidates in tests/ or test/
   -h, --help      this text
@@ -77,14 +78,16 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$ROOT" || exit 3
 
 has() { command -v "$1" >/dev/null 2>&1; }
+# Both Dependabot file extensions (#102).
+has_dependabot_config() { [ -f .github/dependabot.yml ] || [ -f .github/dependabot.yaml ]; }
 # has_update_automation - true if Renovate or Dependabot is configured: every
 # repository config location Renovate reads (docs.renovatebot.com,
 # configuration-options; checked 2026-11-06), the "renovate" key in
-# package.json, and both Dependabot file extensions (#102).
+# package.json, and Dependabot's config.
 has_update_automation() {
+  has_dependabot_config && return 0
   local f
-  for f in .github/dependabot.yml .github/dependabot.yaml \
-    renovate.json renovate.jsonc renovate.json5 \
+  for f in renovate.json renovate.jsonc renovate.json5 \
     .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
     .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
     .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
@@ -114,6 +117,71 @@ NOT_CHECKED=()
 not_checked() {
   printf '[not checked] %s: %s\n' "$1" "$2"
   NOT_CHECKED+=("$1: $2")
+}
+
+# github_origin - print OWNER/REPO if the origin remote is on github.com (HTTPS or SSH).
+github_origin() {
+  local url re='^(https://([^/@]+@)?github\.com/|(ssh://)?git@github\.com[:/])([^/]+)/([^/]+)$'
+  url="$(git remote get-url origin 2>/dev/null)" || return 1
+  [[ ${url%/} =~ $re ]] || return 1
+  printf '%s/%s\n' "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]%.git}"
+}
+
+# dependabot_check OWNER/REPO - a Dependabot config does not prove that Dependabot runs:
+# its update jobs can wait for a runner label nothing serves and end cancelled, which
+# notifies nobody (#146). Prints a [finding] line and returns 0 if the newest
+# DEPENDABOT_RUNS completed update runs all ended cancelled, or if the newest one's job
+# requested a label no GitHub-hosted runner has and got no runner (runner_id 0). The
+# runner list only adds detail: reading it needs admin rights, so it is [not checked]
+# when unreadable, never [blocked].
+DEPENDABOT_RUNS=3
+dependabot_check() {
+  local repo="$1" out id conclusion ids=() cancelled=0 found=1 labels runners runners_read=1 label detail
+  if ! has gh; then
+    blocked "Dependabot update runs" "tool missing - gh"
+    return 1
+  fi
+  if ! out="$(gh api "repos/$repo/actions/runs?event=dynamic&status=completed&per_page=100" --jq \
+    '[.workflow_runs[] | select(.status == "completed" and (.path | startswith("dynamic/dependabot/")))][:'"$DEPENDABOT_RUNS"'][] | "\(.id) \(.conclusion)"' 2>&1)"; then
+    printf '%s\n' "$out"
+    blocked "Dependabot update runs" "unreachable - GitHub Actions API via gh (gh error above)"
+    return 1
+  fi
+  while read -r id conclusion; do
+    [ -n "$id" ] || continue
+    ids+=("$id")
+    [ "$conclusion" = cancelled ] && cancelled=$((cancelled + 1))
+  done <<<"$out"
+  [ "${#ids[@]}" -gt 0 ] || return 1
+  if [ "$cancelled" -ge "$DEPENDABOT_RUNS" ]; then
+    printf '[finding] Dependabot: the newest %s update runs all ended cancelled (runs %s)\n' \
+      "$DEPENDABOT_RUNS" "${ids[*]}"
+    found=0
+  fi
+  if ! labels="$(gh api "repos/$repo/actions/runs/${ids[0]}/jobs" --jq \
+    '[.jobs[] | select(.runner_id == 0) | .labels[] | select(test("^(ubuntu|windows|macos)-") | not)] | unique[]' 2>&1)"; then
+    printf '%s\n' "$labels"
+    blocked "Dependabot runner label" "unreachable - GitHub Actions API via gh (gh error above)"
+    return "$found"
+  fi
+  [ -n "$labels" ] || return "$found"
+  if ! runners="$(gh api --paginate "repos/$repo/actions/runners" --jq '.runners[].labels[].name' 2>&1)"; then
+    printf '%s\n' "$runners"
+    not_checked "Dependabot runners list" "unreadable (gh error above; needs admin rights) - the label finding stands without it"
+    runners_read=0
+  fi
+  while read -r label; do
+    if [ "$runners_read" = 0 ]; then
+      detail=""
+    elif [[ $'\n'"$runners"$'\n' == *$'\n'"$label"$'\n'* ]]; then
+      detail="; a registered runner has it but took no job"
+    else
+      detail="; no registered runner serves it (actions/runners lists none with that label)"
+    fi
+    printf "[finding] Dependabot: run %s requested the runner label '%s', which is not GitHub-hosted, and no runner took it (runner_id 0)%s\n" \
+      "${ids[0]}" "$label" "$detail"
+  done <<<"$labels"
+  return 0
 }
 
 # uvx_ready TOOL CHECK - true if uvx can provide TOOL. Otherwise CHECK is [blocked], with
@@ -224,7 +292,9 @@ case "$JOB" in
     echo "Find call sites in the repo: git grep -n <package-name>"
 
     hdr "Automation"
-    if has_update_automation; then
+    if has_dependabot_config && repo="$(github_origin)" && dependabot_check "$repo"; then
+      echo "Dependabot is configured but not working ([finding] above): the update work it should do is not covered."
+    elif has_update_automation; then
       echo "Renovate/Dependabot is configured - the update work belongs there."
     else
       echo "Neither Renovate nor Dependabot is configured. Add a recommendation to the report:"

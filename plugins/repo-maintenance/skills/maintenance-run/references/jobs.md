@@ -24,7 +24,7 @@ For every job: a finding without evidence is not reported.
   `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
   an affected version, not that one is installed; the fix it names (raise the lower bound)
   goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
-  prints `[skipped]` for the package audit and only checks for Renovate or Dependabot.
+  prints `[skipped]` for the package audit and only checks Renovate and Dependabot (below).
   `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
   as not covered rather than clean. `[not checked]` means a check failed with an error of
   its own (the traceback is above the line): report that check as not covered and the error
@@ -44,6 +44,17 @@ job. Add per finding:
 
 If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
 the plain update work belongs there, not in an agent run.
+
+A Dependabot config alone does not prove that Dependabot runs: its update jobs can wait for a
+runner label nothing serves and end `cancelled`, which notifies nobody (#146). With a
+Dependabot config and a `github.com` `origin`, the scanner reads the newest 3 completed
+Dependabot update runs with `gh api`. A `[finding] Dependabot:` line names the run IDs when
+all 3 ended `cancelled`, or the runner label the newest run's job requested when that label is
+not GitHub-hosted and no runner took the job (`runner_id` 0). Report Dependabot as configured
+but not working, with those IDs and the label, and report the update work it should do (the
+action pins, the version bumps) as not covered, not as "belongs to Dependabot". `gh` missing or
+the API unreachable is `[blocked]` (exit 6). Listing the runners needs admin rights; when the
+token cannot, that detail is `[not checked]` and the label finding stands without it.
 
 Known gaps of the tools - the reason this job exists at all:
 
