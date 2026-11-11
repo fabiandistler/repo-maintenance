@@ -127,13 +127,11 @@ github_origin() {
   printf '%s/%s\n' "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]%.git}"
 }
 
-# dependabot_check OWNER/REPO - a Dependabot config does not prove that Dependabot runs:
-# its update jobs can wait for a runner label nothing serves and end cancelled, which
-# notifies nobody (#146). Prints a [finding] line and returns 0 if the newest
-# DEPENDABOT_RUNS completed update runs all ended cancelled, or if the newest one's job
-# requested a label no GitHub-hosted runner has and got no runner (runner_id 0). The
-# runner list only adds detail: reading it needs admin rights, so it is [not checked]
-# when unreadable, never [blocked].
+# dependabot_check OWNER/REPO - a config does not prove Dependabot runs: its jobs can wait
+# for a runner label nothing serves and end cancelled, silently (#146). Returns 0 after a
+# [finding]: the newest DEPENDABOT_RUNS runs all cancelled, or the newest run's job got no
+# runner for a label that is not GitHub-hosted. The runner list (admin rights) only adds
+# detail, so it is [not checked] when unreadable.
 DEPENDABOT_RUNS=3
 dependabot_check() {
   local repo="$1" out id conclusion ids=() cancelled=0 found=1 labels runners runners_read=1 label detail
@@ -314,9 +312,8 @@ case "$JOB" in
 
     if is_python && has python3; then
       hdr "Python: __all__ entries with no reference outside their package (CANDIDATES, not proof)"
-      # vulture and ruff F822 never flag a name listed in __all__ (#148). Tracked files only,
-      # so .venv stays out; outside the top-level package, so sibling modules do not count;
-      # -I, so a module in the repo cannot shadow the stdlib.
+      # Not vulture or ruff F822: neither flags a dead __all__ name (#148). Tracked files only
+      # (no .venv), hits outside the top-level package; -I: no repo module shadows the stdlib.
       python3 -I - <<'PY' 2>&1
 import ast, os, subprocess, warnings
 from pathlib import Path
