@@ -2,8 +2,8 @@
 # maintenance-scan.sh (#52): the --help text, the exit codes 0 (scan ran),
 # 2 (usage error), 3 (environment error) and 6 (a check blocked, #83, #96), and the
 # dead-exports and test-flakiness jobs against temp Git repos. Needs git only:
-# test-flakiness is a pure grep; dead-exports runs with Rscript absent (blocked) and
-# uvx stubbed or absent (which checks run or are blocked, not their candidates).
+# test-flakiness is a pure grep; dead-exports runs with Rscript absent (blocked) and its
+# Python __all__ check for real (python3), or with python3 absent (blocked).
 # deps-audit is in maintenance-scan-deps-audit.bats and maintenance-scan-dependabot.bats.
 # In a repo with no DESCRIPTION, pyproject.toml or requirements.txt only dead-exports
 # exits 3; test-flakiness and deps-audit's Renovate/Dependabot check still run.
@@ -102,44 +102,63 @@ setup() {
   assert_output --partial "requests"
 }
 
-@test "dead-exports in a requirements.txt-only repo passes the package guard and runs the Python checks" {
+@test "dead-exports in a requirements.txt-only repo without python3 blocks the __all__ check, exit 6" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   printf 'requests\n' >requirements.txt
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" dead-exports
   assert_failure 6
-  assert_output --partial "[blocked] vulture: tool missing - uvx"
-}
-
-@test "dead-exports with uvx unable to fetch vulture and ruff blocks both, exit 6, runs neither" {
-  new_repo "${BATS_TEST_TMPDIR}/repo"
-  cd "${BATS_TEST_TMPDIR}/repo"
-  printf '[project]\nname = "popcorn"\n' >pyproject.toml
-  uvx_stub 1 0
-  run --separate-stderr "$SCAN" dead-exports
-  assert_failure 6
-  assert_output --partial "[blocked] vulture: unreachable - PyPI via uvx"
-  assert_output --partial "[blocked] ruff F822: unreachable - PyPI via uvx"
+  assert_output --partial "[blocked] Python __all__ exports: tool missing - python3"
   assert_output --partial "Required evidence per removal"
-  assert_stderr --partial "Blocked: 2 check(s)"
-  run cat "$STUB_LOG"
-  assert_output --partial "uvx vulture --version"
-  assert_output --partial "uvx ruff --version"
-  refute_output --partial "--min-confidence"
-  refute_output --partial "--select F822"
 }
 
-@test "dead-exports with vulture and ruff reachable runs both; their findings never fail the scan" {
+# python_fixture - the #148 reproduction: src/fixture exports used and dead_export, a
+# sibling module of the package uses dead_export, and only tests/ use used.
+python_fixture() {
   new_repo "${BATS_TEST_TMPDIR}/repo"
-  cd "${BATS_TEST_TMPDIR}/repo"
-  printf '[project]\nname = "popcorn"\n' >pyproject.toml
-  uvx_stub 0 3
+  cd "${BATS_TEST_TMPDIR}/repo" || return
+  mkdir -p src/fixture tests
+  printf '[project]\nname = "fixture"\n' >pyproject.toml
+  printf '__all__ = ["used", "dead_export"]\nfrom .core import used, dead_export\n' >src/fixture/__init__.py
+  printf 'def used():\n    return dead_export()\n\n\ndef dead_export():\n    return 1\n' >src/fixture/core.py
+  printf 'from fixture import used\n\n\ndef test_used():\n    assert used() == 1\n' >tests/test_fixture.py
+  git add -A
+}
+
+@test "dead-exports lists a planted dead __all__ export, not one used outside its package" {
+  python_fixture
   run --separate-stderr "$SCAN" dead-exports
   assert_success
-  refute_output --partial "[blocked]"
-  run cat "$STUB_LOG"
-  assert_output --partial "uvx vulture . --min-confidence 80"
-  assert_output --partial "uvx ruff check --select F822 ."
+  assert_output --partial "Python: __all__ entries with no reference outside their package (CANDIDATES, not proof)"
+  assert_line "- dead_export  (src/fixture/__init__.py)"
+  refute_output --partial "- used"
+  refute_output --partial "All checks passed"
+  refute_output --partial "[not checked]"
+}
+
+@test "dead-exports reads tracked files only: a synced .venv prints no site-packages lines" {
+  python_fixture
+  local site=.venv/lib/python3.13/site-packages/vendored
+  mkdir -p "$site"
+  printf '__all__ = ["vendored_export"]\n' >"$site/__init__.py"
+  printf 'from fixture import dead_export\n' >"$site/consumer.py"
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  refute_output --partial "site-packages"
+  refute_output --partial "vendored_export"
+  assert_line "- dead_export  (src/fixture/__init__.py)"
+}
+
+@test "dead-exports names a tracked file Python cannot parse as not checked, exit 0" {
+  python_fixture
+  printf 'print "python 2"\n' >tests/legacy.py
+  git add tests/legacy.py
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_output --partial "cannot parse as Python 3: tests/legacy.py"
+  assert_output --partial "[not checked] Python __all__ exports: files Python cannot parse (listed above)"
+  assert_line "- dead_export  (src/fixture/__init__.py)"
+  assert_stderr --partial "Not checked: 1 check(s)"
 }
 
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {

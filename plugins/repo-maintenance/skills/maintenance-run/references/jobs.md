@@ -121,12 +121,14 @@ Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
 `lintr::object_usage_linter`). This job handles only the rest: exported functions that no
 linter can judge, because their use lies outside the file.
 
-`scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
-references in tests/, vignettes/, inst/, demo/). Without `DESCRIPTION`, `pyproject.toml` or
-`requirements.txt` it exits 3: no tooling coverage, not "nothing found". Without Rscript, or
-when uvx is missing or cannot fetch vulture or ruff from PyPI, it reports that check as
-`[blocked]` with the uvx error above the line and exits 6, so a scan that never ran does not
-read as "no candidates".
+`scripts/maintenance-scan.sh dead-exports` lists candidates: NAMESPACE exports with no
+reference in tests/, vignettes/, inst/, demo/, and each `__all__` name in a tracked `*.py`
+file with no `git grep -w` hit outside its top-level package (a use by a sibling module of the
+same package does not count; untracked files such as `.venv` are not read). Without
+`DESCRIPTION`, `pyproject.toml` or `requirements.txt` it exits 3: no tooling coverage, not
+"nothing found". Without Rscript or python3 it reports that check as `[blocked]` and exits 6,
+so a scan that never ran does not read as "no candidates". A tracked `*.py` file Python
+cannot parse is listed above a `[not checked]` line: its `__all__` was not read.
 
 Prove each candidate individually before removing it:
 

@@ -18,7 +18,7 @@ stub() {
 }
 
 # bare_path - print a PATH directory holding only what the scanner itself runs
-# (bash, git, dirname, cat), so Rscript, python3, uv and uvx are missing.
+# (bash, git, dirname, cat), so Rscript, python3, uv, uvx and gh are missing.
 bare_path() {
   local dir="${BATS_TEST_TMPDIR}/bare-bin" cmd
   mkdir -p "$dir"
@@ -26,14 +26,4 @@ bare_path() {
     ln -sf "$(command -v "$cmd")" "$dir/$cmd"
   done
   echo "$dir"
-}
-
-# uvx_stub PROBE_STATUS RUN_STATUS - a uvx that exits PROBE_STATUS for `<tool> --version`
-# and RUN_STATUS for any other call, logging its arguments to $STUB_LOG.
-uvx_stub() {
-  mkdir -p "${BATS_TEST_TMPDIR}/bin"
-  printf '#!/usr/bin/env bash\necho "uvx $*" >>"%s"\n[ "${2:-}" = "--version" ] && exit %s\nexit %s\n' \
-    "$STUB_LOG" "$1" "$2" >"${BATS_TEST_TMPDIR}/bin/uvx"
-  chmod +x "${BATS_TEST_TMPDIR}/bin/uvx"
-  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
 }

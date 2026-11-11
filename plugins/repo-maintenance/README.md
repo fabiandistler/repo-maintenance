@@ -22,7 +22,7 @@ Requirements:
 - R projects: `python3` (3.11+) for the OSV CRAN advisory check; `renv` and `curl` for
   `renv::vulns()` (projects with `renv.lock`); optionally `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.11.22+, the first release with SARIF output), `pip-audit` (projects without
-  `uv.lock`), `ruff`, `vulture`, and `bandit`.
+  `uv.lock`), `ruff` and `bandit`; `python3` for the `__all__` check of `dead-exports`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
 The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
@@ -111,7 +111,7 @@ A job belongs in the catalog only if a question is still open after the tools ha
 |---|---|---|
 | CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), vulture, grep candidates, copies that drifted from the installed plugin |
+| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to

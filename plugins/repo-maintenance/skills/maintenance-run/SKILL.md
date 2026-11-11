@@ -25,7 +25,7 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 |---|---|---|
 | CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr (via the repo's .lintr), zizmor, invisible characters in instruction files, uv audit, Python EOL |
 | CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), vulture, grep candidates, copies that drifted from the installed plugin |
+| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), `__all__` and grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
 
 If someone asks to add a job that a tool answers conclusively: decline and propose the

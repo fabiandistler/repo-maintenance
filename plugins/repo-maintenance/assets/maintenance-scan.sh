@@ -184,21 +184,6 @@ dependabot_check() {
   return 0
 }
 
-# uvx_ready TOOL CHECK - true if uvx can provide TOOL. Otherwise CHECK is [blocked], with
-# uv's error above the line: the tool's own exit code cannot tell a fetch failure from a
-# finding, and a run on nothing must not read as a clean scan (#124).
-uvx_ready() {
-  local err
-  if ! has uvx; then
-    blocked "$2" "tool missing - uvx"
-    return 1
-  fi
-  err="$(uvx "$1" --version 2>&1)" && return 0
-  printf '%s\n' "$err"
-  blocked "$2" "unreachable - PyPI via uvx (uvx error above)"
-  return 1
-}
-
 case "$JOB" in
 
   deps-audit)
@@ -327,13 +312,53 @@ case "$JOB" in
     fi
     if is_r_pkg && ! has Rscript; then blocked "R exports" "tool missing - Rscript"; fi
 
-    if is_python; then
-      hdr "Python: vulture (min-confidence 80, CANDIDATES)"
-      # Findings never fail the scan; only a tool uvx cannot provide is blocked.
-      if uvx_ready vulture "vulture"; then uvx vulture . --min-confidence 80 2>&1 || true; fi
+    if is_python && has python3; then
+      hdr "Python: __all__ entries with no reference outside their package (CANDIDATES, not proof)"
+      # vulture and ruff F822 never flag a name listed in __all__ (#148). Tracked files only,
+      # so .venv stays out; outside the top-level package, so sibling modules do not count;
+      # -I, so a module in the repo cannot shadow the stdlib.
+      python3 -I - <<'PY' 2>&1
+import ast, os, subprocess, warnings
+from pathlib import Path
 
-      hdr "Python: __all__ entries with no reference outside the module"
-      if uvx_ready ruff "ruff F822"; then uvx ruff check --select F822 . 2>&1 || true; fi
+warnings.simplefilter("ignore", SyntaxWarning)
+ls = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], capture_output=True, check=True)
+found, unparsed, candidates = False, [], []
+for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
+    try:
+        tree = ast.parse(Path(name).read_bytes(), filename=name)
+    except SyntaxError:
+        unparsed.append(name)
+        continue
+    package = Path(name)
+    while package.parent != Path(".") and (package.parent / "__init__.py").is_file():
+        package = package.parent
+    for node in tree.body:
+        target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, "target", None)
+        if not (isinstance(target, ast.Name) and target.id == "__all__"):
+            continue
+        found = True
+        for item in getattr(node.value, "elts", []):
+            if not (isinstance(item, ast.Constant) and isinstance(item.value, str)):
+                continue
+            grep = ["git", "grep", "-q", "-w", "-F", "-e", item.value, "--", ".", f":(exclude){package}"]
+            hit = subprocess.run(grep)
+            if hit.returncode > 1:
+                hit.check_returncode()
+            if hit.returncode == 1:
+                candidates.append(f"- {item.value}  ({name})")
+print("\n".join(candidates) or ("none" if found else "no __all__ in any tracked *.py file"))
+for name in unparsed:
+    print(f"cannot parse as Python 3: {name}")
+raise SystemExit(3 if unparsed else 0)
+PY
+      case $? in
+        0) ;;
+        3) not_checked "Python __all__ exports" "files Python cannot parse (listed above)" ;;
+        *) not_checked "Python __all__ exports" "the check failed (traceback above)" ;;
+      esac
+    elif is_python; then
+      blocked "Python __all__ exports" "tool missing - python3"
     fi
 
     hdr "Required evidence per removal"
