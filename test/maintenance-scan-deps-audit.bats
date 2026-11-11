@@ -188,7 +188,7 @@ setup() {
   : >uv.lock
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
   assert_failure 6
-  assert_output --partial "[blocked] uv pip list --outdated: tool missing - uv"
+  assert_output --partial "[blocked] uv tree --outdated: tool missing - uv"
   assert_output --partial "[blocked] uv audit: tool missing - uv"
 }
 
@@ -220,9 +220,66 @@ setup() {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  mkdir .venv
   stub uv
   run --separate-stderr "$SCAN" deps-audit
   assert_success
   assert_output --partial "[skipped] no uv.lock or requirements.txt -> vulnerability scan"
   refute_output --partial "[blocked]"
+}
+
+# #149: without a project environment `uv pip list --outdated` lists the system Python's
+# packages, with exit 0 and no marker.
+@test "deps-audit with uv.lock and no .venv reads the outdated pins from the lock, never the system Python" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\ndependencies = ["requests==2.19.0"]\n' >pyproject.toml
+  printf 'version = 1\n' >uv.lock
+  stub uv
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  run cat "$STUB_LOG"
+  assert_output --partial "uv tree --outdated --depth 1 --frozen"
+  refute_output --partial "uv pip list"
+}
+
+@test "deps-audit with requirements.txt and no project environment blocks uv pip list --outdated, exit 6" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'requests==2.19.0\n' >requirements.txt
+  stub uv
+  stub uvx
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] uv pip list --outdated: no project environment - no .venv, VIRTUAL_ENV unset"
+  assert_stderr --partial "Blocked: 1 check(s)"
+  run cat "$STUB_LOG"
+  refute_output --partial "uv pip list"
+  assert_output --partial "uvx pip-audit -r requirements.txt"
+}
+
+@test "deps-audit with requirements.txt lists outdated packages from .venv or VIRTUAL_ENV" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'requests==2.19.0\n' >requirements.txt
+  stub uv
+  stub uvx
+  run --separate-stderr env VIRTUAL_ENV="${BATS_TEST_TMPDIR}/env" "$SCAN" deps-audit
+  assert_success
+  mkdir .venv
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[blocked]"
+  run grep -c '^uv pip list --outdated' "$STUB_LOG"
+  assert_output "2"
+}
+
+@test "jobs.md describes the outdated check as the scanner runs it" {
+  local jobs="${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/jobs.md"
+  run grep -F 'runs `uv tree --outdated --depth 1' "$jobs"
+  assert_success
+  run grep -F 'back to the system interpreter' "$jobs"
+  assert_success
+  run grep -F 'fails without a virtual environment' "$jobs"
+  assert_failure
 }

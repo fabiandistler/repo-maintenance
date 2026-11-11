@@ -243,7 +243,18 @@ case "$JOB" in
 
     if is_python; then
       hdr "Python: outdated packages (uv)"
-      if has uv; then uv pip list --outdated 2>&1 || skip "uv pip list --outdated"; else blocked "uv pip list --outdated" "tool missing - uv"; fi
+      # Without a project environment uv pip list reads the system Python (#149); the lock needs none.
+      if [ -f uv.lock ] && has uv; then
+        uv tree --outdated --depth 1 --frozen 2>&1 || skip "uv tree --outdated"
+      elif [ -f uv.lock ]; then
+        blocked "uv tree --outdated" "tool missing - uv"
+      elif ! has uv; then
+        blocked "uv pip list --outdated" "tool missing - uv"
+      elif [ -d .venv ] || [ -n "${VIRTUAL_ENV:-}" ]; then
+        uv pip list --outdated 2>&1 || skip "uv pip list --outdated"
+      else
+        blocked "uv pip list --outdated" "no project environment - no .venv, VIRTUAL_ENV unset"
+      fi
 
       hdr "Python: Vulnerabilities"
       if [ -f uv.lock ] && [ -f .github/workflows/maintenance-deps-audit.yml ]; then

@@ -19,8 +19,9 @@ For every job: a finding without evidence is not reported.
   deps-audit as blocked, not as "no findings", and do not triage its artifact.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
   Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
-  (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, `uv pip list
-  --outdated`, and `uv audit` locally (uv projects without the workflow) or
+  (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, the outdated Python
+  packages (`uv tree --outdated` from `uv.lock`, else `uv pip list --outdated` in the project
+  environment), and `uv audit` locally (uv projects without the workflow) or
   `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
   an affected version, not that one is installed; the fix it names (raise the lower bound)
   goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
@@ -72,10 +73,16 @@ Known gaps of the tools - the reason this job exists at all:
   the check as `[blocked]` (exit 6), not as "no outdated R packages".
 - `uv audit` exits 1 on findings and 2 on any error, which the scanner reports as
   `[blocked]`; that includes a stale `uv.lock` under `--locked`, so read the uv error above
-  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike, and `uv pip list
-  --outdated` fails without a virtual environment as well as without the index: for those
-  two the scanner marks the check blocked only when the tool is missing, so read their
-  output for a network error.
+  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike: the scanner
+  marks it blocked only when the tool is missing, so read its output for a network error.
+- Outdated Python packages: with `uv.lock` the scanner runs `uv tree --outdated --depth 1
+  --frozen`, which reads the lock and needs no environment. Without index access it still
+  exits 0 and prints the tree without `(latest: ...)` marks (checked with `--offline`, uv
+  0.11.32), so a tree without marks after a network error is not "nothing outdated". Without
+  `uv.lock`, `uv pip list --outdated` does not fail outside a virtual environment: it falls
+  back to the system interpreter and lists the machine's packages, not the project's. The
+  scanner runs it only when `.venv` or `$VIRTUAL_ENV` exists and otherwise reports it as
+  `[blocked]` (no project environment). Either command failing prints `[skipped]`.
 
 Newly added dependencies are checked per PR, not here: the workflow `maintenance-new-deps`
 flags direct dependencies that are not in PyPI/CRAN or are brand-new there (slopsquatting on
