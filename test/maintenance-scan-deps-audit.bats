@@ -1,0 +1,228 @@
+#!/usr/bin/env bats
+# maintenance-scan.sh deps-audit against temp Git repos, with python3, Rscript and uv
+# stubbed or absent: which checks run or are blocked (exit 6, #83, #96), not their
+# findings - those are in tests/test_r_advisories.py. Its Renovate/Dependabot check
+# needs no tools.
+
+setup() {
+  load test_helper
+  load scan_helper
+}
+
+@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt skips the package audit and recommends Dependabot, no tools needed" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  assert_output --partial "Neither Renovate nor Dependabot is configured."
+  refute_output --partial "[blocked]"
+  assert_stderr ""
+}
+
+@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt defers to a configured Dependabot" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir .github
+  : >.github/dependabot.yml
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+}
+
+# Every Renovate and Dependabot config location deps-audit must recognize (#102).
+@test "deps-audit defers to Dependabot and Renovate in every config location they read" {
+  local f
+  for f in .github/dependabot.yaml \
+    renovate.json renovate.jsonc renovate.json5 \
+    .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
+    .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
+    .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
+    rm -rf "${BATS_TEST_TMPDIR}/repo"
+    new_repo "${BATS_TEST_TMPDIR}/repo"
+    cd "${BATS_TEST_TMPDIR}/repo"
+    mkdir -p "$(dirname "$f")"
+    : >"$f"
+    run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+    assert_success
+    assert_output --partial "Renovate/Dependabot is configured - the update work belongs there." ||
+      fail "not recognized: $f"
+  done
+}
+
+@test "deps-audit defers to a \"renovate\" key in package.json, not to any package.json" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '{\n  "name": "x",\n  "renovatebot": 1\n}\n' >package.json
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_output --partial "Neither Renovate nor Dependabot is configured."
+  printf '{\n  "name": "x",\n  "renovate" : { "extends": ["config:recommended"] }\n}\n' >package.json
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+}
+
+@test "deps-audit in an R repo without renv.lock runs the OSV CRAN check, not oysteR" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] no renv.lock -> renv::vulns()"
+  assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
+  refute_output --partial "oysteR"
+  run cat "$STUB_LOG"
+  assert_output --partial "python3 $(dirname "$SCAN")/maintenance-r-advisories.py"
+  refute_output --partial "oysteR"
+}
+
+@test "deps-audit with the scanner vendored alone blocks the OSV CRAN check, naming the helpers" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  mkdir scripts
+  cp "$SCAN" scripts/
+  stub python3
+  stub Rscript
+  run --separate-stderr scripts/maintenance-scan.sh deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] OSV CRAN advisories: tool missing - maintenance-r-advisories.py or maintenance-new-deps.py next to the scanner"
+  assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 6):"
+  run cat "$STUB_LOG"
+  refute_output --partial "python3"
+}
+
+@test "deps-audit with the OSV dump unreachable exits 6 after running the other checks" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 6
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] OSV CRAN advisories: unreachable - OSV CRAN dump"
+  assert_output --partial "R: outdated packages (old.packages)"
+  assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 6):"
+  assert_stderr --partial "  OSV CRAN advisories: unreachable - OSV CRAN dump"
+  run cat "$STUB_LOG"
+  assert_output --partial "Rscript -e"
+}
+
+@test "deps-audit with the OSV dump unreadable (helper exit 3) is not blocked, exit 0" {
+  # maintenance-r-advisories.py prints its own "not checked" line for exit 3.
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 3
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
+  refute_output --partial "[blocked] OSV CRAN advisories"
+  refute_output --partial "[not checked] OSV CRAN advisories"
+  refute_stderr --partial "Blocked:"
+  refute_stderr --partial "Not checked:"
+}
+
+@test "deps-audit with the OSV CRAN helper crashing (exit 1) reports the check as not checked" {
+  # Not blocked: a crash is a bug in the helper, not a missing tool or source (#125).
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
+  stub python3 1
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[not checked] OSV CRAN advisories: maintenance-r-advisories.py exited 1 (error above)"
+  refute_output --partial "[blocked] OSV CRAN advisories"
+  assert_stderr --partial "Not checked: 1 check(s) failed with an error"
+  assert_stderr --partial "  OSV CRAN advisories: maintenance-r-advisories.py exited 1 (error above)"
+  refute_stderr --partial "Blocked:"
+}
+
+@test "deps-audit with renv.lock but neither R nor python3 exits 6 naming each missing tool" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] renv::vulns(): tool missing - Rscript"
+  assert_output --partial "[blocked] OSV CRAN advisories: tool missing - python3"
+  assert_output --partial "[blocked] old.packages(): tool missing - Rscript"
+  assert_stderr --partial "Blocked: 3 check(s)"
+}
+
+@test "deps-audit with R unable to reach its sources blocks renv::vulns() and old.packages()" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  stub python3
+  stub Rscript 6
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] renv::vulns(): unreachable - Posit PM Vulnerability API"
+  assert_output --partial "[blocked] old.packages(): unreachable - CRAN mirror"
+  assert_stderr --partial "Blocked: 2 check(s)"
+}
+
+@test "deps-audit with renv or curl missing in R blocks renv::vulns() as a missing tool" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  printf '{}\n' >renv.lock
+  stub python3
+  stub Rscript 3
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] renv::vulns(): tool missing - R package renv or curl"
+}
+
+@test "deps-audit in a uv.lock repo without uv exits 6 for the outdated and audit checks" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] uv pip list --outdated: tool missing - uv"
+  assert_output --partial "[blocked] uv audit: tool missing - uv"
+}
+
+@test "deps-audit with uv audit failing on an error (uv exit 2) blocks the check, exit 6" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 2
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] uv audit: unreachable - OSV or package index"
+  run grep -c '^uv audit --locked' "$STUB_LOG"
+  assert_output "1"
+}
+
+@test "deps-audit with uv audit reporting findings (uv exit 1) is not blocked, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 1
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[blocked]"
+}
+
+@test "deps-audit in a Python repo with nothing to audit skips the vulnerability scan, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  stub uv
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[skipped] no uv.lock or requirements.txt -> vulnerability scan"
+  refute_output --partial "[blocked]"
+}

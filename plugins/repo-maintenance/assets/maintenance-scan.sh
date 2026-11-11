@@ -12,7 +12,7 @@
 # Part of: plugin `repo-maintenance`, skill `maintenance-run`, catalog MAINTENANCE.md.
 #
 # bats-exempt: vendored copy, copied into target repos by maintenance-assets.py; its tests
-# are test/maintenance-scan.bats in the repo-maintenance plugin repo.
+# are test/maintenance-scan*.bats in the repo-maintenance plugin repo.
 #
 # Invocation, flags and exit codes: usage() below, or --help.
 
