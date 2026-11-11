@@ -114,7 +114,10 @@ none of them. So the pre-stages cover only part of each job here:
 
 - `dead-exports` stops with exit 3 ("Nothing to scan").
 - `deps-audit` prints `[skipped]` for the R and Python package audit and runs only the
-  Renovate/Dependabot check.
+  Renovate/Dependabot check. Here that check also reads the newest Dependabot update runs
+  with `gh` (#146): a `[finding] Dependabot:` line means Dependabot is configured but not
+  working, so the pin bumps in `.github/workflows/` it should do are not covered and the run
+  reports them that way.
 - `test-flakiness` greps `test/` and `tests/` as in any repo.
 
 A run must treat exit 3 and `[skipped]` as "no tooling coverage", not as "nothing found", and

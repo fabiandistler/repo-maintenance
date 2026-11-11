@@ -19,12 +19,13 @@ For every job: a finding without evidence is not reported.
   deps-audit as blocked, not as "no findings", and do not triage its artifact.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
   Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
-  (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, `uv pip list
-  --outdated`, and `uv audit` locally (uv projects without the workflow) or
+  (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, the outdated Python
+  packages (`uv tree --outdated` from `uv.lock`, else `uv pip list --outdated` in the project
+  environment), and `uv audit` locally (uv projects without the workflow) or
   `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
   an affected version, not that one is installed; the fix it names (raise the lower bound)
   goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
-  prints `[skipped]` for the package audit and only checks for Renovate or Dependabot.
+  prints `[skipped]` for the package audit and only checks Renovate and Dependabot (below).
   `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
   as not covered rather than clean. `[not checked]` means a check failed with an error of
   its own (the traceback is above the line): report that check as not covered and the error
@@ -45,6 +46,17 @@ job. Add per finding:
 If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
 the plain update work belongs there, not in an agent run.
 
+A Dependabot config alone does not prove that Dependabot runs: its update jobs can wait for a
+runner label nothing serves and end `cancelled`, which notifies nobody (#146). With a
+Dependabot config and a `github.com` `origin`, the scanner reads the newest 3 completed
+Dependabot update runs with `gh api`. A `[finding] Dependabot:` line names the run IDs when
+all 3 ended `cancelled`, or the runner label the newest run's job requested when that label is
+not GitHub-hosted and no runner took the job (`runner_id` 0). Report Dependabot as configured
+but not working, with those IDs and the label, and report the update work it should do (the
+action pins, the version bumps) as not covered, not as "belongs to Dependabot". `gh` missing or
+the API unreachable is `[blocked]` (exit 6). Listing the runners needs admin rights; when the
+token cannot, that detail is `[not checked]` and the label finding stands without it.
+
 Known gaps of the tools - the reason this job exists at all:
 
 - `uv audit` and `pip-audit` both query OSV. Switching brings speed, native SARIF and
@@ -61,10 +73,16 @@ Known gaps of the tools - the reason this job exists at all:
   the check as `[blocked]` (exit 6), not as "no outdated R packages".
 - `uv audit` exits 1 on findings and 2 on any error, which the scanner reports as
   `[blocked]`; that includes a stale `uv.lock` under `--locked`, so read the uv error above
-  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike, and `uv pip list
-  --outdated` fails without a virtual environment as well as without the index: for those
-  two the scanner marks the check blocked only when the tool is missing, so read their
-  output for a network error.
+  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike: the scanner
+  marks it blocked only when the tool is missing, so read its output for a network error.
+- Outdated Python packages: with `uv.lock` the scanner runs `uv tree --outdated --depth 1
+  --frozen`, which reads the lock and needs no environment. Without index access it still
+  exits 0 and prints the tree without `(latest: ...)` marks (checked with `--offline`, uv
+  0.11.32), so a tree without marks after a network error is not "nothing outdated". Without
+  `uv.lock`, `uv pip list --outdated` does not fail outside a virtual environment: it falls
+  back to the system interpreter and lists the machine's packages, not the project's. The
+  scanner runs it only when `.venv` or `$VIRTUAL_ENV` exists and otherwise reports it as
+  `[blocked]` (no project environment). Either command failing prints `[skipped]`.
 
 Newly added dependencies are checked per PR, not here: the workflow `maintenance-new-deps`
 flags direct dependencies that are not in PyPI/CRAN or are brand-new there (slopsquatting on
@@ -110,12 +128,14 @@ Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
 `lintr::object_usage_linter`). This job handles only the rest: exported functions that no
 linter can judge, because their use lies outside the file.
 
-`scripts/maintenance-scan.sh dead-exports` lists candidates (NAMESPACE or `__all__` against
-references in tests/, vignettes/, inst/, demo/). Without `DESCRIPTION`, `pyproject.toml` or
-`requirements.txt` it exits 3: no tooling coverage, not "nothing found". Without Rscript, or
-when uvx is missing or cannot fetch vulture or ruff from PyPI, it reports that check as
-`[blocked]` with the uvx error above the line and exits 6, so a scan that never ran does not
-read as "no candidates".
+`scripts/maintenance-scan.sh dead-exports` lists candidates: NAMESPACE exports with no
+reference in tests/, vignettes/, inst/, demo/, and each `__all__` name in a tracked `*.py`
+file with no `git grep -w` hit outside its top-level package (a use by a sibling module of the
+same package does not count; untracked files such as `.venv` are not read). Without
+`DESCRIPTION`, `pyproject.toml` or `requirements.txt` it exits 3: no tooling coverage, not
+"nothing found". Without Rscript or python3 it reports that check as `[blocked]` and exits 6,
+so a scan that never ran does not read as "no candidates". A tracked `*.py` file Python
+cannot parse is listed above a `[not checked]` line: its `__all__` was not read.
 
 Prove each candidate individually before removing it:
 
