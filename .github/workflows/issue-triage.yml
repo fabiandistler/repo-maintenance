@@ -10,15 +10,13 @@
 # (header of triage-label.yml). tests/test_factory_callers.py guards it.
 name: issue-triage
 
+# No issue_comment trigger, unlike the agents runbook's template (decided
+# 2026-11-14): zizmor reports it as dangerous-triggers, and the one ignore kept
+# is the PR review's. So a reporter's reply to a `needs-info` issue is not
+# re-triaged until a person adds `needs-triage` again.
 on:
   issues:
     types: [opened, labeled]
-  # Deliberate (agents ADR-0013): the reporter answering a `needs-info` issue.
-  # Only issues by authors with write access reach the model, and no job
-  # checks out or runs anything from a comment. zizmor flags every
-  # issue_comment trigger; the ignore covers that audit on this trigger only.
-  issue_comment: # zizmor: ignore[dangerous-triggers]
-    types: [created]
   workflow_dispatch:
     inputs:
       issue:
@@ -41,7 +39,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # 2026-11-14
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # agents main, 2026-11-14
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.
