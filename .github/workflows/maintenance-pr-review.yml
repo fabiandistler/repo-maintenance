@@ -26,8 +26,9 @@
 # CLAUDE_CODE_OAUTH_TOKEN. Read such a PR's workflow diff before trusting its verdict.
 #
 # Off on purpose: synchronize (no capped rework task yet), claude/ branches and the
-# maintainer's own PRs. tests/test_review_workflow.py guards trigger, branch restriction,
-# permissions, the model's reads, instruction source and how a run reads red.
+# maintainer's own PRs; pr-review.yml reviews those and skips maintenance/ ones (#153).
+# tests/test_review_workflow.py guards trigger, branch restriction, permissions, the
+# model's reads, instruction source and how a run reads red.
 name: maintenance-pr-review
 
 on:

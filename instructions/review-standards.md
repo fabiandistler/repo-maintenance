@@ -2,7 +2,9 @@
 
 The standards axis of the automated review of maintenance PRs (#133, #136). The review reads
 this file from the default branch, next to `instructions/maintenance-pr-review.md`; change it
-by PR like any other file.
+by PR like any other file. The software factory's PR review, which reviews every other PR,
+reads it from the default branch too (`standards_path` in `.github/workflows/pr-review.yml`,
+#153).
 
 It is a copy, not a link: the review runner cannot read the maintainer's home directory. Each
 rule names the file in this repo it comes from, so a rule that drifts from its source can be
@@ -61,7 +63,9 @@ finding is a judgement call; a judgement call alone does not fail the PR.
 3. **Actions are pinned to a full commit SHA with its version as a comment**
    (`uses: owner/action@<40 hex> # vX.Y.Z`). Source: the header of `.github/dependabot.yml`,
    which bumps the SHA-pinned actions and their version comments; guarded for the review
-   workflow by `tests/test_review_workflow.py`.
+   workflow by `tests/test_review_workflow.py`. A reusable workflow of `fabiandistler/agents`
+   has no release, so its comment is the pin's date, and the four factory callers pin one
+   commit; guarded by `tests/test_factory_callers.py`.
 4. **Baseline tools are pinned.** `scripts/maintenance-baseline.sh` pins every tool version,
    and ruff and shellcheck take theirs from the hook revs in `.pre-commit-config.yaml`. An
    unpinned or second, diverging version is a finding. Source: `MAINTENANCE.md`, *Baseline*.
