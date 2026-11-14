@@ -11,3 +11,10 @@ Default five canonical roles, each label string equal to its name. See `docs/age
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Software factory
+
+`triage-label.yml`, `issue-triage.yml`, `pr-review.yml` and `implementer.yml` in `.github/workflows/` call the factory in fabiandistler/agents.
+The four callers pin the same agents commit: bump them in one pull request, to a commit on agents `main`. `tests/test_factory_callers.py` enforces the shared pin.
+Adding `ready-for-agent` to an issue starts the implementer. The rules are in `docs/agents/triage-labels.md`.
+`pr-review.yml` skips `maintenance/` branches, which `maintenance-pr-review.yml` reviews.
