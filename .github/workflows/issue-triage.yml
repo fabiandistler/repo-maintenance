@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # 2026-11-14
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # agents main, 2026-11-14
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.

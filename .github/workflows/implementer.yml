@@ -36,7 +36,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # 2026-11-14
+    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # agents main, 2026-11-14
     with:
       issue: ${{ inputs.issue }}
       # The eight checks maintenance-gate's baseline job runs (MAINTENANCE.md,

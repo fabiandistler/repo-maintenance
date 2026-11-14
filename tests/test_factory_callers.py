@@ -118,10 +118,11 @@ def callers() -> list[tuple[str, Caller, str, str]]:
     ]
 
 
-# The one `uses:` line of a caller: the factory workflow at a full commit SHA, its date
-# as the comment (agents docs/agents/factory-onboarding.md; agents has no releases).
+# The one `uses:` line of a caller: the factory workflow at a full commit SHA, commented
+# with branch and date in several words (instructions/review-standards.md, rule 3).
 PIN = re.compile(
-    rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}}) # \d{{4}}-\d{{2}}-\d{{2}}$"
+    rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}})"
+    r" # agents main, \d{4}-\d{2}-\d{2}$"
 )
 
 
@@ -189,7 +190,7 @@ class Token(unittest.TestCase):
 
 
 class Pin(unittest.TestCase):
-    def test_each_caller_pins_its_factory_workflow_to_a_commit_with_its_date(self):
+    def test_each_caller_pins_its_factory_workflow_to_a_commented_commit(self):
         for name, caller, workflow, _ in callers():
             with self.subTest(caller=name):
                 self.assertEqual(len(re.findall(r"(?m)^\s*uses:", workflow)), 1)
