@@ -86,15 +86,15 @@ Copy the catalog, the scanner with its helper scripts, and the CI gates the repo
 The asset list, with each asset's target path and the repo facts it applies to (CI system,
 `DESCRIPTION`, `pyproject.toml`, `requirements.txt`, `uv.lock`, `.python-version`), lives in
 one place: the plugin's `maintenance-assets.py` (with its `maintenance_assets` package). Pass the repo's CI system, `github` (GitHub
-Actions), `azure` (Azure Pipelines) or `none`, and the installed plugin's commit, and check
-the dry run first:
+Actions), `azure` (Azure Pipelines) or `none`, and check the dry run first:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github \
-  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")" --dry-run
-python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github \
-  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")"
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github --dry-run
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci github
 ```
+
+Where the plugin cannot tell its own commit (a synced plugin has no `.git`), it exits 2 and
+says how to pass `--plugin-sha`.
 
 It never overwrites an existing file: a gate the repo already has is printed as `kept`. It
 records each copy in `maintenance/assets.lock` (path, source, plugin commit, SHA-256; for
