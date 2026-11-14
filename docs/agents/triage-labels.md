@@ -16,7 +16,9 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 
 ## Automated triage
 
-`.github/workflows/issue-triage.yml` triages issues by people with write access: a new one filed without a state label or with `needs-triage`, the reporter's reply to `needs-info`, and one the maintainer labels `needs-triage` again. It posts one comment with a category, a recommended state, and questions or a draft agent brief. The bot sets only `needs-info`; every other state is the maintainer's. Details: [Automated triage](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md#automated-triage).
+`.github/workflows/issue-triage.yml` triages issues by people with write access: a new one filed without a state label or with `needs-triage`, and one the maintainer labels `needs-triage` again. It posts one comment with a category, a recommended state, and questions or a draft agent brief. The bot sets only `needs-info`; every other state is the maintainer's. Details: [Automated triage](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md#automated-triage).
+
+Unlike in agents, a reporter's reply to a `needs-info` issue is not re-triaged until a person re-adds `needs-triage`: the caller has no `issue_comment` trigger (see the comment in `issue-triage.yml`).
 
 ## Implementer claim
 
