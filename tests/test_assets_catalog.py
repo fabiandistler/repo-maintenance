@@ -103,6 +103,42 @@ class CatalogJobs(TempRepo):
         self.assertIn("no template job is missing", self.run_ok("append-jobs"))
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), changed)
 
+    def test_a_retired_job_is_neither_missing_nor_changed_nor_re_added(self):
+        # #147: a repo retires a job by setting its cooldown to `off`; its row and
+        # question may differ from the template, and `asset-drift` stays quiet about it.
+        retired = self.template.replace(
+            "| 3 | `dead-exports` | yes | PR | 14d |",
+            "| 3 | `dead-exports` | yes | PR | off |",
+        ).replace("Is this export really dead", "Is this export dead")
+        self.assertNotEqual(retired, self.template)
+        self.write_catalog(retired)
+        out = self.run_ok("check", "--ci", "none")
+        self.assertNotIn("dead-exports", out)
+        self.assertEqual([], catalog.catalog_drift(self.repo))
+        self.assertIn(
+            "no template job is missing", self.run_ok("append-jobs", "--dry-run")
+        )
+        self.assertIn("no template job is missing", self.run_ok("append-jobs"))
+        self.assertEqual(self.catalog.read_text(encoding="utf-8"), retired)
+
+    def test_a_retired_job_does_not_hide_a_missing_one(self):
+        retired = self.without_asset_drift().replace(
+            "| 3 | `dead-exports` | yes | PR | 14d |",
+            "| 3 | `dead-exports` | yes | PR | off |",
+        )
+        self.write_catalog(retired)
+        self.assertEqual(
+            [
+                "missing-job      asset-drift: not in MAINTENANCE.md: `append-jobs` adds it"
+            ],
+            catalog.catalog_drift(self.repo),
+        )
+        self.assertEqual("appended asset-drift as job 8\n", self.run_ok("append-jobs"))
+        self.assertIn(
+            "| 3 | `dead-exports` | yes | PR | off |",
+            self.catalog.read_text(encoding="utf-8"),
+        )
+
     def test_append_dry_run_writes_nothing(self):
         self.write_catalog(self.without_asset_drift())
         self.assertIn(

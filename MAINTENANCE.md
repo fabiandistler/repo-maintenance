@@ -14,6 +14,8 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
    Highest score wins, a job never run counts as infinite, ties go to catalog order.
    Reason: picking by absolute date, a 7-day job would take every slot.
    `last_run` is the date of the job's newest record under *Runs* below.
+   A job whose cooldown is `off` is retired: it is never due, and the asset-drift job
+   does not propose it again. Retire a job instead of deleting its row.
 3. **A job with an open maintenance PR is skipped** and counts as in progress.
 4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
    too. No commit to the default branch.
@@ -25,7 +27,8 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
 ## What does NOT belong in this catalog
 
 Anything a tool answers conclusively belongs in the CI gate, not in an agent run. A job that
-regularly finds nothing when CI is green only burns rotation slots.
+regularly finds nothing when CI is green only burns rotation slots: retire it with the
+cooldown `off` (rule 2).
 
 | Once planned as a job | Runs in CI instead |
 |---|---|
@@ -79,11 +82,11 @@ gate contents): those are product changes for a normal PR, not maintenance.
 |---|---|---|---|---|
 | 1 | `deps-audit` | yes | Report | 7d |
 | 2 | `doc-drift` | no | PR | 14d |
-| 3 | `dead-exports` | yes | PR | 14d |
+| 3 | `dead-exports` | yes | PR | off |
 | 4 | `error-edges` | no | Report | 14d |
-| 5 | `test-flakiness` | yes | PR | 30d |
-| 6 | `perf-quickwins` | no | Report | 30d |
-| 7 | `semantic-duplication` | no | Report | 30d |
+| 5 | `test-flakiness` | yes | PR | off |
+| 6 | `perf-quickwins` | no | Report | off |
+| 7 | `semantic-duplication` | no | Report | off |
 | 8 | `asset-drift` | yes | PR or report | 30d |
 
 Open question per job (details in the skill under `references/jobs.md`):
@@ -105,6 +108,13 @@ Open question per job (details in the skill under `references/jobs.md`):
 8. **asset-drift** - Is the adapted copy a change to keep, or drift to resolve? The scanner
    compares each copy with `maintenance/assets.lock` and the installed plugin; only copies
    unchanged since their lock row are updated, adapted ones are reported with their diff.
+
+## Retired jobs
+
+`dead-exports`, `test-flakiness`, `perf-quickwins` and `semantic-duplication` are retired
+(cooldown `off`, #147): across the recorded runs of this repo and two others they took 39%
+of the runs, and their only job-relevant output was one `.pyc` removal. Their rows and open
+questions stay so `asset-drift` does not append them again; set a cooldown to bring one back.
 
 ## Notes on the pre-stages in this repository
 

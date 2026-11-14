@@ -163,7 +163,9 @@ fails instead of passing a gate that checked nothing.
 | `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
 | `asset-drift` | Is the adapted copy a change to keep, or drift to resolve? |
 
-The template is the source of truth for cooldowns and output type (PR or report):
+The template is the source of truth for cooldowns and output type (PR or report), except
+that a repo can retire a job by setting its cooldown to `off`: never due, and not proposed
+again by `asset-drift`.
 [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
 criteria per job are in
 [`skills/maintenance-run/references/jobs.md`](skills/maintenance-run/references/jobs.md).
@@ -174,7 +176,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 ```
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
-  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh (bootstrap)
+  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap-r.md (bootstrap)
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
