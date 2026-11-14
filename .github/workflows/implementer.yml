@@ -39,10 +39,22 @@ jobs:
     uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # agents main, 2026-11-14
     with:
       issue: ${{ inputs.issue }}
-      # The eight checks maintenance-gate's baseline job runs (MAINTENANCE.md,
-      # Baseline): the uv it installs and the Bats submodules.
-      check_command: scripts/maintenance-baseline.sh
-      setup_command: pipx install uv==0.13.0
+      # maintenance-gate's baseline and hooks jobs: the eight checks of
+      # MAINTENANCE.md, Baseline (the Bats suite needs the submodules), then
+      # the prek hooks, run as the hooks job runs them (#158 failed only there).
+      # Both run, so one check round shows every failure.
+      check_command: |
+        status=0
+        scripts/maintenance-baseline.sh || status=1
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure || status=1
+        exit "$status"
+      # The uv both jobs install and the prek the hooks job runs. prek is pinned
+      # once, as PREK= in scripts/maintenance-baseline.sh, read at run time.
+      setup_command: |
+        pipx install uv==0.13.0
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
       submodules: true
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
