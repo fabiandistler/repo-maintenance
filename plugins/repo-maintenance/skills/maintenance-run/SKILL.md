@@ -192,27 +192,9 @@ The same applies to ruff: the gate runs `ruff check .` with ruff's default rule 
 and `uvx bandit -r . -q` before opening the PR and list the findings in the PR description.
 Fixing them is not part of the bootstrap PR.
 
-The r-lint gate runs bare `lintr::lint_package()` and reads the repo's committed `.lintr`
-as the lint scope; the setup script (above) wrote the default - object_usage +
-unused_import, brace_linter off - only when the repo had none. Run the same command before
-opening the PR and list pre-existing findings in the PR description:
-
-```bash
-Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'
-```
-
-Scope a finding out in `.lintr` only when it is a false positive: an `exclusions: list()`
-entry (per file name as a list element, reason named as an R comment inside the list), never
-a code fix in the bootstrap PR. When the local machine has no R or no lintr, say so in the
-PR description instead of skipping the check silently - the gate runs with a fresh R and
-`extra-packages: any::lintr, local::.`.
-
-One guard against the bootstrap itself in an R package: `R CMD build` now ships the
-top-level files the bootstrap created (`MAINTENANCE.md`, `scripts/`, `maintenance/`), and
-the NOTE `R CMD check` then reports makes step 4's post-run check differ from the recorded
-baseline. Add the usethis-style anchored lines `^MAINTENANCE\.md$`, `^scripts$`,
-`^maintenance$` - and `^\.lintr$` when a `.lintr` now exists in the repo - to
-`.Rbuildignore`, each only when that exact line is not already there.
+In an R package (the repo has a `DESCRIPTION`), read `references/bootstrap-r.md` and do
+both of its steps before opening the PR: list the r-lint gate's pre-existing findings, and
+add the bootstrap's own files to `.Rbuildignore`.
 
 ## Step 1 - Pick the job
 
