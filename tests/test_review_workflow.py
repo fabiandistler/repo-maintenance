@@ -47,7 +47,7 @@ def top_level(workflow: str, key: str) -> str:
         rf"^{re.escape(key)}:.*?(?=^\S|\Z)", workflow, flags=re.MULTILINE | re.DOTALL
     )
     if match is None:
-        raise AssertionError(f"no top-level {key}: in {WORKFLOW.name}")
+        raise AssertionError(f"no top-level {key}: in the workflow")
     return match.group(0)
 
 

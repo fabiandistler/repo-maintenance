@@ -1,0 +1,48 @@
+# implementer - the software factory's implementer (#153, agents ADR-0014 and
+# ADR-0018): a person adds `ready-for-agent` to an open issue, and one run
+# turns it into one ready-for-review PR on agent/issue-<n>. It pushes and
+# comments as the Claude GitHub App, never pushes to main, never merges and
+# never edits .github/workflows/. A change under plugins/repo-maintenance/ is
+# a product change for every target repo: read it before merging.
+#
+# A thin caller: the trigger filter, the claim, the per-issue concurrency,
+# the timeout, the prompt and the report live in fabiandistler/agents. This
+# file sets this repository's inputs; the pin is shared by the four factory
+# callers (header of triage-label.yml). tests/test_factory_callers.py guards
+# it.
+name: implementer
+# The agents claim script and its Fix and Retro tasks find a run by this
+# title; a called workflow cannot set it, so it stays here.
+run-name: "implementer: issue #${{ github.event.issue.number || inputs.issue }}"
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: string
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  implement:
+    # contents: read for the checkout, actions: read for the claim's count of
+    # working runs, id-token: write for the App token exchange.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # 2026-11-14
+    with:
+      issue: ${{ inputs.issue }}
+      # The eight checks maintenance-gate's baseline job runs (MAINTENANCE.md,
+      # Baseline): the uv it installs and the Bats submodules.
+      check_command: scripts/maintenance-baseline.sh
+      setup_command: pipx install uv==0.13.0
+      submodules: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

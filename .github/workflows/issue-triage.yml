@@ -1,0 +1,50 @@
+# issue-triage - the software factory's automated triage of new issues (#153,
+# agents ADR-0013 and ADR-0018). A model reads the issue and a checkout of the
+# default branch, `.out-of-scope/` included, and recommends a category and a
+# state. The bot sets `needs-info` itself and nothing else; every other state
+# is the maintainer's, and `ready-for-agent` is what starts implementer.yml.
+#
+# A thin caller: the jobs, their filter, the per-issue concurrency and each
+# job's permissions live in fabiandistler/agents. This file holds the
+# triggers, the scope cap and the pin, which the four factory callers share
+# (header of triage-label.yml). tests/test_factory_callers.py guards it.
+name: issue-triage
+
+on:
+  issues:
+    types: [opened, labeled]
+  # Deliberate (agents ADR-0013): the reporter answering a `needs-info` issue.
+  # Only issues by authors with write access reach the model, and no job
+  # checks out or runs anything from a comment. zizmor flags every
+  # issue_comment trigger; the ignore covers that audit on this trigger only.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+        type: string
+      dry_run:
+        # A manual run plans only unless this is set to false.
+        description: Print the planned actions instead of applying them
+        required: false
+        type: boolean
+        default: true
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  triage:
+    # The union of the called jobs' scopes; each called job asks for less.
+    permissions:
+      contents: read
+      issues: write
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@587c95619bb8e740a808ff98a77d3c60fb859b8c # 2026-11-14
+    with:
+      issue: ${{ inputs.issue }}
+      # Issue events always write; only a manual run's choice matters.
+      dry_run: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
