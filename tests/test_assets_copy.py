@@ -178,9 +178,10 @@ class Copy(TempRepo):
         self.assertIn("would copy MAINTENANCE.md", out)
 
     def test_usage_errors_exit_2(self):
-        for args in (("copy", "--plugin-sha", SHA), ("copy", "--ci", "none")):
-            with self.subTest(args=args):
-                self.assertEqual(run_script(self.repo, *args).returncode, 2)
+        # A missing --plugin-sha is a usage error only where the plugin cannot tell its
+        # commit: tests/test_assets_plugin_sha.py.
+        proc = run_script(self.repo, "copy", "--plugin-sha", SHA)
+        self.assertEqual(proc.returncode, 2)
 
     def test_a_plugin_sha_that_is_no_commit_is_a_usage_error(self):
         # A --plugin-dir checkout has no commit as its directory name.

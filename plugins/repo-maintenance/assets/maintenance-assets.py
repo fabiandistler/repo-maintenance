@@ -86,15 +86,50 @@ SAFE = ("outdated", "unlocked")
 REPORTED = ("adapted", "pinned-twice", "unknown", "deleted", "absent", "retired")
 
 HELP_EPILOG = """\
-CI: github, azure or none. SHA: the installed plugin's commit, basename of ${CLAUDE_PLUGIN_ROOT}.
+CI: github, azure or none. SHA: the plugin's commit, found in a Git checkout or a cache
+  directory named after it; required where it is not, e.g. in a synced plugin (no .git).
 Examples:
   python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" check --ci github
-  python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" update \\
-    --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")" scripts/maintenance-scan.sh
+  python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" update scripts/maintenance-scan.sh
+  python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" copy --ci none \\
+    --plugin-sha "$(git -C <repo-maintenance checkout> rev-parse HEAD)"
 Exit codes: 0 done (check: also with findings), 2 usage, 3 environment (no Git repo,
   MAINTENANCE.md missing, malformed lock or job table), 4 refused (a path that is not
   outdated or unlocked, or a symlinked parent directory); nothing was written
 """
+
+
+# Exit 2 when the plugin cannot tell its commit and --plugin-sha is missing (#150).
+NO_PLUGIN_SHA = """\
+--plugin-sha is required here: the plugin cannot tell its own commit, because
+{root} is neither a Git checkout that tracks the plugin nor a marketplace cache
+directory named after the commit. A synced plugin, such as
+/root/.claude/plugins/synced/<id>/repo-maintenance, has no .git. Pass the commit these
+plugin files come from, e.g. that of the repo-maintenance checkout used:
+  --plugin-sha "$(git -C <checkout> rev-parse HEAD)\""""
+
+
+def own_commit() -> str | None:
+    """The plugin's commit where the plugin can tell it, else None.
+
+    Claude Code names a marketplace cache directory after the commit; a checkout has its
+    HEAD. The checkout must track the plugin: a home directory under Git that merely
+    contains a synced copy would lend its own HEAD.
+    """
+    if PLUGIN_SHA.fullmatch(PLUGIN_ROOT.name):
+        return PLUGIN_ROOT.name
+    git = ["git", "-C", str(PLUGIN_ROOT)]
+    in_head = subprocess.run(
+        [*git, "cat-file", "-e", "HEAD:./.claude-plugin/plugin.json"],
+        capture_output=True,
+        check=False,
+    )
+    if in_head.returncode != 0:
+        return None
+    head = subprocess.run(
+        [*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    )
+    return head.stdout.strip()
 
 
 def repo_root() -> Path:
@@ -273,7 +308,6 @@ def plugin_sha(value: str) -> str:
     if not PLUGIN_SHA.fullmatch(value):
         raise argparse.ArgumentTypeError(
             "expected the plugin's commit, 7 to 40 lowercase hex characters"
-            " (the basename of ${CLAUDE_PLUGIN_ROOT})"
         )
     return value
 
@@ -287,11 +321,14 @@ def parser() -> argparse.ArgumentParser:
     )
     verbs = ap.add_subparsers(dest="verb", required=True, metavar="VERB")
     dry_run_help = "print what would change, write nothing"
+    sha_help = (
+        "the plugin's commit for the lock; required where the plugin cannot tell it"
+    )
     copy = verbs.add_parser(
         "copy", help="bootstrap: copy the missing applicable assets, lock them"
     )
     copy.add_argument("--ci", required=True, choices=CI_SYSTEMS)
-    copy.add_argument("--plugin-sha", required=True, type=plugin_sha, metavar="SHA")
+    copy.add_argument("--plugin-sha", type=plugin_sha, metavar="SHA", help=sha_help)
     copy.add_argument("--dry-run", action="store_true", help=dry_run_help)
     check = verbs.add_parser(
         "check", help="asset-drift, read-only: report copy and catalog drift"
@@ -300,7 +337,7 @@ def parser() -> argparse.ArgumentParser:
     update = verbs.add_parser(
         "update", help="asset-drift: replace outdated copies, lock unlocked ones"
     )
-    update.add_argument("--plugin-sha", required=True, type=plugin_sha, metavar="SHA")
+    update.add_argument("--plugin-sha", type=plugin_sha, metavar="SHA", help=sha_help)
     update.add_argument("--dry-run", action="store_true", help=dry_run_help)
     update.add_argument(
         "paths", nargs="+", metavar="PATH", help="target paths as `check` prints them"
@@ -313,7 +350,12 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    ap = parser()
+    args = ap.parse_args(argv)
+    if args.verb in ("copy", "update") and args.plugin_sha is None:
+        args.plugin_sha = own_commit()
+        if args.plugin_sha is None:
+            ap.error(NO_PLUGIN_SHA.format(root=PLUGIN_ROOT))
     try:
         root = repo_root()
         if args.verb == "copy":

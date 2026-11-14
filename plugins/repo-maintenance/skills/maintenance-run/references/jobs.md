@@ -284,8 +284,12 @@ One line per asset, by state:
   which pin to keep cannot be decided. Report.
 - `unknown` - differs from the plugin and has no lock row. Report: an older plugin version
   and a local edit look the same.
-- `deleted`, `absent`, `retired` - a locked file is gone, an asset that applies was never
-  copied, a lock row names an asset the plugin no longer ships. Report.
+- `absent` - an asset that applies was never copied, e.g. a script an updated gate now
+  calls. `update` refuses it; `copy --ci <github|azure|none>` copies and locks it as the
+  bootstrap does and keeps every existing file. Check its `--dry-run` first: it also
+  restores `deleted` files, so with a `deleted` line report instead.
+- `deleted`, `retired` - a locked file is gone, a lock row names an asset the plugin no
+  longer ships. Report.
 - `current` and `symlink` need nothing.
 
 Then the catalog against the template: `missing-job` (a template job this `MAINTENANCE.md`
@@ -294,12 +298,13 @@ lacks), `changed-job` (scanner, output or cooldown differ) and `changed-question
 **PR** when there is something to apply, on the normal 300-line budget:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" update \
-  --plugin-sha "$(basename "${CLAUDE_PLUGIN_ROOT}")" <path>...
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" update <path>...
 python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-assets.py" append-jobs
 ```
 
 `update` takes only `outdated` and `unlocked` paths and refuses the whole call otherwise.
+Like `copy`, it finds the plugin's commit for the lock itself; where it cannot (a synced
+plugin has no `.git`), it exits 2 and says how to pass `--plugin-sha`.
 For a workflow it takes the content from the plugin and the pins from the repo: every action
 the repo already pins keeps the repo's ref and comment, an action new to the repo gets the
 plugin's pin. An update never downgrades a pin, and the repo's Dependabot keeps owning them.
