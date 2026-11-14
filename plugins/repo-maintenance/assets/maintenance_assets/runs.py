@@ -123,7 +123,7 @@ def cooldown_days(value: str, job: str) -> int:
     match = COOLDOWN.fullmatch(value)
     if not match or int(match[1]) == 0:
         raise RepoProblem(
-            f"MAINTENANCE.md job {job}: cooldown '{value}' is not <days>d."
+            f"MAINTENANCE.md job {job}: cooldown '{value}' is not <days>d or off."
         )
     return int(match[1])
 
@@ -133,24 +133,26 @@ class JobDue:
     job: str
     cooldown: int
     last_run: dt.date | None
-    score: float  # math.inf for a job never run
+    score: float  # math.inf for a job never run, 0 for a retired one
     skipped: bool
+    retired: bool = False  # cooldown `off` in the job table (#147); cooldown is then 0
 
     @property
     def due_from(self) -> dt.date | None:
-        return (
-            self.last_run + dt.timedelta(days=self.cooldown) if self.last_run else None
-        )
+        if self.retired or self.last_run is None:
+            return None
+        return self.last_run + dt.timedelta(days=self.cooldown)
 
     @property
     def due(self) -> bool:
-        return not self.skipped and self.score >= 1
+        return not self.retired and not self.skipped and self.score >= 1
 
 
 def due_table(
     catalog: Catalog, records: Iterable[RunRecord], today: dt.date, skip: Iterable[str]
 ) -> list[JobDue]:
-    """One entry per job, in catalog order: score = (today - last_run) / cooldown."""
+    """One entry per job, in catalog order: score = (today - last_run) / cooldown. A
+    retired job (cooldown `off`) gets score 0 and is never due."""
     last: dict[str, dt.date] = {}
     for record in records:
         if record.job not in last or record.date > last[record.job]:
@@ -158,6 +160,9 @@ def due_table(
     skipped = set(skip)
     table = []
     for job, row in sorted(catalog.rows.items(), key=lambda item: item[1].index):
+        if row.retired:
+            table.append(JobDue(job, 0, last.get(job), 0.0, job in skipped, True))
+            continue
         days = cooldown_days(row.fields[2], job)
         last_run = last.get(job)
         score = math.inf if last_run is None else (today - last_run).days / days

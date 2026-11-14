@@ -163,7 +163,9 @@ fails instead of passing a gate that checked nothing.
 | `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
 | `asset-drift` | Is the adapted copy a change to keep, or drift to resolve? |
 
-The template is the source of truth for cooldowns and output type (PR or report):
+The template is the source of truth for cooldowns and output type (PR or report), except
+that a repo can retire a job by setting its cooldown to `off`: never due, and not proposed
+again by `asset-drift`.
 [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
 criteria per job are in
 [`skills/maintenance-run/references/jobs.md`](skills/maintenance-run/references/jobs.md).

@@ -1,6 +1,10 @@
 """MAINTENANCE.md as the catalog drift sees it: the job table and the numbered open
 questions of its `## Jobs` section, compared with the plugin's template, and `append-jobs`,
-which adds the template jobs the repo is missing."""
+which adds the template jobs the repo is missing.
+
+A row with the cooldown `off` is a retired job (#147): the repo keeps the row so the job
+is not missing, `maintenance-runs.py due` never selects it, and the drift check does not
+report how its row or question differ from the template."""
 
 from __future__ import annotations
 
@@ -19,6 +23,7 @@ JOB_ROW = re.compile(
 )
 QUESTION = re.compile(r"(\d+)\. \*\*([\w-]+)\*\* - ")
 JOB_FIELDS = ("scanner", "output", "cooldown")
+RETIRED = "off"  # the cooldown cell of a retired job
 
 
 @dataclass(frozen=True)
@@ -27,6 +32,11 @@ class JobRow:
     number: int
     fields: tuple[str, ...]  # JOB_FIELDS, stripped
     last_run: str | None = None  # the old Last run cell, stripped; None without one
+
+    @property
+    def retired(self) -> bool:
+        """Cooldown `off`: kept in the table so `asset-drift` does not re-add it, never due."""
+        return self.fields[2] == RETIRED
 
 
 @dataclass(frozen=True)
@@ -98,7 +108,8 @@ def read_catalog(root: Path) -> str:
 
 
 def catalog_drift(root: Path) -> list[str]:
-    """Template jobs missing from MAINTENANCE.md, and template jobs it states differently."""
+    """Template jobs missing from MAINTENANCE.md, and template jobs it states differently;
+    a job it retired (cooldown `off`) is neither."""
     template = template_catalog()
     try:
         local = parse_catalog(read_catalog(root), CATALOG.target)
@@ -112,6 +123,8 @@ def catalog_drift(root: Path) -> list[str]:
                 f"missing-job      {name}: not in {CATALOG.target}: `append-jobs` adds it"
             )
             continue
+        if row.retired:
+            continue  # retired here on purpose: neither missing nor drift
         changed = [
             f"{field} {here} here, {there} in the template"
             for field, here, there in zip(
@@ -134,8 +147,9 @@ def catalog_drift(root: Path) -> list[str]:
 
 def append_jobs(root: Path, dry_run: bool) -> list[str]:
     """Append each template job missing from MAINTENANCE.md: its table row, renumbered, and
-    its open question. A table that still has the Last run column gets `-` there. Every
-    other line stays byte-identical."""
+    its open question. A table that still has the Last run column gets `-` there. A retired
+    job keeps its row, so it is not missing and never re-added. Every other line stays
+    byte-identical."""
     local = parse_catalog(read_catalog(root), CATALOG.target)
     template = template_catalog()
     missing = [name for name in template.rows if name not in local.rows]

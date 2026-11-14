@@ -19,7 +19,9 @@ One run = one job = one PR. Anything else is a bug in this skill.
 
 A job belongs here only if a question is still open after the tools have run.
 If a linter or scanner finds the problem completely, it belongs in the CI gate, not in an
-agent run - a job that finds nothing when CI is green only burns rotation slots.
+agent run - a job that finds nothing when CI is green only burns rotation slots. Retire such
+a job in the repo's `MAINTENANCE.md` with the cooldown `off`; deleting its row makes
+`asset-drift` append it again.
 
 | Layer | Who | Examples |
 |---|---|---|
@@ -223,8 +225,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" due --skip <jobs with
 
 It computes `score = (today - last_run) / cooldown_days` per job of the table, `last_run`
 being the job's newest record in `maintenance/runs/`. Never run -> infinite; highest score
-wins, ties go to catalog order; score < 1 -> not due. Only merged runs count
-(`references/run-records.md`). Do not compute the score by hand.
+wins, ties go to catalog order; score < 1 -> not due. A job whose cooldown is `off` is
+retired and never due. Only merged runs count (`references/run-records.md`). Do not compute
+the score by hand.
 
 - No job due (`next none`) -> report that and stop. A run with no due job is a successful run,
   not a reason to go looking for something.

@@ -8,6 +8,7 @@ Run: python3 -m unittest tests/test_runs_due.py
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import unittest
@@ -147,6 +148,58 @@ class Due(RunsRepo):
         out = self.runs("due", "--today", TODAY)
         self.assertIn("unscored  maintenance/runs/2026-10-02-old-job.md", out)
         self.assertNotIn("init", out)
+
+
+class Retired(RunsRepo):
+    """A job with cooldown `off` is retired (#147): listed, never selected."""
+
+    def retire(self, *jobs: str) -> None:
+        catalog = self.repo / "MAINTENANCE.md"
+        text = catalog.read_text(encoding="utf-8")
+        for job in jobs:
+            text, count = re.subn(
+                rf"^(\| \d+ \| `{job}` \|.*\|) \d+d \|$",
+                r"\1 off |",
+                text,
+                flags=re.MULTILINE,
+            )
+            self.assertEqual(count, 1, job)
+        catalog.write_text(text, encoding="utf-8")
+
+    def test_a_retired_job_never_run_is_not_next(self):
+        self.retire("deps-audit")
+        table = self.due()
+        self.assertRegex(
+            table["deps-audit"], r"^deps-audit\s+off  last -\s+due from -\s.*retired$"
+        )
+        self.assertIn("next      doc-drift (score inf", table["next"])
+
+    def test_a_long_overdue_retired_job_is_never_due(self):
+        self.record("2026-01-01", "dead-exports")
+        for job in ("deps-audit", "doc-drift", "error-edges", "test-flakiness"):
+            self.record("2026-11-07", job)
+        for job in ("perf-quickwins", "semantic-duplication", "asset-drift"):
+            self.record("2026-11-07", job)
+        self.retire("dead-exports")
+        table = self.due()
+        self.assertIn("last 2026-01-01  due from -  ", table["dead-exports"])
+        self.assertIn("score  0.00  retired", table["dead-exports"])
+        self.assertEqual(
+            "next      none: no job is due; earliest deps-audit from 2026-11-14",
+            table["next"],
+        )
+
+    def test_a_retired_job_is_retired_even_when_skipped(self):
+        self.retire("deps-audit")
+        self.assertTrue(self.due("deps-audit")["deps-audit"].endswith("retired"))
+
+    def test_a_cooldown_neither_days_nor_off_exits_3(self):
+        catalog = self.repo / "MAINTENANCE.md"
+        text = catalog.read_text(encoding="utf-8").replace("| 7d |", "| never |", 1)
+        catalog.write_text(text, encoding="utf-8")
+        proc = run_runs(self.repo, "due")
+        self.assertEqual(proc.returncode, 3)
+        self.assertIn("cooldown 'never' is not <days>d or off", proc.stderr)
 
 
 class Refusals(RunsRepo):

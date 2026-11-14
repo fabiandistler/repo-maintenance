@@ -293,7 +293,9 @@ One line per asset, by state:
 - `current` and `symlink` need nothing.
 
 Then the catalog against the template: `missing-job` (a template job this `MAINTENANCE.md`
-lacks), `changed-job` (scanner, output or cooldown differ) and `changed-question`.
+lacks), `changed-job` (scanner, output or cooldown differ) and `changed-question`. A job the
+repo retired (cooldown `off`) is none of these: its row stays, so it is not missing, and its
+differences from the template are on purpose.
 
 **PR** when there is something to apply, on the normal 300-line budget:
 

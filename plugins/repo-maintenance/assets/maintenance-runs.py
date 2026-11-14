@@ -6,6 +6,7 @@ no shared file, so two open maintenance PRs never conflict. What the catalog use
 per run is derived here: each job's last run is its newest record, its score is
 (today - last run) / cooldown with the cooldown from the job table in MAINTENANCE.md, and
 the next job is the highest score >= 1, ties to catalog order, a job never run first.
+A job whose cooldown is `off` is retired (#147): listed, never selected.
 
   due      step 1 and 6 of the run: last run, due date and score per job, then the next job
   record   step 5: write this run's record
@@ -88,13 +89,20 @@ def migrated_catalog(root: Path):
 
 def due_line(entry: JobDue) -> str:
     last = entry.last_run.isoformat() if entry.last_run else "-"
-    due_from = entry.due_from.isoformat() if entry.due_from else "now"
+    if entry.retired:
+        due_from = "-"
+    else:
+        due_from = entry.due_from.isoformat() if entry.due_from else "now"
     score = "inf" if math.isinf(entry.score) else f"{entry.score:.2f}"
-    state = (
-        "skipped (open PR)" if entry.skipped else ("due" if entry.due else "not due")
-    )
+    if entry.retired:
+        state = "retired"
+    elif entry.skipped:
+        state = "skipped (open PR)"
+    else:
+        state = "due" if entry.due else "not due"
+    cooldown = "off" if entry.retired else f"{entry.cooldown}d"
     return (
-        f"{entry.job:<22} {entry.cooldown:>3}d  last {last:<10}  due from {due_from:<10}"
+        f"{entry.job:<22} {cooldown:>4}  last {last:<10}  due from {due_from:<10}"
         f"  score {score:>5}  {state}"
     )
 
