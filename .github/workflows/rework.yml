@@ -1,0 +1,64 @@
+# rework - the software factory's Rework task (#162, agents ADR-0015 and
+# ADR-0018): when pr-review's review of an implementer PR (agent/issue-<n>)
+# ends with `concerns` or `block`, one model run fixes only the findings it was
+# handed and pushes as the Claude GitHub App. After two rounds the next
+# non-pass verdict hands the PR to a person. It never merges and never edits
+# .github/workflows/.
+#
+# Only agent/issue-<n> heads: the called gate job's filter and its policy
+# (agents scripts/rework_policy.py) stop on any other head, so maintenance/
+# PRs, which pr-review skips and maintenance-pr-review.yml reviews, get no
+# rework round.
+#
+# A thin caller: the gate, the round count, the timeouts, the prompt and the
+# report live in fabiandistler/agents. The check and setup are the
+# implementer's, so the model runs the same checks on the same branch; the pin
+# is shared by the six factory callers (header of triage-label.yml).
+# tests/test_factory_callers.py guards both. workflow_run fires only from this
+# file on the default branch.
+name: rework
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] the model-free gate re-checks the run and the pull request from the API
+    workflows: [pr-review]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  rework:
+    # The union of the called jobs' scopes: the gate reads the review run
+    # (actions: read) and writes the round marker or handoff (pull-requests,
+    # issues); the model job checks out (contents: read) and exchanges the App
+    # token (id-token: write).
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    uses: fabiandistler/agents/.github/workflows/factory-rework.yml@f52621db36cbcc2c005517d69050f4697bfbb012 # agents main, 2026-11-15
+    with:
+      # Empty on a workflow_run event, where the gate reads the run.
+      pr: ${{ inputs.pr }}
+      # implementer.yml's check, setup and submodules, character for character.
+      check_command: |
+        status=0
+        scripts/maintenance-baseline.sh || status=1
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure || status=1
+        exit "$status"
+      setup_command: |
+        pipx install uv==0.13.0
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
+      submodules: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

@@ -1,10 +1,11 @@
-"""Guards the four callers of the software factory's reusable workflows (#153).
+"""Guards the six callers of the software factory's reusable workflows (#153, #162).
 
-Each caller runs a workflow of fabiandistler/agents in this repository, three of them with
+Each caller runs a workflow of fabiandistler/agents in this repository, four of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
 events that start a caller, the scopes it grants, the agents commit it pins and how it
 passes the secret. Also checked: the inputs that tie the callers to this repository, such
-as the PR review leaving maintenance PRs to maintenance-pr-review.yml. What the called
+as the PR review leaving maintenance PRs to maintenance-pr-review.yml, Rework running the
+implementer's checks and Fix watching exactly this repository's factory callers. What the called
 workflows do is tested in agents; the first live runs after the merge are the acceptance.
 
 Run: python3 -m unittest tests/test_factory_callers.py
@@ -41,6 +42,8 @@ class Caller:
     # the PR review's pr-review/verdict status (amended 2026-11-14).
     permissions: dict[str, str]
     takes_secret: bool = True
+    # The trigger zizmor rates as dangerous-triggers, whose line carries the one ignore.
+    dangerous_trigger: str | None = None
 
 
 CALLERS = {
@@ -76,12 +79,34 @@ CALLERS = {
             "issues": "write",
             "statuses": "write",
         },
+        dangerous_trigger="pull_request_target",
     ),
     "implementer.yml": Caller(
         "factory-implementer.yml",
         "implement",
         {"issues": ["labeled"], "workflow_dispatch": None},
         {"contents": "read", "actions": "read", "id-token": "write"},
+    ),
+    "rework.yml": Caller(
+        "factory-rework.yml",
+        "rework",
+        {"workflow_run": ["completed"], "workflow_dispatch": None},
+        {
+            "contents": "read",
+            "actions": "read",
+            "pull-requests": "write",
+            "issues": "write",
+            "id-token": "write",
+        },
+        dangerous_trigger="workflow_run",
+    ),
+    "fix-task.yml": Caller(
+        "factory-fix-task.yml",
+        "file",
+        {"workflow_run": ["completed"], "workflow_dispatch": None},
+        {"issues": "write", "actions": "read", "checks": "read"},
+        takes_secret=False,
+        dangerous_trigger="workflow_run",
     ),
 }
 
@@ -104,6 +129,18 @@ def job_block(job: str, block: str) -> dict[str, str]:
             r"(?m)^      ([\w-]+): (.+)\n((?:        .*\n)*)", match.group(1)
         )
     }
+
+
+def name(workflow: str) -> str:
+    """The workflow's top-level `name:`."""
+    (value,) = re.findall(r"(?m)^name: (.+)$", workflow)
+    return value
+
+
+def workflow_run_sources(workflow: str) -> list[str]:
+    """The `workflows:` list of the `workflow_run` trigger."""
+    (sources,) = re.findall(r"(?m)^    workflows: \[(.*)\]$", top_level(workflow, "on"))
+    return [source.strip() for source in sources.split(",")]
 
 
 def triggers(workflow: str) -> dict[str, list[str] | None]:
@@ -129,7 +166,7 @@ def callers() -> list[tuple[str, Caller, str, str]]:
 # with branch and date in several words (instructions/review-standards.md, rule 3).
 PIN = re.compile(
     rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}})"
-    r" # agents main, \d{4}-\d{2}-\d{2}$"
+    r" # agents main, (\d{4}-\d{2}-\d{2})$"
 )
 
 
@@ -147,15 +184,19 @@ class Trigger(unittest.TestCase):
                 code = [line.split("#")[0] for line in workflow.splitlines()]
                 self.assertNotIn("issue_comment", "\n".join(code))
 
-    def test_the_only_zizmor_ignore_is_on_the_pr_reviews_trigger(self):
-        kept = "pull_request_target: # zizmor: ignore[dangerous-triggers]"
-        ignores = [
-            (name, line.strip())
-            for name, _, workflow, _ in callers()
-            for line in workflow.splitlines()
-            if "zizmor:" in line
-        ]
-        self.assertEqual(ignores, [("pr-review.yml", kept)])
+    def test_the_only_zizmor_ignores_are_one_per_dangerous_trigger(self):
+        # pull_request_target and workflow_run are deliberate; each keeps one ignore of
+        # that audit, on its own trigger line, and nothing else is ignored.
+        for name, caller, workflow, _ in callers():
+            with self.subTest(caller=name):
+                ignores = [line for line in workflow.splitlines() if "zizmor:" in line]
+                kept = f"  {caller.dangerous_trigger}: # zizmor: ignore[dangerous-triggers]"
+                if caller.dangerous_trigger is None:
+                    self.assertEqual(ignores, [])
+                else:
+                    self.assertEqual(len(ignores), 1, ignores)
+                    self.assertTrue(ignores[0].startswith(kept), ignores[0])
+                    self.assertNotRegex(ignores[0].removeprefix(kept), r"zizmor|\[")
 
 
 class Token(unittest.TestCase):
@@ -201,13 +242,16 @@ class Pin(unittest.TestCase):
         for name, caller, workflow, _ in callers():
             with self.subTest(caller=name):
                 self.assertEqual(len(re.findall(r"(?m)^\s*uses:", workflow)), 1)
-                pinned = [file for file, _ in PIN.findall(workflow)]
+                pinned = [file for file, _, _ in PIN.findall(workflow)]
                 self.assertEqual(pinned, [caller.called])
 
-    def test_all_callers_pin_the_same_commit(self):
-        # One pull request bumps them together (agents docs/agents/factory-onboarding.md).
-        shas = {name: PIN.findall(workflow)[0][1] for name, _, workflow, _ in callers()}
-        self.assertEqual(len(set(shas.values())), 1, shas)
+    def test_all_callers_pin_the_same_commit_and_date(self):
+        # One pull request bumps them together (agents docs/agents/factory-onboarding.md),
+        # so the comments carry one date too.
+        pins = {
+            name: PIN.findall(workflow)[0][1:] for name, _, workflow, _ in callers()
+        }
+        self.assertEqual(len(set(pins.values())), 1, pins)
 
 
 class PullRequestReview(unittest.TestCase):
@@ -341,6 +385,65 @@ class Implementer(unittest.TestCase):
                 self.assertEqual(set(pins), {STUB_PREK})
         (pin,) = re.findall(r"(?m)^PREK=(.*)$", BASELINE.read_text(encoding="utf-8"))
         self.assertRegex(pin, r"^\d+\.\d+\.\d+$")
+
+
+class Rework(unittest.TestCase):
+    def setUp(self):
+        self.workflow = read("rework.yml")
+        self.inputs = job_block(github_job(self.workflow, "rework"), "with")
+        self.implementer = job_block(
+            github_job(read("implementer.yml"), "implement"), "with"
+        )
+
+    def test_it_follows_the_pr_review_by_its_name(self):
+        # agents scripts/rework_policy.py takes only a run of .github/workflows/pr-review.yml.
+        self.assertEqual(
+            workflow_run_sources(self.workflow), [name(read("pr-review.yml"))]
+        )
+        self.assertEqual(name(self.workflow), "rework")
+
+    def test_the_model_runs_the_implementers_checks(self):
+        for key in ("check_command", "setup_command", "submodules"):
+            with self.subTest(input=key):
+                self.assertEqual(self.inputs[key], self.implementer[key])
+
+    def test_maintenance_prs_get_no_rework_round(self):
+        # The called gate serves only the implementer's agent/issue-<n> heads (its
+        # default branch_prefix, which implementer.yml keeps), and maintenance PRs,
+        # reviewed by maintenance-pr-review.yml, start with another prefix.
+        self.assertNotIn("branch_prefix", self.implementer)
+        (prefix,) = re.findall(
+            r"startsWith\(github\.head_ref, '([^']+)'\)",
+            read("maintenance-pr-review.yml"),
+        )
+        self.assertFalse("agent/issue-".startswith(prefix))
+
+
+class FixTask(unittest.TestCase):
+    # The caller paths agents scripts/factory_failure_policy.py WATCHED_WORKFLOWS names
+    # and this repository has; triage-label.yml is not watched.
+    WATCHED = ("implementer.yml", "pr-review.yml", "issue-triage.yml", "rework.yml")
+
+    def setUp(self):
+        self.workflow = read("fix-task.yml")
+        self.sources = workflow_run_sources(self.workflow)
+
+    def test_it_watches_exactly_this_repositorys_watched_callers(self):
+        self.assertEqual(self.sources, [name(read(file)) for file in self.WATCHED])
+        self.assertEqual(name(self.workflow), "fix-task")
+
+    def test_it_watches_no_other_workflow(self):
+        # Not itself, not the unwatched triage label, not the maintenance workflows.
+        others = [file.name for file in WORKFLOWS.glob("*.yml")]
+        self.assertTrue(set(self.WATCHED) < set(others))
+        for file in sorted(set(others) - set(self.WATCHED)):
+            with self.subTest(workflow=file):
+                self.assertNotIn(name(read(file)), self.sources)
+
+    def test_a_manual_run_plans_only_unless_told_otherwise(self):
+        inputs = job_block(github_job(self.workflow, "file"), "with")
+        self.assertEqual(inputs["dry_run"], "${{ inputs.dry_run != false }}")
+        self.assertRegex(self.workflow, r"(?m)^        default: true$")
 
 
 if __name__ == "__main__":
