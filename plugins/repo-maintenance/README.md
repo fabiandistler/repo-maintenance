@@ -211,10 +211,12 @@ finding in a blocking gate.
 
 ## Sunset condition
 
-Review date: 2026-12-01. If there have been fewer than four runs by then, or not a single
-merged maintenance PR, the plugin is not earning its keep. At that point, replace it with a
-manual checklist and uninstall it. A maintenance agent whose PRs go unmerged only creates
-noise.
+Review date: 2026-12-01. The condition measures yield, not usage: a merged report PR only
+starts its job's cooldown. A job's yield is counted per run, as issues filed from its report
+that a merged PR closed plus its merged change PRs. A job whose last three runs (all its
+runs, if it has fewer) yielded nothing is retired with the cooldown `off`; once every job is
+retired, the plugin is not earning its keep, so replace it with a manual checklist and
+uninstall it. The wording is the same in `assets/MAINTENANCE.template.md` and in every catalog.
 
 The Python EOL gate has its own review date: 2027-06-28. If it has not flagged or blocked a
 single `requires-python` / `.python-version` bump in any target repo by then, demote it to a

@@ -161,5 +161,8 @@ catalog. Only merged runs count: a record reaches `main` with its PR. The record
 
 ## Sunset condition
 
-Review date 2026-12-01. Fewer than four runs or not a single merged maintenance PR ->
-replace with a manual checklist and uninstall the plugin.
+Review date 2026-12-01, then at every later review. A job's yield is counted per run: issues
+filed from its report that a merged PR closed, plus its merged change PRs. A job whose last
+three runs (all its runs, if it has fewer) yielded nothing is retired with the cooldown `off`.
+The run records name each run's report and PR branch, so no extra tooling is needed. If every
+job is retired, replace the plugin with a manual checklist and uninstall it.
