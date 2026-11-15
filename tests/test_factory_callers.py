@@ -129,7 +129,7 @@ def callers() -> list[tuple[str, Caller, str, str]]:
 # with branch and date in several words (instructions/review-standards.md, rule 3).
 PIN = re.compile(
     rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}})"
-    r" # agents main, \d{4}-\d{2}-\d{2}$"
+    r" # agents main, (\d{4}-\d{2}-\d{2})$"
 )
 
 
@@ -201,13 +201,16 @@ class Pin(unittest.TestCase):
         for name, caller, workflow, _ in callers():
             with self.subTest(caller=name):
                 self.assertEqual(len(re.findall(r"(?m)^\s*uses:", workflow)), 1)
-                pinned = [file for file, _ in PIN.findall(workflow)]
+                pinned = [file for file, _, _ in PIN.findall(workflow)]
                 self.assertEqual(pinned, [caller.called])
 
-    def test_all_callers_pin_the_same_commit(self):
-        # One pull request bumps them together (agents docs/agents/factory-onboarding.md).
-        shas = {name: PIN.findall(workflow)[0][1] for name, _, workflow, _ in callers()}
-        self.assertEqual(len(set(shas.values())), 1, shas)
+    def test_all_callers_pin_the_same_commit_and_date(self):
+        # One pull request bumps them together (agents docs/agents/factory-onboarding.md),
+        # so the comments carry one date too.
+        pins = {
+            name: PIN.findall(workflow)[0][1:] for name, _, workflow, _ in callers()
+        }
+        self.assertEqual(len(set(pins.values())), 1, pins)
 
 
 class PullRequestReview(unittest.TestCase):
