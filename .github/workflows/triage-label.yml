@@ -4,10 +4,11 @@
 # the job and its state-label guard live in fabiandistler/agents. Model-free,
 # no secret.
 #
-# The four factory callers (triage-label, issue-triage, pr-review,
-# implementer) pin one agents commit, commented `# agents main, <date>`
-# (instructions/review-standards.md, rule 3); bump all four in one PR. Issue
-# events run the default branch's file, so a bump takes effect once merged.
+# The six factory callers (triage-label, issue-triage, pr-review,
+# implementer, rework, fix-task) pin one agents commit, commented
+# `# agents main, <date>` (instructions/review-standards.md, rule 3); bump all
+# six in one PR. Issue and workflow_run events run the default branch's file,
+# so a bump takes effect once merged.
 # tests/test_factory_callers.py guards trigger, permissions, pin and secret.
 name: Triage label
 
