@@ -30,13 +30,16 @@ permissions: {}
 
 jobs:
   implement:
-    # contents: read for the checkout, actions: read for the claim's count of
-    # working runs, id-token: write for the App token exchange.
+    # contents: read for the checkout, id-token: write for the App token
+    # exchange. actions: write is the cap for the model-free follow-up job,
+    # which dispatches the queue after a queue-started run (agents #863); the
+    # model job itself asks for actions: read (the claim's count of working
+    # runs). GitHub refuses to start the run if the cap is lower.
     permissions:
       contents: read
-      actions: read
+      actions: write
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@f52621db36cbcc2c005517d69050f4697bfbb012 # agents main, 2026-11-15
+    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@8afe860f3208f27dbf1ba07978169e43b9708b34 # agents main, 2026-11-19
     with:
       issue: ${{ inputs.issue }}
       # maintenance-gate's baseline and hooks jobs: the eight checks of

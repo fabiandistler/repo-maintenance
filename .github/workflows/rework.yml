@@ -44,7 +44,7 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-rework.yml@f52621db36cbcc2c005517d69050f4697bfbb012 # agents main, 2026-11-15
+    uses: fabiandistler/agents/.github/workflows/factory-rework.yml@8afe860f3208f27dbf1ba07978169e43b9708b34 # agents main, 2026-11-19
     with:
       # Empty on a workflow_run event, where the gate reads the run.
       pr: ${{ inputs.pr }}

@@ -85,7 +85,7 @@ CALLERS = {
         "factory-implementer.yml",
         "implement",
         {"issues": ["labeled"], "workflow_dispatch": None},
-        {"contents": "read", "actions": "read", "id-token": "write"},
+        {"contents": "read", "actions": "write", "id-token": "write"},
     ),
     "rework.yml": Caller(
         "factory-rework.yml",
