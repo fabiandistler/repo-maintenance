@@ -12,3 +12,11 @@ _Avoid_: prompt file, config file
 **invisible character**:
 A code point that renders without a visible glyph and so can carry text a reviewer does not see.
 _Avoid_: hidden character, zero-width character (names only one subset)
+
+**gate**:
+A CI job that blocks a pull request on a question a tool decides on its own.
+_Avoid_: check (names any CI step), guard
+
+**guard**:
+A test that pins the shape of a gate or workflow, so a change that weakens it turns red.
+_Avoid_: gate, lint
