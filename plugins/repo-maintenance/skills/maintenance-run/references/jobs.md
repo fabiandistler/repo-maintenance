@@ -54,8 +54,9 @@ all 3 ended `cancelled`, or the runner label the newest run's job requested when
 not GitHub-hosted and no runner took the job (`runner_id` 0). Report Dependabot as configured
 but not working, with those IDs and the label, and report the update work it should do (the
 action pins, the version bumps) as not covered, not as "belongs to Dependabot". `gh` missing or
-the API unreachable is `[blocked]` (exit 6). Listing the runners needs admin rights; when the
-token cannot, that detail is `[not checked]` and the label finding stands without it.
+the API unreachable is `[blocked]` (exit 6). Listing the runners needs admin rights, and the
+Claude Code session proxy denies that path (HTTP 403); when it is unreadable, that detail is
+`[not checked]` and the label finding stands without it.
 
 Known gaps of the tools - the reason this job exists at all:
 
