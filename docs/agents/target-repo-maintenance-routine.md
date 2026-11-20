@@ -70,6 +70,8 @@ Setup: done by the bootstrap. Both checkouts exist and TARGET accepts a push.
 5. gh is not authenticated in this session: use the GitHub MCP tools (mcp__github__*) for listing and opening PRs and for issues.
 6. If MAINTENANCE.md is missing on TARGET's main: STOP and report. Do not bootstrap.
 
+If a tool call reports that the auto-mode check "gave no verdict (error)", the check is down, not refusing. Keep doing read-only steps and retry the call. After the 9th such answer in a row, stop: make the first line of your final answer "RUN FAILED: auto-mode check unavailable (<n> attempts, <minutes> min)" and send it as a push notification.
+
 Hard limits: never push to main, never merge or approve, never push to fabiandistler/repo-maintenance, never touch any repository other than TARGET, touch only this run's own PR and issues.
 
 End with the SKILL.md step 6 block, plus the TARGET main commit SHA the run started from, plus any friction in the skill or this prompt. Report friction there only; do not file issues. Send that block as a push notification.
