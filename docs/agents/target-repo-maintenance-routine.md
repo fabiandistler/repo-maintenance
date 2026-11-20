@@ -67,7 +67,7 @@ Setup: done by the bootstrap. Both checkouts exist and TARGET accepts a push.
 2. Read $CLAUDE_PLUGIN_ROOT/skills/maintenance-run/SKILL.md and $CLAUDE_PLUGIN_ROOT/skills/maintenance-run/references/jobs.md completely and follow them exactly: one due job (SKILL.md step 1, `maintenance-runs.py due`), the same preconditions, baseline and PR checks as a manual run, one PR on maintenance/<job>-<YYYY-MM-DD>, diff < 300 lines, never change behavior.
 3. If TARGET's MAINTENANCE.md has a Baseline section, it overrides the skill's R CMD check / pytest wording.
 4. Open maintenance PRs: a job that has an open maintenance/* PR is skipped and counts as in progress (SKILL.md step 1); pick the next due job. Abort without side effects only where SKILL.md says so: the open-maintenance-PR check itself fails, or a PR for the chosen job appears before the push.
-5. gh is not authenticated in this session: use the GitHub MCP tools (mcp__github__*) for listing and opening PRs and for issues.
+5. gh works only for REST calls (`gh api repos/...`), through the session's proxy, although `gh auth status` reports the token as invalid; the scanner's Dependabot check uses those. GitHub GraphQL is blocked, so `gh pr` and `gh issue` fail with HTTP 403: use the GitHub MCP tools (mcp__github__*) for listing and opening PRs and for issues.
 6. If MAINTENANCE.md is missing on TARGET's main: STOP and report. Do not bootstrap.
 
 If a tool call reports that the auto-mode check "gave no verdict (error)", the check is down, not refusing. Keep doing read-only steps and retry the call. After the 9th such answer in a row, stop: make the first line of your final answer "RUN FAILED: auto-mode check unavailable (<n> attempts, <minutes> min)" and send it as a push notification.
