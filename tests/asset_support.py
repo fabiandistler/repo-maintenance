@@ -46,11 +46,11 @@ def cli_docstring() -> str:
 
 
 def run_script(
-    cwd: Path, *args: str, script: Path = SCRIPT
+    cwd: Path, *args: str, script: Path = SCRIPT, python: str = sys.executable
 ) -> subprocess.CompletedProcess[str]:
     """Run maintenance-assets.py, or the copy of it at `script`, with cwd as target repo."""
     return subprocess.run(
-        [sys.executable, str(script), *args],
+        [python, str(script), *args],
         cwd=cwd,
         capture_output=True,
         text=True,

@@ -207,6 +207,30 @@ class Help(unittest.TestCase):
         self.assertLess(len(proc.stdout.splitlines()), 25)
         self.assertIn("Exit codes:", proc.stdout)
 
+    def test_each_verb_shares_its_line_with_its_help(self):
+        # Python 3.11's argparse put `append-jobs` on a line of its own (#178).
+        proc = run_script(ROOT, "--help")
+        for verb in ("copy", "check", "update", "append-jobs"):
+            self.assertRegex(proc.stdout, rf"(?m)^    {verb} +\S")
+
+    def test_help_is_the_same_on_python_3_11(self):
+        # 3.11 is the oldest Python scripts/maintenance-baseline.sh supports.
+        try:
+            found = subprocess.run(
+                ["uv", "python", "find", "--no-project", "3.11"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError:
+            self.skipTest("uv not on PATH")
+        if found.returncode != 0:
+            self.skipTest("no Python 3.11 installed")
+        python311 = found.stdout.strip()
+        old = run_script(ROOT, "--help", python=python311)
+        self.assertEqual(old.returncode, 0, old.stderr)
+        self.assertEqual(old.stdout, run_script(ROOT, "--help").stdout)
+
     def test_docstring_points_to_the_plugin_wide_exit_code_table(self):
         self.assertIn(
             'Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md',
