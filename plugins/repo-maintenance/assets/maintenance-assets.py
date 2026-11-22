@@ -312,12 +312,30 @@ def plugin_sha(value: str) -> str:
     return value
 
 
+class HelpFormatter(argparse.RawDescriptionHelpFormatter):
+    """Measures each VERB with its indentation, as argparse does from Python 3.12.
+
+    Python 3.11's argparse measures sub-commands after their extra indentation is
+    undone, so `append-jobs` got a line of its own and --help a line more (#178).
+    """
+
+    def add_argument(self, action: argparse.Action) -> None:
+        super().add_argument(action)
+        if action.help is argparse.SUPPRESS:
+            return
+        for subaction in self._iter_indented_subactions(action):
+            length = len(self._format_action_invocation(subaction))
+            self._action_max_length = max(
+                self._action_max_length, length + self._current_indent
+            )
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="maintenance-assets.py",
         description=__doc__.splitlines()[0].split(" - ", 1)[1],
         epilog=HELP_EPILOG,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
+        formatter_class=HelpFormatter,
     )
     verbs = ap.add_subparsers(dest="verb", required=True, metavar="VERB")
     dry_run_help = "print what would change, write nothing"
