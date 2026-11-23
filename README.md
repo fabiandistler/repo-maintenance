@@ -90,7 +90,7 @@ in
 | `test/` | Bats suite for the shell scripts, part of the baseline; Bats itself vendored as submodules under `test/bats/` |
 | `ruff.toml` | Ruff config for the baseline, independent of user-level settings |
 | `.github/dependabot.yml` | Weekly bumps of the SHA-pinned actions in `.github/workflows/`, 7-day cooldown |
-| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline; `maintenance-pr-review`: one automated review per maintenance PR; `triage-label`, `issue-triage`, `pr-review`, `implementer`: thin callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents), pinned to one commit (#153); `pr-review` reviews every PR but the maintenance ones |
+| `.github/workflows/` | `maintenance-gate`: adapted copy of the plugin's CI gate for this repo, plus the baseline; `maintenance-pr-review`: one automated review per maintenance PR; `triage-label`, `issue-triage`, `pr-review`, `implementer`, `rework`, `fix-task`: thin callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents), pinned to one commit (#153); `pr-review` reviews every PR but the maintenance ones |
 | `instructions/` | Instruction files of the automated reviews, read from the default branch: the maintenance review's prompt and the review standards both reviews use |
 
 ## Contributing
