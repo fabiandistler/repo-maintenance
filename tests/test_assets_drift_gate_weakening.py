@@ -26,17 +26,22 @@ def section(text: str, heading: str) -> str:
 
 
 def paragraph(text: str, lead: str) -> str:
-    """Return the block from the bold `lead` to the next bold lead, whitespace-folded."""
+    """Return the block from the bold `lead` to the next bold lead, whitespace-folded.
+
+    `text` keeps its line breaks: a bold lead opens a line after a blank line, so the
+    block ends there. Bold text inside the block, or its bullet list, does not end it.
+    """
     start = text.index(lead)
-    end = text.find(" **", start + len(lead))
+    end = text.find("\n\n**", start + len(lead))
     return " ".join(text[start : end if end != -1 else len(text)].split())
 
 
 class GateWeakeningReference(unittest.TestCase):
     def setUp(self) -> None:
-        jobs = JOBS.read_text("utf-8")
-        self.section = " ".join(section(jobs, "## 8 - asset-drift").split())
-        self.weakening = paragraph(self.section, "**Gate-weakening hunks.**")
+        raw = section(JOBS.read_text("utf-8"), "## 8 - asset-drift")
+        self.section = " ".join(raw.split())
+        self.weakening = paragraph(raw, "**Gate-weakening hunks.**")
+        self.do_not = paragraph(raw, "**Do not:**")
 
     def test_applies_to_adapted_and_unknown_ci_workflows(self):
         self.assertIn(
@@ -85,8 +90,7 @@ class GateWeakeningReference(unittest.TestCase):
         self.assertIn(
             "never overwrites the copy, not even for these hunks", self.weakening
         )
-        do_not = paragraph(self.section, "**Do not:**")
-        self.assertIn("overwrite an `adapted` or `unknown` copy", do_not)
+        self.assertIn("overwrite an `adapted` or `unknown` copy", self.do_not)
         template = TEMPLATE.read_text("utf-8")
         self.assertIn("| 8 | `asset-drift` | yes | PR or report | 30d |", template)
 
