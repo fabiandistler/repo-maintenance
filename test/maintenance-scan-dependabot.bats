@@ -180,6 +180,38 @@ dependabot_repo() {
   assert_stderr --partial "Blocked: 1 check(s)"
 }
 
+# #193 (mutant #29): a failed runs query is no finding, so the Automation line must not
+# claim one.
+@test "GitHub API unreachable: no 'configured but not working' line without a finding" {
+  dependabot_repo
+  gh_stub
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  refute_output --partial "[finding]"
+  refute_output --partial "Dependabot is configured but not working"
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+}
+
+# #193 (mutants #38, #40): no completed update run yet - nothing to judge, and no run ID
+# to look up jobs for.
+@test "zero completed Dependabot update runs: no finding, no jobs lookup, the configured line, exit 0" {
+  dependabot_repo
+  gh_stub
+  runs_fixture
+  jobs_fixture 0 dependabot
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[finding]"
+  refute_output --partial "[blocked]"
+  refute_output --partial "Dependabot is configured but not working"
+  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  refute_stderr --partial "unbound variable"
+  assert_stderr ""
+  run cat "$STUB_LOG"
+  assert_output --partial "actions/runs?event=dynamic&status=completed"
+  refute_output --partial "/jobs"
+}
+
 @test "jobs.md and the pre-stage notes in MAINTENANCE.md describe the Dependabot finding" {
   run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/jobs.md"
   assert_success
