@@ -8,9 +8,11 @@ Run: python3 -m unittest tests/test_runs_due.py
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -28,6 +30,14 @@ def run_runs(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+RECORD_ARGS = (
+    ("--job", "doc-drift"),
+    ("--output", "PR"),
+    ("--baseline", "green"),
+    ("--ref", "maintenance/doc-drift-2026-11-08"),
+)
 
 
 class RunsRepo(TempRepo):
@@ -305,6 +315,175 @@ class Record(RunsRepo):
             "- ref: maintenance/deps-audit-2026-11-06\n"
             "- report: maintenance/reports/2026-11-06-deps-audit.md\n",
         )
+
+
+class ExitCodes(RunsRepo):
+    """The exit-code contract of --help: 2 usage, 3 environment, never a traceback (#192)."""
+
+    def test_outside_a_git_repo_exits_3_without_a_traceback(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(outside.name).parent))
+        proc = subprocess.run(
+            [sys.executable, str(RUNS_SCRIPT), "due"],
+            cwd=outside.name,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn("Not inside a Git repository", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_no_verb_is_a_usage_error(self):
+        proc = run_runs(self.repo)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_record_without_a_required_option_exits_2_and_writes_nothing(self):
+        for missing, _ in RECORD_ARGS:
+            with self.subTest(missing=missing):
+                args = [
+                    part
+                    for option, value in RECORD_ARGS
+                    if option != missing
+                    for part in (option, value)
+                ]
+                proc = run_runs(self.repo, "record", *args)
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn(missing, proc.stderr)
+                self.assertFalse((self.repo / "maintenance/runs").exists())
+
+    def test_a_record_date_field_that_is_no_date_exits_3(self):
+        runs = self.repo / "maintenance/runs"
+        runs.mkdir(parents=True)
+        (runs / "2026-13-45-doc-drift.md").write_text(
+            "- date: 2026-13-45\n- job: doc-drift\n- output: PR\n- baseline: -\n- ref: -\n",
+            encoding="utf-8",
+        )
+        proc = run_runs(self.repo, "due")
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn("'2026-13-45' is not a YYYY-MM-DD date", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def set_deps_audit_cooldown(self, cooldown: str) -> None:
+        catalog = self.repo / "MAINTENANCE.md"
+        text = catalog.read_text(encoding="utf-8")
+        self.assertIn("| `deps-audit` | yes | Report | 7d |", text)
+        text = text.replace(
+            "| `deps-audit` | yes | Report | 7d |",
+            f"| `deps-audit` | yes | Report | {cooldown} |",
+        )
+        catalog.write_text(text, encoding="utf-8")
+
+    def test_a_cooldown_of_0d_exits_3(self):
+        self.record("2026-11-07", "deps-audit")
+        self.set_deps_audit_cooldown("0d")
+        proc = run_runs(self.repo, "due", "--today", TODAY)
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn("cooldown '0d' is not <days>d or off", proc.stderr)
+
+    def test_a_cooldown_of_1d_is_accepted(self):
+        self.record("2026-11-06", "deps-audit")  # 2 / 1
+        self.set_deps_audit_cooldown("1d")
+        self.assertIn("   1d  last 2026-11-06", self.due()["deps-audit"])
+        self.assertIn("score  2.00  due", self.due()["deps-audit"])
+
+    def test_a_record_whose_field_date_is_earlier_than_its_name_exits_3(self):
+        runs = self.repo / "maintenance/runs"
+        runs.mkdir(parents=True)
+        (runs / "2026-10-02-doc-drift.md").write_text(
+            "- date: 2026-10-01\n- job: doc-drift\n- output: PR\n- baseline: -\n- ref: -\n",
+            encoding="utf-8",
+        )
+        proc = run_runs(self.repo, "due")
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn("2026-10-02-doc-drift.md: date and job say", proc.stderr)
+
+    def test_a_date_option_that_is_no_date_names_the_format(self):
+        proc = run_runs(self.repo, "due", "--today", "nonsense")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("expected YYYY-MM-DD", proc.stderr)
+
+
+class ForeignFiles(RunsRepo):
+    """Files in maintenance/runs/ that are not records are skipped, not rejected (#192)."""
+
+    def test_a_dotfile_does_not_hide_the_records_after_it(self):
+        self.record("2026-11-07", "deps-audit")
+        (self.repo / "maintenance/runs/.gitkeep").write_text("", encoding="utf-8")
+        out = self.runs("due", "--today", TODAY)
+        self.assertIn(f"runs      maintenance/runs: 1 records, today {TODAY}", out)
+        self.assertIn("score  0.14  not due", self.due()["deps-audit"])
+        self.assertIn("next      doc-drift", self.due()["next"])
+
+    def test_files_that_are_not_md_are_skipped(self):
+        # README has no suffix (sorts before .md), notes.txt one that sorts after it.
+        self.record("2026-11-07", "deps-audit")
+        runs = self.repo / "maintenance/runs"
+        (runs / "README").write_text("Run records, one per run.\n", encoding="utf-8")
+        (runs / "notes.txt").write_text("notes\n", encoding="utf-8")
+        out = self.runs("due", "--today", TODAY)
+        self.assertIn(f"runs      maintenance/runs: 1 records, today {TODAY}", out)
+        self.assertIn("score  0.14  not due", self.due()["deps-audit"])
+
+
+class Ordering(RunsRepo):
+    """Which job `next` names, and the lines around it (#192)."""
+
+    def test_the_higher_of_two_finite_scores_wins_against_catalog_order(self):
+        for job in (
+            "dead-exports",
+            "error-edges",
+            "test-flakiness",
+            "perf-quickwins",
+            "semantic-duplication",
+            "asset-drift",
+        ):
+            self.record("2026-11-07", job)
+        self.record("2026-10-25", "deps-audit")  # 14 / 7 = 2.00, first in catalog order
+        self.record("2026-10-25", "doc-drift")  # 14 / 14 = 1.00
+        table = self.due()
+        self.assertIn("score  2.00  due", table["deps-audit"])
+        self.assertIn("score  1.00  due", table["doc-drift"])
+        self.assertEqual(
+            "next      deps-audit (score 2.00, cooldown 7d)", table["next"]
+        )
+
+    def test_the_earliest_line_names_the_soonest_job_not_the_first(self):
+        for job in (
+            "deps-audit",  # due from 2026-11-14
+            "dead-exports",
+            "error-edges",
+            "test-flakiness",
+            "perf-quickwins",
+            "semantic-duplication",
+            "asset-drift",
+        ):
+            self.record("2026-11-07", job)
+        self.record("2026-10-26", "doc-drift")  # due from 2026-11-09
+        self.assertEqual(
+            "next      none: no job is due; earliest doc-drift from 2026-11-09",
+            self.due()["next"],
+        )
+
+    def test_only_unknown_skips_are_named(self):
+        out = self.runs("due", "--today", TODAY, "--skip", "deps-audit", "init")
+        skip_lines = [line for line in out.splitlines() if line.startswith("skip ")]
+        self.assertEqual(["skip      init: not in the job table, ignored"], skip_lines)
+
+    def test_help_describes_the_script(self):
+        self.assertIn(
+            "which job is due, from one record file per run (#90)", self.runs("--help")
+        )
+
+
+class RecordFile(RunsRepo):
+    def test_a_record_is_not_executable(self):
+        self.record("2026-11-07", "deps-audit")
+        mode = (self.repo / "maintenance/runs/2026-11-07-deps-audit.md").stat().st_mode
+        self.assertEqual(mode & 0o111, 0, oct(mode))
 
 
 if __name__ == "__main__":
