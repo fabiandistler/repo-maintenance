@@ -5,7 +5,7 @@ In a target repo, asset-drift is the only check on a copied CI gate. For an `ada
 blocking, apart from the rest of the diff, and recommend the plugin's version for it -
 while the job keeps its output, cooldown and its rule never to overwrite such a copy.
 
-Run: python3 -m unittest tests/test_asset_drift_gate_weakening.py
+Run: python3 -m unittest tests/test_assets_drift_gate_weakening.py
 """
 
 from __future__ import annotations
