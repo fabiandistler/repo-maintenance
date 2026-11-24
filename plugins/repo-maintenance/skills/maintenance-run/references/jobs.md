@@ -322,6 +322,29 @@ recommendation - keep the adaptation (then say what the plugin should learn from
 take the plugin's version by hand in a normal PR. `changed-job` and `changed-question` are
 reported the same way; the local catalog wins until someone decides otherwise.
 
+**Gate-weakening hunks.** In an `adapted` or `unknown` copy of a workflow from `assets/ci/`,
+read every hunk for a change that stops a blocking step from failing the job, or stops the
+gate from running on pull requests:
+
+- a dropped job or blocking step, or one given `if: false` (or any `if:` under which it no
+  longer runs on pull requests) - unless it checks a language the repo does not have, such
+  as `r-lint` dropped from a Python-only repo
+- a dropped `pull_request` trigger (GitHub) or `pr:` trigger (Azure)
+- `continue-on-error: true` (GitHub) or `continueOnError: true` (Azure) on a job or a
+  blocking step
+- `|| true`, `|| :`, `|| exit 0` or a similar fallback on a blocking step
+- a changed blocking flag or exit code: `--mode block` turned into `--mode report`,
+  `quit(status = 1)` into `quit(status = 0)`, an `--exit-zero`, a dropped `--strict`,
+  `exit 1` into `exit 0`
+- a dropped `set -e` in an Azure `script` step
+
+The report lists these hunks under their own heading per copy, apart from the rest of the
+diff, and recommends taking the plugin's version for each of them, whatever it recommends
+for the rest: keeping an R job dropped from a Python-only repo is an adaptation, keeping
+an `|| true` on a remaining blocking step is not. A step the plugin marks `(report)` never
+blocks there and is no gate to weaken. The output stays the report: this job never
+overwrites the copy, not even for these hunks.
+
 **Do not:** overwrite an `adapted` or `unknown` copy, edit the lock by hand, or touch the
 files the prek-hooks skill owns (`.pre-commit-config.yaml`, `scripts/hooks/`, `test/bats/`);
 a hook config drifts through `prek update`, not through this job.
