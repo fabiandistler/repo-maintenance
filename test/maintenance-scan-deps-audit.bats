@@ -106,6 +106,9 @@ setup() {
   assert_output --partial "R: outdated packages (old.packages)"
   assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 6):"
   assert_stderr --partial "  OSV CRAN advisories: unreachable - OSV CRAN dump"
+  # #193 (mutant #65): exit 6 is blocked only - no [not checked] entry from the *) branch.
+  refute_output --partial "[not checked]"
+  refute_stderr --partial "Not checked:"
   run cat "$STUB_LOG"
   assert_output --partial "Rscript -e"
 }
@@ -179,6 +182,10 @@ setup() {
   run --separate-stderr "$SCAN" deps-audit
   assert_failure 6
   assert_output --partial "[blocked] renv::vulns(): tool missing - R package renv or curl"
+  # #193 (mutant #59): exit 3 is "tool missing" only, not also "unreachable". The second
+  # blocked check is old.packages(), whose Rscript stub exits 3 too.
+  refute_output --partial "[blocked] renv::vulns(): unreachable"
+  assert_stderr --partial "Blocked: 2 check(s)"
 }
 
 @test "deps-audit in a uv.lock repo without uv exits 6 for the outdated and audit checks" {
@@ -272,6 +279,99 @@ setup() {
   refute_output --partial "[blocked]"
   run grep -c '^uv pip list --outdated' "$STUB_LOG"
   assert_output "2"
+}
+
+# #193 (mutant #53): the skip is for a repo with neither package kind, not for one with
+# only one of them.
+@test "deps-audit in an R-only or a Python-only repo does not print the no-package skip" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  stub python3
+  stub Rscript
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
+  refute_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt"
+  rm DESCRIPTION
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  mkdir .venv
+  stub uv
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Python: outdated packages (uv)"
+  refute_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt"
+}
+
+# #193 (mutant #72): uv tree failing is noted as skipped; uv tree succeeding is not.
+@test "deps-audit prints [skipped] uv tree --outdated only when uv tree fails" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 1
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_line "[skipped] uv tree --outdated"
+  stub uv 0
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[skipped] uv tree --outdated"
+}
+
+# #193 (mutant #79): the same for uv pip list in a requirements.txt repo with a .venv.
+@test "deps-audit prints [skipped] uv pip list --outdated only when uv pip list fails" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'requests==2.19.0\n' >requirements.txt
+  mkdir .venv
+  stub uvx
+  stub uv 1
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_line "[skipped] uv pip list --outdated"
+  stub uv 0
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  refute_output --partial "[skipped] uv pip list --outdated"
+}
+
+# ci_audit_repo - a uv.lock repo whose vulnerability scan runs in the CI workflow
+# maintenance-deps-audit.yml, with uv stubbed.
+ci_audit_repo() {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo" || return
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  mkdir -p .github/workflows
+  : >.github/workflows/maintenance-deps-audit.yml
+  stub uv
+}
+
+# #193 (mutants #81, #83): uv.lock plus the CI workflow defers the scan to CI, and lists
+# the latest scheduled run only when gh is there.
+@test "deps-audit with uv.lock and the deps-audit workflow defers to CI and lists its latest run with gh" {
+  ci_audit_repo
+  stub gh
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Scanned in CI (uv audit, workflow maintenance-deps-audit)."
+  refute_output --partial "[blocked]"
+  run cat "$STUB_LOG"
+  assert_output --partial "gh run list --workflow maintenance-deps-audit.yml --event schedule --limit 1"
+  refute_output --partial "uv audit"
+}
+
+@test "deps-audit with uv.lock and the deps-audit workflow but no gh defers to CI without calling gh" {
+  ci_audit_repo
+  run --separate-stderr env PATH="${BATS_TEST_TMPDIR}/bin:$(bare_path)" "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "Scanned in CI (uv audit, workflow maintenance-deps-audit)."
+  refute_output --partial "command not found"
+  refute_output --partial "[blocked]"
+  run cat "$STUB_LOG"
+  refute_output --partial "gh "
+  refute_output --partial "uv audit"
 }
 
 @test "jobs.md describes the outdated check as the scanner runs it" {

@@ -2,8 +2,8 @@
 # maintenance-scan.sh (#52): the --help text, the exit codes 0 (scan ran),
 # 2 (usage error), 3 (environment error) and 6 (a check blocked, #83, #96), and the
 # dead-exports and test-flakiness jobs against temp Git repos. Needs git only:
-# test-flakiness is a pure grep; dead-exports runs with Rscript absent (blocked) and its
-# Python __all__ check for real (python3), or with python3 absent (blocked).
+# test-flakiness is a pure grep; dead-exports runs with Rscript stubbed or absent (blocked)
+# and its Python __all__ check for real (python3), or with python3 absent (blocked).
 # deps-audit is in maintenance-scan-deps-audit.bats and maintenance-scan-dependabot.bats.
 # In a repo with no DESCRIPTION, pyproject.toml or requirements.txt only dead-exports
 # exits 3; test-flakiness and deps-audit's Renovate/Dependabot check still run.
@@ -180,6 +180,57 @@ python_fixture() {
   assert_output --partial "[blocked] R exports: tool missing - Rscript"
   assert_output --partial "Required evidence per removal"
   assert_stderr --partial "Blocked: 1 check(s)"
+}
+
+# #193 (mutant #100): the R exports check runs with Rscript in an R package, and only there.
+@test "dead-exports in an R package with Rscript runs the R exports check, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  stub Rscript
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_output --partial "R: exported objects with no reference outside R/ (CANDIDATES, not proof)"
+  refute_output --partial "[blocked]"
+  assert_output --partial "Required evidence per removal"
+  run cat "$STUB_LOG"
+  assert_output --partial "Rscript -e"
+}
+
+@test "dead-exports in a Python-only repo with Rscript on PATH does not run the R exports check" {
+  python_fixture
+  stub Rscript
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  refute_output --partial "R: exported objects"
+  assert_line "- dead_export  (src/fixture/__init__.py)"
+  [ ! -s "$STUB_LOG" ]
+}
+
+# #193 (mutants #110-#115): each of the six test-flakiness greps prints "none" when it
+# finds nothing, and no "none" when it finds something. Triggers are split as above.
+@test "test-flakiness prints none in each of the six sections when nothing matches" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir tests
+  printf 'x <- 1\n' >tests/test-plain.R
+  run --separate-stderr "$SCAN" test-flakiness
+  assert_success
+  run grep -cx none <<<"$output"
+  assert_output "6"
+}
+
+@test "test-flakiness prints no none when every section has a match" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir tests
+  {
+    printf '%s\n' 'Sys.ti''me()' 'run''if(1)' 'set.se''ed(1)' 'ht''tr::GET' 'mo''ck' 'Sys.sl''eep(1)'
+  } >tests/test-all.R
+  run --separate-stderr "$SCAN" test-flakiness
+  assert_success
+  assert_output --partial "Candidates: sleep / timing"
+  refute_line "none"
 }
 
 @test "SKILL.md, jobs.md and the plugin README describe exit 6 as the scanner does" {
