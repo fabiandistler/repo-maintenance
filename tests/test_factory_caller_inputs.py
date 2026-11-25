@@ -1,9 +1,10 @@
 """Checks the inputs that tie the software factory's callers to this repository (#153, #162).
 
 The PR review leaves maintenance PRs to maintenance-pr-review.yml, the implementer's check
-and setup run what maintenance-gate runs, Rework runs the implementer's checks and Fix
-watches exactly this repository's factory callers. What every caller must satisfy, its
-events, scopes, pin and secret, is guarded in tests/test_factory_callers.py.
+and setup run what maintenance-gate runs, the implementer names the queue that starts its
+waiting issues (#205), Rework runs the implementer's checks and Fix watches exactly this
+repository's factory callers. What every caller must satisfy, its events, scopes, pin and
+secret, is guarded in tests/test_factory_callers.py.
 
 Run: python3 -m unittest tests/test_factory_caller_inputs.py
 """
@@ -18,6 +19,7 @@ import unittest
 from pathlib import Path
 
 from tests.test_factory_callers import (
+    PIN,
     ROOT,
     WORKFLOWS,
     job_block,
@@ -164,6 +166,56 @@ class Implementer(unittest.TestCase):
         self.assertRegex(pin, r"^\d+\.\d+\.\d+$")
 
 
+class ImplementerQueue(unittest.TestCase):
+    # The factory implementer's claim keeps `ready-for-agent` on a blocked or
+    # at-capacity issue and comments that it waits in the queue. Only a queue caller
+    # starts it again: without one, #200 waited with nothing to start it (#205).
+    QUEUE = "implementer-queue.yml"
+
+    def setUp(self):
+        self.implementer = job_block(
+            github_job(read("implementer.yml"), "implement"), "with"
+        )
+
+    def queue_inputs(self) -> dict[str, str]:
+        return job_block(github_job(read(self.QUEUE), "start-next"), "with")
+
+    def test_the_factory_implementer_comes_with_the_queue_it_names(self):
+        called = [file for file, _, _ in PIN.findall(read("implementer.yml"))]
+        self.assertEqual(called, ["factory-implementer.yml"])
+        self.assertTrue(
+            (WORKFLOWS / self.QUEUE).is_file(),
+            f"implementer.yml calls the factory implementer, but {self.QUEUE} is missing",
+        )
+        # The follow-up job dispatches it after a run the queue started, which
+        # starts no workflow_run.
+        self.assertEqual(self.implementer.get("queue_workflow"), self.QUEUE)
+        queue = [file for file, _, _ in PIN.findall(read(self.QUEUE))]
+        self.assertEqual(queue, ["factory-implementer-queue.yml"])
+
+    def test_it_follows_and_dispatches_this_repositorys_implementer(self):
+        self.assertEqual(
+            workflow_run_sources(read(self.QUEUE)), [name(read("implementer.yml"))]
+        )
+        self.assertEqual(self.queue_inputs()["workflow_file"], "implementer.yml")
+
+    def test_runs_that_start_no_workflow_run_still_reach_the_fix_task(self):
+        # Neither a queue-dispatched implementer run nor a queue run the follow-up
+        # job dispatched starts workflow_run, so both dispatch fix-task.yml themselves.
+        self.assertEqual(name(read("fix-task.yml")), "fix-task")
+        self.assertEqual(self.implementer.get("fix_task_workflow"), "fix-task.yml")
+        self.assertEqual(self.queue_inputs()["fix_task_workflow"], "fix-task.yml")
+
+    def test_only_a_manual_run_is_dry_and_by_default(self):
+        # fix-task.yml's `inputs.dry_run != false` would make every scheduled,
+        # workflow_run and issues run here dry, so no waiting issue would start.
+        self.assertEqual(
+            self.queue_inputs()["dry_run"],
+            "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}",
+        )
+        self.assertRegex(read(self.QUEUE), r"(?m)^        default: true$")
+
+
 class Rework(unittest.TestCase):
     def setUp(self):
         self.workflow = read("rework.yml")
@@ -199,7 +251,13 @@ class Rework(unittest.TestCase):
 class FixTask(unittest.TestCase):
     # The caller paths agents scripts/factory_failure_policy.py WATCHED_WORKFLOWS names
     # and this repository has; triage-label.yml is not watched.
-    WATCHED = ("implementer.yml", "pr-review.yml", "issue-triage.yml", "rework.yml")
+    WATCHED = (
+        "implementer.yml",
+        "pr-review.yml",
+        "issue-triage.yml",
+        "rework.yml",
+        "implementer-queue.yml",
+    )
 
     def setUp(self):
         self.workflow = read("fix-task.yml")

@@ -1,4 +1,4 @@
-"""Guards the six callers of the software factory's reusable workflows (#153, #162).
+"""Guards the seven callers of the software factory's reusable workflows (#153, #162, #205).
 
 Each caller runs a workflow of fabiandistler/agents in this repository, four of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
@@ -81,6 +81,24 @@ CALLERS = {
         "implement",
         {"issues": ["labeled"], "workflow_dispatch": None},
         {"contents": "read", "actions": "write", "id-token": "write"},
+    ),
+    "implementer-queue.yml": Caller(
+        "factory-implementer-queue.yml",
+        "start-next",
+        {
+            "workflow_run": ["completed"],
+            "issues": ["closed"],
+            "schedule": None,
+            "workflow_dispatch": None,
+        },
+        {
+            "actions": "write",
+            "contents": "read",
+            "issues": "read",
+            "pull-requests": "read",
+        },
+        takes_secret=False,
+        dangerous_trigger="workflow_run",
     ),
     "rework.yml": Caller(
         "factory-rework.yml",

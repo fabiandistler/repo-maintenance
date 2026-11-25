@@ -14,8 +14,8 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 ### Software factory
 
-`triage-label.yml`, `issue-triage.yml`, `pr-review.yml`, `implementer.yml`, `rework.yml` and `fix-task.yml` in `.github/workflows/` call the factory in fabiandistler/agents.
-The six callers pin the same agents commit: bump them in one pull request, to a commit on agents `main`. `tests/test_factory_callers.py` enforces the shared pin.
-Adding `ready-for-agent` to an issue starts the implementer. The rules are in `docs/agents/triage-labels.md`.
+`triage-label.yml`, `issue-triage.yml`, `pr-review.yml`, `implementer.yml`, `implementer-queue.yml`, `rework.yml` and `fix-task.yml` in `.github/workflows/` call the factory in fabiandistler/agents.
+The seven callers pin the same agents commit: bump them in one pull request, to a commit on agents `main`. `tests/test_factory_callers.py` enforces the shared pin.
+Adding `ready-for-agent` to an issue starts the implementer; an issue that has to wait keeps the label, and `implementer-queue.yml` starts it later. The rules are in `docs/agents/triage-labels.md`.
 `pr-review.yml` skips `maintenance/` branches, which `maintenance-pr-review.yml` reviews.
 After a `concerns` or `block` review of an `agent/issue-<n>` PR, `rework.yml` fixes the findings; `fix-task.yml` files failed factory runs as `factory-failure` issues.

@@ -3,12 +3,14 @@
 # turns it into one ready-for-review PR on agent/issue-<n>. It pushes and
 # comments as the Claude GitHub App, never pushes to main, never merges and
 # never edits .github/workflows/. A change under plugins/repo-maintenance/ is
-# a product change for every target repo: read it before merging.
+# a product change for every target repo: read it before merging. An issue
+# the claim stops as blocked or at-capacity keeps the label and waits;
+# implementer-queue.yml starts it later through the manual trigger (#205).
 #
 # A thin caller: the trigger filter, the claim, the per-issue concurrency,
 # the timeout, the prompt and the report live in fabiandistler/agents. This
 # file sets this repository's inputs; rework.yml passes the same check, setup
-# and submodules. The pin is shared by the six factory callers (header of
+# and submodules. The pin is shared by the seven factory callers (header of
 # triage-label.yml). tests/test_factory_callers.py guards the pin,
 # tests/test_factory_caller_inputs.py the inputs.
 name: implementer
@@ -32,10 +34,11 @@ permissions: {}
 jobs:
   implement:
     # contents: read for the checkout, id-token: write for the App token
-    # exchange. actions: write is the cap for the model-free follow-up job,
-    # which dispatches the queue after a queue-started run (agents #863); the
-    # model job itself asks for actions: read (the claim's count of working
-    # runs). GitHub refuses to start the run if the cap is lower.
+    # exchange. The model job asks for actions: read (the claim's count of
+    # working runs). actions: write is the cap for the model-free follow-up
+    # job (agents #863), which runs only after a run the queue dispatched and
+    # dispatches the two workflows named below. GitHub refuses to start the
+    # run if the cap is lower.
     permissions:
       contents: read
       actions: write
@@ -60,5 +63,9 @@ jobs:
         prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
         uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
       submodules: true
+      # A run the queue dispatched starts no workflow_run, so the follow-up job
+      # starts the queue and, unless the run succeeded, the Fix task after it.
+      queue_workflow: implementer-queue.yml
+      fix_task_workflow: fix-task.yml
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

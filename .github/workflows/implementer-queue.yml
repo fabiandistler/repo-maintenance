@@ -1,0 +1,66 @@
+# implementer-queue - the software factory's implementer queue (#205, agents
+# #801 and ADR-0018): when an implementer run may have freed capacity, one
+# model-free run dispatches implementer.yml for the next open issue that waits
+# with `ready-for-agent`. The implementer's claim keeps that label on an issue
+# stopped as blocked or at-capacity and comments that it waits in the queue;
+# this file is what starts it again. GITHUB_TOKEN only, no secret.
+#
+# Triggers: an implementer run completed (unless its job was skipped); an
+# issue closed, which may be a blocker; an hourly schedule, a slow fallback
+# that GitHub starts late or skips (agents #864); a manual run, dry by
+# default. A run this queue dispatched starts no workflow_run, so the
+# implementer's follow-up job dispatches this file after it (agents #863). A
+# queue run started that way starts none either, so the called workflow's
+# report-failure job dispatches fix-task.yml when its starter fails (agents
+# #909); fix-task.yml watches every other run.
+#
+# A thin caller: the pick, the capacity gate and the one-at-a-time group live
+# in fabiandistler/agents. The pin is shared by the seven factory callers
+# (header of triage-label.yml); tests/test_factory_callers.py guards it and
+# tests/test_factory_caller_inputs.py that implementer.yml names this file.
+# workflow_run and schedule fire only from this file on the default branch.
+name: implementer-queue
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] model-free; it reads no payload of the run, only the API, and checks out no code of it
+    workflows: [implementer]
+    types: [completed]
+  issues:
+    types: [closed]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        # A manual run picks only unless this is set to false.
+        description: Print the pick and dispatch nothing
+        required: false
+        type: boolean
+        default: true
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  start-next:
+    # A run whose implement job was skipped (any other label) frees nothing.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion != 'skipped'
+    # The called starter's scopes: actions: write to read the implementer's
+    # runs and dispatch it, the rest to read the waiting issues, their pull
+    # requests and branches. Its report-failure job asks for actions: write.
+    permissions:
+      actions: write
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@f5c2f16cd92efc1d019bbbf5c2baf37f1e86ba15 # agents main, 2026-11-25
+    with:
+      workflow_file: implementer.yml
+      # Where report-failure files a failed starter of a queue run that the
+      # follow-up job dispatched; workflow_run never sees that run.
+      fix_task_workflow: fix-task.yml
+      # Only a manual run can be dry. Every other event, and the follow-up
+      # job's dispatch with false, picks and dispatches.
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
