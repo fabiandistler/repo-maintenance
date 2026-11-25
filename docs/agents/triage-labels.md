@@ -12,7 +12,7 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-`.github/workflows/triage-label.yml` adds `needs-triage` to every new issue that opens without a state label. It is a thin caller of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) (#153), like the two workflows below; their behavior is documented there, in [`docs/agents/triage-labels.md`](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md).
+`.github/workflows/triage-label.yml` adds `needs-triage` to every new issue that opens without a state label. It is a thin caller of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) (#153), like the workflows below; their behavior is documented there, starting from [`docs/agents/triage-labels.md`](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md).
 
 ## Automated triage
 
@@ -20,6 +20,8 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 
 Unlike in agents, a reporter's reply to a `needs-info` issue is not re-triaged until a person re-adds `needs-triage`: the caller has no `issue_comment` trigger (see the comment in `issue-triage.yml`).
 
-## Implementer claim
+## Implementer claim and queue
 
-Adding `ready-for-agent` to an open issue starts `.github/workflows/implementer.yml`. Its first write claims branch `agent/issue-<n>`; a ticket with an open blocker, without a contract by a person with write access, or arriving while another implementer run works loses `ready-for-agent` and gets a comment saying why. A run whose checks stay red, or that finds a branch with commits and no PR, sets `ready-for-human`; a contract it cannot read gets `needs-info`. Details: [Implementer claim](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md#implementer-claim).
+Adding `ready-for-agent` to an open issue starts `.github/workflows/implementer.yml`. Its first write claims branch `agent/issue-<n>`. A ticket without a contract by a person with write access loses `ready-for-agent`; one with an open blocker, or arriving while another implementer run works, keeps the label and waits. Each gets a comment saying why. A run whose checks stay red, or that finds a branch with commits and no PR, sets `ready-for-human`; a contract it cannot read gets `needs-info`. Details: [Implementer claim](https://github.com/fabiandistler/agents/blob/main/docs/agents/implementer-queue.md#implementer-claim).
+
+`.github/workflows/implementer-queue.yml` starts the waiting issues, lowest number first, each once no implementer run works and its blockers are closed as completed. It runs after an implementer run completes, when an issue closes, hourly, and by hand (a dry run unless its `dry_run` box is cleared). The hourly run is a slow fallback: GitHub starts scheduled runs late or skips them. Re-adding the label to an issue that still carries it starts nothing; to take an issue out of the queue, remove `ready-for-agent`. Details: [Implementer queue](https://github.com/fabiandistler/agents/blob/main/docs/agents/implementer-queue.md#implementer-queue).
