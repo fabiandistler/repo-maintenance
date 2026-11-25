@@ -1,0 +1,264 @@
+"""Breaks the gates on purpose and asserts that their guard notices (#200).
+
+Each mutation is a `(file, old, new)` replacement from the hand run in #170 (G..) or for
+this repo's own gate (O..). It is applied to a temporary copy of the gate files and of
+their guards (tests/test_gate_template.py, tests/test_gate_shape.py), the copied guards
+run against it, and at least one of their tests must fail. An `old` that no longer
+occurs exactly once fails here instead of being skipped: rewrite the mutation together
+with the gate. No `old` holds an action ref or the zizmor version, so a pin bump never
+breaks this file.
+
+Run: python3 -m unittest tests/test_gate_mutations.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+# The guards the mutations must turn red.
+GUARDS = ["tests/test_gate_template.py", "tests/test_gate_shape.py"]
+CI = "plugins/repo-maintenance/assets/ci"
+GATE = f"{CI}/github-maintenance-gate.yml"
+DEPS = f"{CI}/github-deps-audit.yml"
+EOL = f"{CI}/github-python-eol.yml"
+NEW_DEPS = f"{CI}/github-new-deps.yml"
+AZURE = f"{CI}/azure-maintenance-gate.yml"
+OWN = ".github/workflows/maintenance-gate.yml"
+# What the guard reads.
+FILES = [
+    *GUARDS,
+    "plugins/repo-maintenance/skills/maintenance-run/SKILL.md",
+    GATE,
+    DEPS,
+    EOL,
+    NEW_DEPS,
+    AZURE,
+    OWN,
+]
+
+UNICODE = "python3 scripts/maintenance-instruction-unicode.py"
+BLOCKING_AUDIT = "run: uv audit --locked --preview-features audit-command\n"
+
+MUTATIONS: dict[str, tuple[str, str, str]] = {
+    # Red before #200 already.
+    "G07 setup-uv SHA -> tag": (
+        GATE,
+        "uses: astral-sh/setup-uv@",
+        "uses: astral-sh/setup-uv@v10.4.0 #",
+    ),
+    "G08 zizmor: drop version": (GATE, "          version: ", "          # version: "),
+    "G13 drop job instruction-unicode": (
+        GATE,
+        "  instruction-unicode:\n",
+        "  instruction-unicode-off:\n",
+    ),
+    "G18 report step: || true": (DEPS, '|| [ "$?" -eq 1 ]', "|| true"),
+    # Survivors of #170.
+    "G01 disable job secrets": (
+        GATE,
+        "  secrets:\n    runs-on",
+        "  secrets-off:\n    if: false\n    runs-on",
+    ),
+    "G01b secrets: if: false": (
+        GATE,
+        "  secrets:\n    runs-on",
+        "  secrets:\n    if: false\n    runs-on",
+    ),
+    "G03 drop pull_request": (GATE, "on:\n  pull_request:\n  push:", "on:\n  push:"),
+    "G04 push branches -> release": (
+        GATE,
+        "    branches: [main, master]",
+        "    branches: [release]",
+    ),
+    "G09 zizmor continue-on-error": (
+        GATE,
+        "      - name: zizmor\n",
+        "      - name: zizmor\n        continue-on-error: true\n",
+    ),
+    "G10 zizmor min-severity high": (
+        GATE,
+        "min-severity: medium",
+        "min-severity: high",
+    ),
+    "G11 gitleaks continue-on-error": (
+        GATE,
+        "      - name: gitleaks\n",
+        "      - name: gitleaks\n        continue-on-error: true\n",
+    ),
+    "G12 unicode: || true": (GATE, f"run: {UNICODE}", f"run: {UNICODE} || true"),
+    "G14 ruff: || true": (
+        GATE,
+        "run: uvx ruff check .",
+        "run: uvx ruff check . || true",
+    ),
+    "G15 bandit -> echo": (GATE, "run: uvx bandit -r . -q", "run: echo bandit"),
+    "G16 r-lint quit(status = 0)": (GATE, "quit(status = 1)", "quit(status = 0)"),
+    "G17 security-events: write": (
+        GATE,
+        "      actions: read # private repos only\n",
+        "      actions: read # private repos only\n      security-events: write\n",
+    ),
+    "G19 deps-audit blocking: || true": (
+        DEPS,
+        BLOCKING_AUDIT,
+        BLOCKING_AUDIT.replace("\n", " || true\n"),
+    ),
+    "G20 deps-audit blocking: drop --locked": (
+        DEPS,
+        BLOCKING_AUDIT,
+        BLOCKING_AUDIT.replace("--locked ", ""),
+    ),
+    "G21 deps-audit paths -> README.md": (
+        DEPS,
+        'paths: ["uv.lock", "pyproject.toml"]',
+        'paths: ["README.md"]',
+    ),
+    "G22 deps-audit contents: write": (
+        DEPS,
+        "permissions:\n  contents: read",
+        "permissions:\n  contents: write",
+    ),
+    "G24 python-eol --mode report": (EOL, "--mode block", "--mode report"),
+    "G25 python-eol drop pull_request": (
+        EOL,
+        'on:\n  pull_request:\n    paths: ["pyproject.toml", ".python-version"]\n',
+        "on:\n",
+    ),
+    "G27 Azure gitleaks --exit-code 0": (AZURE, "--exit-code 1", "--exit-code 0"),
+    "G28 Azure lintr quit(status = 0)": (AZURE, "quit(status = 1)", "quit(status = 0)"),
+    "G29 Azure ruff + bandit: drop set -e": (
+        AZURE,
+        "      set -e\n      if [ -f pyproject.toml ]",
+        "      if [ -f pyproject.toml ]",
+    ),
+    "G30 Azure pr branches -> release": (
+        AZURE,
+        "pr:\n  branches:\n    include: [main, master]",
+        "pr:\n  branches:\n    include: [release]",
+    ),
+    "G31 Azure unicode: || true": (
+        AZURE,
+        f"- script: {UNICODE}",
+        f"- script: {UNICODE} || true",
+    ),
+    # Beyond #170.
+    "Azure gitleaks continueOnError": (
+        AZURE,
+        '    displayName: "gitleaks (Secrets)"',
+        '    displayName: "gitleaks (Secrets)"\n    continueOnError: true',
+    ),
+    "Azure lintr condition: false": (
+        AZURE,
+        '    displayName: "lintr (R)"',
+        '    displayName: "lintr (R)"\n    condition: false',
+    ),
+    "python-eol blocking step: if: false": (
+        EOL,
+        "        if: github.event_name == 'pull_request'\n",
+        "        if: false\n",
+    ),
+    "new-deps job write-all": (
+        NEW_DEPS,
+        "permissions:\n  contents: read",
+        "permissions: write-all",
+    ),
+    # This repo's own gate.
+    "O01 disable job secrets": (
+        OWN,
+        "  secrets:\n    runs-on",
+        "  secrets:\n    if: false\n    runs-on",
+    ),
+    "O02 gitleaks continue-on-error": (
+        OWN,
+        "      - name: gitleaks\n",
+        "      - name: gitleaks\n        continue-on-error: true\n",
+    ),
+    "O03 unicode: || true": (
+        OWN,
+        "--include docs/agents/target-repo-maintenance-routine.md\n",
+        "--include docs/agents/target-repo-maintenance-routine.md || true\n",
+    ),
+    "O04 drop pull_request": (OWN, "on:\n  pull_request:\n  push:", "on:\n  push:"),
+    "O05 push branches -> release": (
+        OWN,
+        "    branches: [main]",
+        "    branches: [release]",
+    ),
+    "O06 baseline: || true": (
+        OWN,
+        "run: scripts/maintenance-baseline.sh",
+        "run: scripts/maintenance-baseline.sh || true",
+    ),
+    "O07 drop job hooks": (OWN, "  hooks:\n", "  hooks-off:\n"),
+    "O08 secrets pull-requests: write": (
+        OWN,
+        "      pull-requests: read\n",
+        "      pull-requests: write\n",
+    ),
+    "O09 prek: || true": (
+        OWN,
+        "--show-diff-on-failure",
+        "--show-diff-on-failure || true",
+    ),
+}
+
+
+def run_guard(root: Path, name: str) -> unittest.TestResult:
+    """Loads the guards copied under ROOT (their ROOT is then the copy) and runs them."""
+    result = unittest.TestResult()
+    for n, guard in enumerate(GUARDS):
+        spec = importlib.util.spec_from_file_location(
+            f"_gate_guard_{name}_{n}", root / guard
+        )
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # dataclasses look their module up there
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            del sys.modules[spec.name]
+        unittest.defaultTestLoader.loadTestsFromModule(module).run(result)
+    return result
+
+
+class GateMutations(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        for path in FILES:
+            (self.tmp / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, self.tmp / path)
+
+    def test_the_unmutated_copy_is_green(self):
+        result = run_guard(self.tmp, "clean")
+        self.assertTrue(result.testsRun)
+        self.assertEqual(result.failures + result.errors, [])
+
+    def test_every_mutation_turns_the_guard_red(self):
+        for i, (label, (path, old, new)) in enumerate(MUTATIONS.items()):
+            with self.subTest(mutation=label):
+                original = (ROOT / path).read_text(encoding="utf-8")
+                self.assertEqual(
+                    original.count(old),
+                    1,
+                    f"{label}: {old!r} must occur once in {path}",
+                )
+                target = self.tmp / path
+                target.write_text(original.replace(old, new), encoding="utf-8")
+                try:
+                    result = run_guard(self.tmp, str(i))
+                finally:
+                    target.write_text(original, encoding="utf-8")
+                self.assertTrue(
+                    result.failures or result.errors, f"{label} survives the guard"
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

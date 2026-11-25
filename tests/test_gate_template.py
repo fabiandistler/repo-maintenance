@@ -13,6 +13,9 @@ an empty SARIF reads as "no findings".
 instruction-unicode (#127): both maintenance gates run the shipped script, so the character
 set lives in that script only, and the GitHub job adds no third-party action.
 
+What makes a gate block (its jobs, triggers, scopes and blocking steps) is pinned in
+tests/test_gate_shape.py (#200).
+
 Run: python3 -m unittest tests/test_gate_template.py
 """
 
