@@ -263,9 +263,11 @@ GITHUB_GATES = [
     ),
 ]
 
-# A command that cannot fail: `|| true`, `|| :`, `|| exit 0`, `set +e`, `; true`.
+# A command that cannot fail: `|| true`, `|| :`, `|| exit 0`, `|| (exit 0)`, `|| echo`,
+# `set +e`, `; true`. Best effort: other forms (`|| /bin/true`, `! cmd`) are not matched,
+# so the line-by-line step tables stay the authoritative check for the blocking steps.
 SWALLOWED = re.compile(
-    r"\|\|\s*(?:true\b|:(?=\s|$|[;)])|exit\s+0\b)|\bset\s+\+e\b|;\s*(?:true|exit\s+0)\s*$"
+    r"\|\|\s*(?:true\b|:(?=\s|$|[;)])|exit\s+0\b|\(\s*exit\s+0\s*\)|echo\b)|\bset\s+\+e\b|;\s*(?:true|exit\s+0)\s*$"
 )
 RANK = {"none": 0, "read": 1, "write": 2}
 
