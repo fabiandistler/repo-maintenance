@@ -238,7 +238,13 @@ class GateMutations(unittest.TestCase):
     def test_the_unmutated_copy_is_green(self):
         result = run_guard(self.tmp, "clean")
         self.assertTrue(result.testsRun)
-        self.assertEqual(result.failures + result.errors, [])
+        # A guard that starts reading a file missing from FILES errors here:
+        # extend FILES together with the guards.
+        self.assertEqual(
+            result.failures + result.errors,
+            [],
+            "the unmutated copy must pass; if a guard reads a new file, add it to FILES",
+        )
 
     def test_every_mutation_turns_the_guard_red(self):
         for i, (label, (path, old, new)) in enumerate(MUTATIONS.items()):
