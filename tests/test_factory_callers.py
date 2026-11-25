@@ -90,6 +90,7 @@ CALLERS = {
             "issues": ["closed"],
             "schedule": None,
             "workflow_dispatch": None,
+            "push": None,
         },
         {
             "actions": "write",

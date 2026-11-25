@@ -8,11 +8,13 @@
 # Triggers: an implementer run completed (unless its job was skipped); an
 # issue closed, which may be a blocker; an hourly schedule, a slow fallback
 # that GitHub starts late or skips (agents #864); a manual run, dry by
-# default. A run this queue dispatched starts no workflow_run, so the
-# implementer's follow-up job dispatches this file after it (agents #863). A
-# queue run started that way starts none either, so the called workflow's
-# report-failure job dispatches fix-task.yml when its starter fails (agents
-# #909); fix-task.yml watches every other run.
+# default; a push to main that changes this file, so its merge or a pin bump
+# starts the queue once, even when the merge closes no issue (agents #961).
+# A run this queue dispatched starts no workflow_run, so the implementer's
+# follow-up job dispatches this file after it (agents #863). A queue run
+# started that way starts none either, so the called workflow's report-failure
+# job dispatches fix-task.yml when its starter fails (agents #909);
+# fix-task.yml watches every other run.
 #
 # A thin caller: the pick, the capacity gate and the one-at-a-time group live
 # in fabiandistler/agents. The pin is shared by the seven factory callers
@@ -29,6 +31,9 @@ on:
     types: [closed]
   schedule:
     - cron: "17 * * * *"
+  push:
+    branches: [main]
+    paths: [.github/workflows/implementer-queue.yml]
   workflow_dispatch:
     inputs:
       dry_run:
