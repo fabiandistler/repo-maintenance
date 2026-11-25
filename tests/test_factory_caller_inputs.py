@@ -28,7 +28,7 @@ from tests.test_factory_callers import (
     workflow_run_sources,
 )
 from tests.test_gate_template import github_job
-from tests.test_review_workflow import run_script, unicode_gate_scans
+from tests.test_review_workflow import run_script, top_level, unicode_gate_scans
 
 BASELINE = ROOT / "scripts/maintenance-baseline.sh"
 
@@ -214,6 +214,22 @@ class ImplementerQueue(unittest.TestCase):
             "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}",
         )
         self.assertRegex(read(self.QUEUE), r"(?m)^        default: true$")
+
+    def test_its_merge_or_change_starts_it_once(self):
+        # A merge that closes no issue starts no `issues: closed` run, and GitHub
+        # may drop the schedule slot, so waiting issues stayed parked (agents #961).
+        # A push to main that touches only this file starts it, and dispatches:
+        # the dry_run expression is false for push, and start-next skips only a
+        # skipped workflow_run.
+        (push,) = re.findall(
+            r"(?m)^  push:\n((?:    .*\n)*)", top_level(read(self.QUEUE), "on")
+        )
+        self.assertEqual(
+            re.findall(r"(?m)^    (\w+): \[(.*)\]$", push),
+            [("branches", "main"), ("paths", f".github/workflows/{self.QUEUE}")],
+        )
+        guard = github_job(read(self.QUEUE), "start-next")
+        self.assertIn("github.event_name != 'workflow_run' ||", guard)
 
 
 class Rework(unittest.TestCase):
