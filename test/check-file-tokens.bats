@@ -110,6 +110,49 @@ write_bytes() {
   assert_failure
 }
 
+@test "--help documents --report" {
+  run "$CHECK" --help
+  assert_success
+  assert_output --partial "--report FILE..."
+}
+
+# --report: files over PART_TOKENS (4000 tokens, 16000 bytes) are listed with
+# their token count, it never blocks.
+@test "--report lists a 4001-token file with its token count, exit 0" {
+  write_bytes notes.md 16001
+  run --separate-stderr "$CHECK" --report notes.md
+  assert_success
+  assert_output "notes.md: 4001 tokens"
+  assert_stderr ""
+}
+
+@test "--report does not list a 4000-token file, exit 0" {
+  write_bytes notes.md 16000
+  run "$CHECK" --report notes.md
+  assert_success
+  assert_output ""
+}
+
+@test "--report skips a linguist-generated file, exit 0" {
+  write_bytes snapshots/case.txt 16001
+  printf 'snapshots/** linguist-generated\n' >.gitattributes
+  run "$CHECK" --report snapshots/case.txt
+  assert_success
+  assert_output ""
+}
+
+@test "--report lists files over the hard limit too, one per line, exit 0" {
+  write_bytes small.md 100
+  write_bytes big.md 30000
+  write_bytes near.md 19000
+  run --separate-stderr "$CHECK" --report small.md big.md near.md
+  assert_success
+  assert_equal "${#lines[@]}" 2
+  assert_line --index 0 "big.md: 7500 tokens"
+  assert_line --index 1 "near.md: 4750 tokens"
+  assert_stderr ""
+}
+
 # setup-hooks.sh ships the hook to every project type: fragment in the
 # config, script copied and staged, .Rbuildignore entry in R packages.
 @test "setup-hooks.sh: config carries the hook, script copied and staged" {
