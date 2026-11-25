@@ -9,7 +9,8 @@
 # the timeout, the prompt and the report live in fabiandistler/agents. This
 # file sets this repository's inputs; rework.yml passes the same check, setup
 # and submodules. The pin is shared by the six factory callers (header of
-# triage-label.yml). tests/test_factory_callers.py guards both.
+# triage-label.yml). tests/test_factory_callers.py guards the pin,
+# tests/test_factory_caller_inputs.py the inputs.
 name: implementer
 # The agents claim script and its Fix and Retro tasks find a run by this
 # title; a called workflow cannot set it, so it stays here.

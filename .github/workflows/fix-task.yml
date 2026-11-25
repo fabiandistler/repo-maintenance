@@ -13,8 +13,9 @@
 #
 # A thin caller: the filter, the per-workflow queue and the filing live in
 # fabiandistler/agents. The pin is shared by the six factory callers (header
-# of triage-label.yml); tests/test_factory_callers.py guards it and the watch
-# list. workflow_run fires only from this file on the default branch.
+# of triage-label.yml); tests/test_factory_callers.py guards it and
+# tests/test_factory_caller_inputs.py the watch list. workflow_run fires only
+# from this file on the default branch.
 name: fix-task
 
 on:
