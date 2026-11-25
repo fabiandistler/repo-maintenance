@@ -22,4 +22,4 @@ jobs:
   label:
     permissions:
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-triage-label.yml@8afe860f3208f27dbf1ba07978169e43b9708b34 # agents main, 2026-11-19
+    uses: fabiandistler/agents/.github/workflows/factory-triage-label.yml@f5c2f16cd92efc1d019bbbf5c2baf37f1e86ba15 # agents main, 2026-11-25
