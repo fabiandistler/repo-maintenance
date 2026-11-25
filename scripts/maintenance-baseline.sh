@@ -119,7 +119,7 @@ check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/mainte
 check "zizmor $ZIZMOR" uvx "${COOLDOWN_EXEMPT[@]}" "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml .github/workflows/ .github/dependabot.yml
 check "actionlint" uvx "${COOLDOWN_EXEMPT[@]}" --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml .github/workflows/*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_instruction_unicode.py tests/test_review_workflow.py tests/test_factory_callers.py tests/test_assets_*.py tests/test_runs_*.py
+check "unittest" python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_template.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_instruction_unicode.py tests/test_review_workflow.py tests/test_factory_*.py tests/test_assets_*.py tests/test_runs_*.py
 check "bats" uv run --no-project "${COOLDOWN_EXEMPT[@]}" --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"
