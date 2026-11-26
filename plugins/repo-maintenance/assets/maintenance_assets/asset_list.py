@@ -1,11 +1,14 @@
 """What the plugin ships: each asset's source in the plugin, its target path in the repo,
-and the repo facts it applies to (CI system and marker files at the repo root)."""
+and the repo facts it applies to (CI system, marker files at the repo root, and the hooks
+its .pre-commit-config.yaml runs)."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from maintenance_assets.hook_fragments import configured_hooks
 
 # assets/maintenance_assets/asset_list.py -> the plugin root
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -20,6 +23,10 @@ class Repo:
     def has(self, *markers: str) -> bool:
         """True if any of the marker files exists at the repo root."""
         return any((self.root / marker).is_file() for marker in markers)
+
+    def runs_hook(self, hook_id: str) -> bool:
+        """True if the repo's .pre-commit-config.yaml has a hook stanza with this id."""
+        return any(key[1] == hook_id for key in configured_hooks(self.root))
 
 
 @dataclass(frozen=True)
@@ -72,6 +79,14 @@ ASSETS = (
         "assets/maintenance-instruction-unicode.py",
         "scripts/maintenance-instruction-unicode.py",
         lambda r: r.ci in ("github", "azure"),
+    ),
+    # setup-hooks.sh writes it with the hook config; tracked here so a plugin change
+    # reaches the copy (#211). Keyed to the hook, not to the file: a repo whose config
+    # does not run the hook never reads `absent`, and `copy` never adds the file there.
+    Asset(
+        "skills/prek-hooks/references/check-file-tokens.sh",
+        "scripts/hooks/check-file-tokens.sh",
+        lambda r: r.runs_hook("check-file-tokens"),
     ),
     Asset(
         "assets/ci/github-maintenance-gate.yml",

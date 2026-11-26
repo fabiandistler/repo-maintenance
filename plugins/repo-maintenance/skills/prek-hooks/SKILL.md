@@ -56,7 +56,7 @@ All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks
 | Bats on pre-push, not on commit | the suite can take seconds to minutes; commits stay fast |
 | Bats pins as `# bats-submodule:` lines in the fragment | the fragment stays the single source: setup-hooks.sh reads the lines, the generated config keeps them as comments |
 | File limit of 5000 tokens (bytes / 4) on staged text files, every project type | an agent reads a whole file into its context; bytes / 4 needs no tokenizer and no network. The failure message carries the split steps, so the agent that hit it can act on it |
-| Token hook as a copied `repo: local` script, not a remote hook repo | works offline and needs no release tags in this plugin repo; the copy is plugin-owned and refreshed by every `--force` run |
+| Token hook as a copied `repo: local` script, not a remote hook repo | works offline and needs no release tags in this plugin repo; the copy is plugin-owned: refreshed by every `--force` run, and between runs by the maintenance-run asset-drift job, which locks it and updates an unchanged copy. That job also reports fragment hooks the config lacks or changed, and never writes the config |
 | Skipping files by name, banner and `.gitattributes`, not by an exclude list in the config | lockfiles, minified bundles, generator banners (`@generated`, `DO NOT EDIT`) and `linguist-generated`/`linguist-vendored` cover generated code in every ecosystem; the script is the one place that knows them |
 | gitleaks for every project type, `language: golang` hook | the commit hook is the last point before a secret lands in history; `gitleaks-system` needs a binary on every machine, `gitleaks-docker` needs Docker |
 

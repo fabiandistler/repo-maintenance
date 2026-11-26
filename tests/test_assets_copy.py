@@ -45,7 +45,9 @@ class AssetList(unittest.TestCase):
             )
         }
         self.assertEqual(shipped - listed - not_copied, set())
-        self.assertEqual(listed - shipped, set())
+        # A source may live outside assets/, such as the prek-hooks token script (#211).
+        missing = {source for source in listed if not (PLUGIN / source).is_file()}
+        self.assertEqual(missing, set())
 
     def test_targets_are_unique(self):
         targets = [a.target for a in (asset_list.CATALOG, *asset_list.ASSETS)]
