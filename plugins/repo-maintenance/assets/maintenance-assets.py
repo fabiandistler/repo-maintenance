@@ -12,7 +12,8 @@ belong to the target repo and its Dependabot.
 
   copy         bootstrap: copy the applicable assets the repo is missing, and lock them
   check        job asset-drift, read-only: each copy against its lock row and the installed
-               plugin, and the catalog's job table against the template's
+               plugin, the catalog's job table against the template's, and the hook
+               config's stanzas against the prek-hooks fragments it was built from
   update       job asset-drift: replace outdated copies, lock unlocked ones
   append-jobs  job asset-drift: append template jobs missing from MAINTENANCE.md
 
@@ -23,6 +24,8 @@ cannot be told apart from one; both are only reported. A difference in pins only
 difference. Nothing overwrites an existing file except `update` on an outdated copy; for a
 workflow it takes the content from the plugin and keeps the repo's pin of every action the
 repo already uses, and a workflow that pins one action to two refs is only reported.
+No verb writes .pre-commit-config.yaml: a fragment hook it lacks or defines differently is
+only reported (maintenance_assets/hook_fragments.py).
 
 A symlink at a target is skipped as "not a copy", and no write goes through a symlinked
 directory: if a directory between the repo root and a file to write is a symlink, the verb
@@ -57,6 +60,7 @@ from maintenance_assets.asset_list import (
 )
 from maintenance_assets.catalog import append_jobs, catalog_drift, read_catalog
 from maintenance_assets.errors import Refused, RepoProblem
+from maintenance_assets.hook_fragments import hook_drift
 from maintenance_assets.lock import (
     LOCK,
     PLUGIN_SHA,
@@ -250,10 +254,15 @@ def check_report(repo: Repo) -> list[str]:
     lines += catalog or [
         f"catalog   {CATALOG.target} states the template's jobs as the template does"
     ]
+    hooks = hook_drift(repo.root, PLUGIN_ROOT)
+    lines += hooks
     appendable = sum(finding.startswith("missing-job") for finding in catalog)
     to_apply = sum(state in SAFE for state, _, _ in drift) + appendable
     to_report = (
-        sum(state in REPORTED for state, _, _ in drift) + len(catalog) - appendable
+        sum(state in REPORTED for state, _, _ in drift)
+        + len(catalog)
+        - appendable
+        + len(hooks)
     )
     lines.append(
         f"summary   {to_apply} for `update` or `append-jobs`, {to_report} to report"

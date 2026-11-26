@@ -260,7 +260,9 @@ duplicate - name the difference in the report instead.
 
 The bootstrap copies plugin assets into the repo (scanner, helpers, CI gates) and records
 each copy in `maintenance/assets.lock`: path, source, plugin commit, SHA-256 of the copy as
-written. A plugin update changes none of these copies. Not a CI gate: the reference is the
+written. A plugin update changes none of these copies. Where `.pre-commit-config.yaml` runs the
+token hook, `scripts/hooks/check-file-tokens.sh` is an asset too; setup-hooks.sh writes it,
+so `update` gives it its first row. Not a CI gate: the reference is the
 installed plugin, which CI does not have.
 
 **Action pins belong to the repo.** For the workflows from `assets/ci/` the hash is
@@ -293,6 +295,10 @@ One line per asset, by state:
   longer ships. Report.
 - `current` and `symlink` need nothing.
 
+Then the hook config against each prek-hooks fragment it runs a hook of (same `repo:`):
+`missing-hook` (a fragment hook the config lacks) and `changed-hook` (a stanza differing in
+a key other than `rev:`; line-based, so reformatting counts).
+
 Then the catalog against the template: `missing-job` (a template job this `MAINTENANCE.md`
 lacks), `changed-job` (scanner, output or cooldown differ) and `changed-question`. A job the
 repo retired (cooldown `off`) is none of these: its row stays, so it is not missing, and its
@@ -319,8 +325,8 @@ re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
 **Report** everything else in `maintenance/reports/<date>-asset-drift.md`: per `adapted` or
 `unknown` copy the `diff -u` of the copy against `${CLAUDE_PLUGIN_ROOT}/<source>`, and a
 recommendation - keep the adaptation (then say what the plugin should learn from it), or
-take the plugin's version by hand in a normal PR. `changed-job` and `changed-question` are
-reported the same way; the local catalog wins until someone decides otherwise.
+take the plugin's version by hand in a normal PR. `missing-hook`, `changed-hook`,
+`changed-job` and `changed-question` are reported the same way; the local catalog wins until someone decides otherwise.
 
 **Gate-weakening hunks.** In an `adapted` or `unknown` copy of a workflow from `assets/ci/`,
 read every hunk for a change that stops a blocking step from failing the job, or stops the
@@ -345,9 +351,9 @@ an `|| true` on a remaining blocking step is not. A step the plugin marks `(repo
 blocks there and is no gate to weaken. The output stays the report: this job never
 overwrites the copy, not even for these hunks.
 
-**Do not:** overwrite an `adapted` or `unknown` copy, edit the lock by hand, or touch the
-files the prek-hooks skill owns (`.pre-commit-config.yaml`, `scripts/hooks/`, `test/bats/`);
-a hook config drifts through `prek update`, not through this job.
+**Do not:** overwrite an `adapted` or `unknown` copy, edit the lock by hand, or edit
+`.pre-commit-config.yaml` or `test/bats/`; of the prek-hooks files, `update` takes only
+`scripts/hooks/check-file-tokens.sh`.
 
 **Known limit (v1):** the lock knows only the hash of the copy it wrote, not the plugin's
 history. A copy from before the lock therefore reads as `unknown` unless it equals the
