@@ -392,7 +392,7 @@ class JobTail(WorkflowCase):
         self.assert_failed_run(*self.run_tail("failure", ""))
 
     def test_a_result_without_a_verdict_counts_as_a_failed_run(self):
-        for result in ("", "{}", '{"verdict": "MAYBE"}', "not json"):
+        for result in ("", " \n", "{}", '{"verdict": "MAYBE"}', "not json"):
             with self.subTest(result=result):
                 self.assert_failed_run(*self.run_tail("success", result))
 
