@@ -98,8 +98,10 @@ jobs:
           OUTCOME: ${{ steps.review.outcome }}
           RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
+          # The empty check is the guard, not jq's exit status: jq 1.6 exits 0 on empty input (#214).
           if [ "$OUTCOME" != success ] ||
-            ! verdict=$(jq -er '.verdict | select(. == "PASS" or . == "FAIL")' <<<"$RESULT"); then
+            ! verdict=$(jq -er '.verdict | select(. == "PASS" or . == "FAIL")' <<<"$RESULT") ||
+            [ -z "$verdict" ]; then
             echo "No verdict: the review step ended with outcome '$OUTCOME' or returned no PASS or FAIL."
             exit 1
           fi
