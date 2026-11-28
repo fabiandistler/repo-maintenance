@@ -52,7 +52,7 @@ CALLERS = {
     "issue-triage.yml": Caller(
         "factory-issue-triage.yml",
         "triage",
-        {"issues": ["opened", "labeled"], "workflow_dispatch": None},
+        {"issues": ["labeled"], "workflow_dispatch": None},
         {"contents": "read", "issues": "write"},
     ),
     "pr-review.yml": Caller(

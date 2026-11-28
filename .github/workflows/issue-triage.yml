@@ -10,13 +10,20 @@
 # (header of triage-label.yml). tests/test_factory_callers.py guards it.
 name: issue-triage
 
+# No `opened` trigger: the factory workflow filters issues by sender type, not by
+# author, so on a public repository any stranger's new issue would hand
+# attacker-written text to a model that holds CLAUDE_CODE_OAUTH_TOKEN. Triage
+# starts only when a person adds `needs-triage` (a label needs triage rights) or
+# runs it by hand. The `Bot` filter in the factory job keeps the label that
+# triage-label.yml sets automatically from starting a run.
+#
 # No issue_comment trigger, unlike the agents runbook's template (decided
 # 2026-11-14): zizmor reports it as dangerous-triggers, and the one ignore kept
 # is the PR review's. So a reporter's reply to a `needs-info` issue is not
 # re-triaged until a person adds `needs-triage` again.
 on:
   issues:
-    types: [opened, labeled]
+    types: [labeled]
   workflow_dispatch:
     inputs:
       issue:
