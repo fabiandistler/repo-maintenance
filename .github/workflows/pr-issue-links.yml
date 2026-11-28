@@ -1,0 +1,27 @@
+# pr-issue-links - every PR body names its issue with a closing keyword that
+# GitHub resolves, or says `No issue: <reason>` (agents docs/agents/ rule
+# "A PR body names its issue"). A thin caller of the software factory's
+# reusable workflow (agents ADR-0018): the check lives in fabiandistler/agents.
+# Model-free, read-only, no secret. The pin is shared by the ten factory
+# callers (header of triage-label.yml); tests/test_factory_callers.py guards it.
+name: pr-issue-links
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  issue-links:
+    # Dependabot and maintenance PRs carry no issue: their bodies are written by
+    # a tool, and the check would fail each one for a line no person owns.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !startsWith(github.head_ref, 'maintenance/')
+    # The called job reads the pull request through the API.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: fabiandistler/agents/.github/workflows/factory-pr-issue-links.yml@8d6da98ee4b2984098cbcd37fe162ab3a061856f # agents main, 2026-11-28

@@ -10,7 +10,7 @@
 #
 # A thin caller: the jobs, their credentials and the security model live in
 # fabiandistler/agents; the run never checks out or executes the PR head. The
-# pin is shared by the seven factory callers (header of triage-label.yml).
+# pin is shared by the ten factory callers (header of triage-label.yml).
 # tests/test_factory_callers.py guards it.
 name: pr-review
 
@@ -48,7 +48,7 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
-    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@f5c2f16cd92efc1d019bbbf5c2baf37f1e86ba15 # agents main, 2026-11-25
+    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@8d6da98ee4b2984098cbcd37fe162ab3a061856f # agents main, 2026-11-28
     with:
       # Empty on a pull request event, where the called workflow reads the
       # number from the event.

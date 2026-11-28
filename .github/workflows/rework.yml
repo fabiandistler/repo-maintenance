@@ -13,7 +13,7 @@
 # A thin caller: the gate, the round count, the timeouts, the prompt and the
 # report live in fabiandistler/agents. The check and setup are the
 # implementer's, so the model runs the same checks on the same branch; the pin
-# is shared by the seven factory callers (header of triage-label.yml).
+# is shared by the ten factory callers (header of triage-label.yml).
 # tests/test_factory_callers.py guards the pin, tests/test_factory_caller_inputs.py
 # the shared inputs. workflow_run fires only from this file on the default
 # branch.
@@ -45,7 +45,7 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-rework.yml@f5c2f16cd92efc1d019bbbf5c2baf37f1e86ba15 # agents main, 2026-11-25
+    uses: fabiandistler/agents/.github/workflows/factory-rework.yml@8d6da98ee4b2984098cbcd37fe162ab3a061856f # agents main, 2026-11-28
     with:
       # Empty on a workflow_run event, where the gate reads the run.
       pr: ${{ inputs.pr }}

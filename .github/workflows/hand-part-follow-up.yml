@@ -1,0 +1,25 @@
+# hand-part-follow-up - a merged implementer PR whose body has a top-level `##`
+# section ending in "to add by hand" (the implementer cannot write
+# .github/workflows/, .claude/ or .pre-commit-config.yaml) gets one
+# `ready-for-human` issue per section, linked from the original issue. A thin
+# caller of the software factory's reusable workflow (agents ADR-0018): the
+# called job holds the filter on the merged agent/issue-<n> PR by the Claude
+# GitHub App. Model-free, GITHUB_TOKEN only, no secret. The pin is shared by
+# the ten factory callers (header of triage-label.yml);
+# tests/test_factory_callers.py guards it.
+name: hand-part-follow-up
+
+on:
+  pull_request:
+    types: [closed]
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  file-follow-up:
+    # contents: read is the called job's own scope; issues: write files the issues.
+    permissions:
+      contents: read
+      issues: write
+    uses: fabiandistler/agents/.github/workflows/factory-hand-part-follow-up.yml@8d6da98ee4b2984098cbcd37fe162ab3a061856f # agents main, 2026-11-28
