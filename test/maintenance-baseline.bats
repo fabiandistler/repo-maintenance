@@ -30,8 +30,9 @@ setup() {
 }
 
 # fake_checkout - a working directory that passes the environment checks:
-# stub Bats submodule files, and uv, uvx, git and python3 stubs on PATH that
-# log their arguments to $TOOL_LOG and succeed.
+# stub Bats submodule files, uv, uvx, git and python3 stubs on PATH that log
+# their arguments to $TOOL_LOG and succeed, and a jq stub whose --version prints
+# JQ_VERSION (default jq-1.7.1).
 fake_checkout() {
   cd "$BATS_TEST_TMPDIR" || return
   mkdir -p test/bats/bats-core/bin test/bats/bats-support test/bats/bats-assert stub-bin
@@ -42,7 +43,46 @@ fake_checkout() {
     printf '#!/usr/bin/env bash\necho "%s $*" >>"$TOOL_LOG"\n' "$tool" >"stub-bin/$tool"
     chmod +x "stub-bin/$tool"
   done
+  printf '#!/usr/bin/env bash\necho "%s"\n' "${JQ_VERSION:-jq-1.7.1}" >stub-bin/jq
+  chmod +x stub-bin/jq
   PATH="$BATS_TEST_TMPDIR/stub-bin:$PATH"
+}
+
+# hook_config - a .pre-commit-config.yaml with ruff and shellcheck-py revs.
+hook_config() {
+  printf '%s\n' 'repos:' \
+    '  - repo: https://github.com/astral-sh/ruff-pre-commit' '    rev: v0.17.2' \
+    '  - repo: https://github.com/shellcheck-py/shellcheck-py' '    rev: v0.11.0.1-1' \
+    >.pre-commit-config.yaml
+}
+
+@test "jq 1.6 exits 3 and names jq, the found version and the minimum 1.7 (#216)" {
+  JQ_VERSION=jq-1.6 fake_checkout
+  hook_config
+  run --separate-stderr "$BASELINE"
+  assert_failure 3
+  assert_stderr "jq jq-1.6 found, jq >= 1.7 needed: the CI runners have 1.7, and older releases differ in edge cases."
+  assert_output ""
+  [ ! -e "$TOOL_LOG" ] || fail "checks ran under jq 1.6: $(cat "$TOOL_LOG")"
+}
+
+@test "a jq without a release version exits 3" {
+  JQ_VERSION=jq-master fake_checkout
+  hook_config
+  run --separate-stderr "$BASELINE"
+  assert_failure 3
+  assert_stderr --partial "jq jq-master found, jq >= 1.7 needed"
+}
+
+@test "jq 1.7 and later run all checks as before (#216)" {
+  local version
+  for version in jq-1.7 jq-1.7.1 jq-1.8.1 jq-1.10 jq-2.0; do
+    JQ_VERSION=$version fake_checkout
+    hook_config
+    run --separate-stderr "$BASELINE"
+    assert_success
+    assert_output --partial "baseline: 8/8 passed"
+  done
 }
 
 @test "ruff and shellcheck-py versions come from the hook revs" {
