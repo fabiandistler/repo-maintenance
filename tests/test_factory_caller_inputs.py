@@ -264,6 +264,54 @@ class Rework(unittest.TestCase):
         self.assertFalse("agent/issue-".startswith(prefix))
 
 
+class Retro(unittest.TestCase):
+    def setUp(self):
+        self.workflow = read("retro.yml")
+        self.inputs = job_block(github_job(self.workflow, "retro"), "with")
+        self.implementer = job_block(
+            github_job(read("implementer.yml"), "implement"), "with"
+        )
+
+    def test_the_model_runs_the_implementers_checks(self):
+        for key in ("check_command", "setup_command", "submodules"):
+            with self.subTest(input=key):
+                self.assertEqual(self.inputs[key], self.implementer[key])
+
+    def test_it_edits_only_instruction_texts_that_exist(self):
+        paths = self.inputs["editable_paths"].split()
+        self.assertEqual(paths, ["instructions/", "docs/agents/", "AGENTS.md"])
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / path).exists())
+        # The plugin reaches every target repo, and the scanner and the workflows
+        # are the gate's own; the factory refuses .github/ and .claude/ itself.
+        for path in paths:
+            self.assertFalse(path.startswith(("plugins/", "scripts/", ".github/")))
+
+    def test_it_runs_on_a_daily_schedule_off_the_hour_and_off_the_other_crons(self):
+        (cron,) = re.findall(r'(?m)^    - cron: "([^"]+)"$', self.workflow)
+        minute, _hour, day, month, weekday = cron.split()
+        self.assertTrue(minute.isdigit() and minute != "0")
+        self.assertEqual((day, month, weekday), ("*", "*", "*"))
+        self.assertNotEqual(minute, "17", "the implementer queue runs at :17")
+
+    def test_the_floor_is_this_file(self):
+        # agents' gate reads the commit that added this path as the floor.
+        self.assertEqual(name(self.workflow), "retro")
+        self.assertTrue((WORKFLOWS / "retro.yml").is_file())
+
+
+class PrIssueLinks(unittest.TestCase):
+    def test_bot_written_prs_are_skipped(self):
+        job = github_job(read("pr-issue-links.yml"), "issue-links")
+        self.assertIn("github.event.pull_request.user.login != 'dependabot[bot]'", job)
+        (prefix,) = re.findall(
+            r"startsWith\(github\.head_ref, '([^']+)'\)",
+            read("maintenance-pr-review.yml"),
+        )
+        self.assertIn(f"!startsWith(github.head_ref, '{prefix}')", job)
+
+
 class FixTask(unittest.TestCase):
     # The caller paths agents scripts/factory_failure_policy.py WATCHED_WORKFLOWS names
     # and this repository has; triage-label.yml is not watched.
@@ -272,6 +320,7 @@ class FixTask(unittest.TestCase):
         "pr-review.yml",
         "issue-triage.yml",
         "rework.yml",
+        "retro.yml",
         "implementer-queue.yml",
     )
 

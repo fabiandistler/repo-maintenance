@@ -1,0 +1,63 @@
+# retro - the software factory's Retro task (agents ADR-0017 and ADR-0018):
+# about one merged agent pull request in ten becomes one proposed change to
+# this repository's instruction texts, opened as agent/retro-<n> and reviewed
+# like any other PR. It never merges and never edits .github/workflows/.
+#
+# A thin caller: the gate, the selection, the model prompt and the report live
+# in fabiandistler/agents. The check and the setup are the implementer's, so
+# the model runs the same checks on the same tree; the pin is shared by the
+# ten factory callers (header of triage-label.yml). tests/test_factory_callers.py
+# guards the pin, tests/test_factory_caller_inputs.py the shared inputs.
+#
+# The commit that added this file is the gate's eligibility floor: agent pull
+# requests merged before it are never counted. Add or move the cron line with
+# Squash and merge: a cron line written by the Claude account never fired
+# (agents #864). Repository variables RETRO_EVERY (merges per retro, default 10)
+# and RETRO_MODEL (default sonnet) are optional.
+name: retro
+
+on:
+  schedule:
+    # Daily, off the hour and off the other schedules. Scheduled runs start on
+    # the default branch only.
+    - cron: "47 5 * * *"
+      timezone: Europe/Berlin
+  workflow_dispatch:
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  retro:
+    # The union of the called jobs' scopes: the gate labels (pull-requests,
+    # issues), reads the implementer's artifact (actions) and the floor commit
+    # (contents); the model job exchanges the App token (id-token: write).
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: read
+      id-token: write
+    uses: fabiandistler/agents/.github/workflows/factory-retro.yml@42eb80795b0bfbb2e5d6c4cbbeccdb15979f59d3 # agents main, 2026-11-28
+    with:
+      # implementer.yml's check, setup and submodules, character for character.
+      check_command: |
+        status=0
+        scripts/maintenance-baseline.sh || status=1
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure || status=1
+        exit "$status"
+      setup_command: |
+        pipx install uv==0.13.0
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
+      submodules: true
+      # The instruction texts of the automated reviews and the conventions for
+      # coding agents. Never the plugin (plugins/ reaches every target repo),
+      # the workflows or the scanner.
+      editable_paths: |
+        instructions/
+        docs/agents/
+        AGENTS.md
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

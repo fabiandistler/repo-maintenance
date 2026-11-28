@@ -66,7 +66,7 @@ finding is a judgement call; a judgement call alone does not fail the PR.
    workflow by `tests/test_review_workflow.py`. A reusable workflow of `fabiandistler/agents`
    has no release, so its comment names the branch and the pin's date in several words,
    `# agents main, YYYY-MM-DD`: zizmor's online `ref-version-mismatch` audit reads a one-word
-   comment after a SHA, a bare date included, as a version. The seven factory callers pin one
+   comment after a SHA, a bare date included, as a version. The ten factory callers pin one
    commit; guarded by `tests/test_factory_callers.py`.
 4. **Baseline tools are pinned.** `scripts/maintenance-baseline.sh` pins every tool version,
    and ruff and shellcheck take theirs from the hook revs in `.pre-commit-config.yaml`. An

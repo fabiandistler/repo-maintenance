@@ -14,8 +14,9 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 ### Software factory
 
-`triage-label.yml`, `issue-triage.yml`, `pr-review.yml`, `implementer.yml`, `implementer-queue.yml`, `rework.yml` and `fix-task.yml` in `.github/workflows/` call the factory in fabiandistler/agents.
-The seven callers pin the same agents commit: bump them in one pull request, to a commit on agents `main`. `tests/test_factory_callers.py` enforces the shared pin.
+`triage-label.yml`, `issue-triage.yml`, `pr-review.yml`, `implementer.yml`, `implementer-queue.yml`, `rework.yml`, `fix-task.yml`, `retro.yml`, `pr-issue-links.yml` and `hand-part-follow-up.yml` in `.github/workflows/` call the factory in fabiandistler/agents.
+The ten callers pin the same agents commit: bump them in one pull request, to a commit on agents `main`. `tests/test_factory_callers.py` enforces the shared pin.
 Adding `ready-for-agent` to an issue starts the implementer; an issue that has to wait keeps the label, and `implementer-queue.yml` starts it later. The rules are in `docs/agents/triage-labels.md`.
 `pr-review.yml` skips `maintenance/` branches, which `maintenance-pr-review.yml` reviews.
 After a `concerns` or `block` review of an `agent/issue-<n>` PR, `rework.yml` fixes the findings; `fix-task.yml` files failed factory runs as `factory-failure` issues.
+`retro.yml` proposes a change to `instructions/`, `docs/agents/` or `AGENTS.md` after every ten merged agent PRs (`agent/retro-<n>`). `pr-issue-links.yml` fails a PR body that names no issue and does not say `No issue:`; Dependabot and `maintenance/` PRs are skipped. `hand-part-follow-up.yml` files a `ready-for-human` issue for each "to add by hand" section of a merged agent PR.

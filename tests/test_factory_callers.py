@@ -1,4 +1,4 @@
-"""Guards the seven callers of the software factory's reusable workflows (#153, #162, #205).
+"""Guards the ten callers of the software factory's reusable workflows (#153, #162, #205).
 
 Each caller runs a workflow of fabiandistler/agents in this repository, four of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
@@ -121,6 +121,40 @@ CALLERS = {
         {"issues": "write", "actions": "read", "checks": "read"},
         takes_secret=False,
         dangerous_trigger="workflow_run",
+    ),
+    "retro.yml": Caller(
+        "factory-retro.yml",
+        "retro",
+        {"schedule": None, "workflow_dispatch": None},
+        {
+            "contents": "read",
+            "pull-requests": "write",
+            "issues": "write",
+            "actions": "read",
+            "id-token": "write",
+        },
+    ),
+    "pr-issue-links.yml": Caller(
+        "factory-pr-issue-links.yml",
+        "issue-links",
+        {
+            "pull_request": [
+                "opened",
+                "edited",
+                "synchronize",
+                "reopened",
+                "ready_for_review",
+            ]
+        },
+        {"contents": "read", "pull-requests": "read"},
+        takes_secret=False,
+    ),
+    "hand-part-follow-up.yml": Caller(
+        "factory-hand-part-follow-up.yml",
+        "file-follow-up",
+        {"pull_request": ["closed"]},
+        {"contents": "read", "issues": "write"},
+        takes_secret=False,
     ),
 }
 
