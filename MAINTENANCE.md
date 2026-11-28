@@ -66,7 +66,9 @@ tool release cannot turn the baseline red without a code change. Each pinned pac
 uv cooldown (`exclude-newer`) in the user's `uv.toml`, so a pin younger than the cooldown still
 resolves. ruff and shellcheck take their
 version from the hook revs in `.pre-commit-config.yaml`, so hook and baseline run the same release. The `baseline` job in
-`maintenance-gate` runs the same script on every PR. Record `N/8 passed` (the summary line
+`maintenance-gate` runs the same script on every PR. The script needs uv, uvx, git, python3 >= 3.11 and jq >= 1.7 on
+`PATH` and exits 3 otherwise: the tests run jq, and jq 1.6 (RHEL 9) differs from the 1.7 on the CI runners in edge
+cases such as `jq -e` on empty input, so a local baseline could disagree with CI about the same commit. Record `N/8 passed` (the summary line
 without its `baseline:` prefix) as the `baseline` of the run record.
 `zizmor --offline` because online audits need a GitHub token.
 

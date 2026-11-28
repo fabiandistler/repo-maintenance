@@ -19,15 +19,15 @@ usage() {
 Usage: scripts/maintenance-baseline.sh
 Runs the 8 baseline checks from MAINTENANCE.md with pinned tool versions and
 prints one PASS/FAIL line per check plus a summary. Takes no arguments.
-Run from the repository root. Needs uv, uvx, git, python3 >= 3.11 and the Bats
-submodules (git submodule update --init). The Bats suite runs `prek update`,
+Run from the repository root. Needs uv, uvx, git, python3 >= 3.11, jq >= 1.7 (the
+release on the CI runners) and the Bats submodules (git submodule update --init). The Bats suite runs `prek update`,
 which only warns without network access.
 Exit codes:
   0  all checks passed
   1  at least one check failed
   2  unknown argument
-  3  environment: uv, uvx, git or python3 not on PATH, the Bats
-     submodules not checked out, or no ruff or shellcheck-py hook rev
+  3  environment: uv, uvx, git, python3 or jq not on PATH, jq older
+     than 1.7, the Bats submodules not checked out, or no ruff or shellcheck-py hook rev
      in .pre-commit-config.yaml
 Examples:
   scripts/maintenance-baseline.sh
@@ -47,12 +47,29 @@ case "${1:-}" in
     ;;
 esac
 
-for tool in uv uvx git python3; do
+for tool in uv uvx git python3 jq; do
   command -v "$tool" >/dev/null || {
     echo "$tool not on PATH." >&2
     exit 3
   }
 done
+# The tests run jq (workflow run: steps, the stub gh in the Bats suite). jq 1.6
+# (RHEL 9) and 1.7 (the ubuntu-latest runners of the `baseline` job) differ in
+# edge cases, e.g. `jq -e` on empty input, so a local baseline on 1.6 could
+# disagree with CI about the same commit (#214, #216).
+JQ_MIN_MAJOR=1
+JQ_MIN_MINOR=7
+jq_version=$(jq --version 2>/dev/null)
+jq_major=0
+jq_minor=0
+if [[ "$jq_version" =~ ^jq-([0-9]+)\.([0-9]+) ]]; then
+  jq_major=$((10#${BASH_REMATCH[1]}))
+  jq_minor=$((10#${BASH_REMATCH[2]}))
+fi
+if ((jq_major < JQ_MIN_MAJOR || (jq_major == JQ_MIN_MAJOR && jq_minor < JQ_MIN_MINOR))); then
+  echo "jq ${jq_version:-(no version)} found, jq >= $JQ_MIN_MAJOR.$JQ_MIN_MINOR needed: the CI runners have $JQ_MIN_MAJOR.$JQ_MIN_MINOR, and older releases differ in edge cases." >&2
+  exit 3
+fi
 for bats_lib in bats-core/bin/bats bats-support/load.bash bats-assert/load.bash; do
   [ -e "test/bats/$bats_lib" ] || {
     echo "test/bats/$bats_lib missing: run git submodule update --init" >&2
