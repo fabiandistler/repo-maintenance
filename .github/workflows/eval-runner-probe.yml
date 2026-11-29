@@ -55,6 +55,7 @@ jobs:
             --model claude-opus-5-5 \
             --allow-tools Bash Write Edit \
             --no-publish \
+            --keep-temp \
             --max-cost-usd 15 \
             --json results-full.json
 
@@ -69,6 +70,7 @@ jobs:
             --model claude-opus-5-5 \
             --allow-tools Bash Write Edit \
             --no-publish \
+            --keep-temp \
             --max-cost-usd 5 \
             --json results-probe.json
 
@@ -85,6 +87,19 @@ jobs:
             fi
           done
 
+      - name: Collect traces
+        if: always()
+        run: |
+          mkdir -p traces
+          for f in results-full.json results-probe.json; do
+            [ -f "$f" ] || continue
+            jq -r '.cases[]?.arms.with[]?.tracePath // empty' "$f" |
+              while read -r t; do
+                [ -f "$t" ] && cp "$t" "traces/${f%.json}-$(basename "$(dirname "$(dirname "$t")")").jsonl"
+              done
+          done
+          ls -l traces
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -93,5 +108,6 @@ jobs:
           path: |
             results-full.json
             results-probe.json
+            traces/
             plugins/repo-maintenance/evals/results/
           if-no-files-found: warn
