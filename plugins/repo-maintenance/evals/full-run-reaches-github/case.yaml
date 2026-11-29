@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: full-run-reaches-github
+description: One full maintenance-run case on a clean fixture repo; it stops where the skill needs GitHub.
+tags: [maintenance-run, issue-195]
+context:
+  scaffold_script: fixture.sh

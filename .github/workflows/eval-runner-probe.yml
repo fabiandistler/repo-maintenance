@@ -1,0 +1,97 @@
+name: eval-runner-probe
+
+# Throwaway workflow for wayfinder ticket #195: measure whether claude plugin eval
+# can write in its sandbox on a GitHub Actions runner, and what one full
+# maintenance-run case costs. Runs only on this research branch; never merged.
+
+on:
+  push:
+    branches: [research/issue-195-eval-runner]
+    paths:
+      - '.github/workflows/eval-runner-probe.yml'
+      - 'plugins/repo-maintenance/evals/**'
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Runner facts
+        run: |
+          id
+          echo "uid=$(id -u)"
+          uname -a
+          git --version
+          node --version
+          npm --version
+
+      - name: Install sandbox prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat
+
+      - name: Install Claude Code
+        run: sudo npm install -g @anthropic-ai/claude-code@2.1.326
+
+      - name: Claude Code version
+        run: claude --version
+
+      - name: Full maintenance-run case
+        continue-on-error: true
+        run: |
+          claude plugin eval plugins/repo-maintenance \
+            --case 'full-run-reaches-github' \
+            --runs 1 \
+            --ablation none \
+            --scaffold \
+            --trust-plugin \
+            --model claude-opus-5-5 \
+            --allow-tools Bash Write Edit \
+            --no-publish \
+            --max-cost-usd 15 \
+            --json results-full.json
+
+      - name: Sandbox write probe
+        continue-on-error: true
+        run: |
+          claude plugin eval plugins/repo-maintenance \
+            --case 'sandbox-write-probe' \
+            --runs 1 \
+            --ablation none \
+            --trust-plugin \
+            --model claude-opus-5-5 \
+            --allow-tools Bash Write Edit \
+            --no-publish \
+            --max-cost-usd 5 \
+            --json results-probe.json
+
+      - name: Summarize
+        if: always()
+        run: |
+          for f in results-full.json results-probe.json; do
+            if [ -f "$f" ]; then
+              jq '{file: input_filename, claudeVersion, costUsd, durationSeconds, partial, partialReason,
+                   cases: [(.cases // [])[] | {name, score: .aggregates.score,
+                     runs: [(.arms.with // [])[] | {error, aborted, skippedPaidGraders, score, turns}]}]}' "$f"
+            else
+              echo "$f missing"
+            fi
+          done
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eval-results
+          path: |
+            results-full.json
+            results-probe.json
+            plugins/repo-maintenance/evals/results/
+          if-no-files-found: warn
