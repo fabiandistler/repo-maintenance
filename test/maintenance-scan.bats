@@ -156,9 +156,47 @@ python_fixture() {
   run --separate-stderr "$SCAN" dead-exports
   assert_success
   assert_output --partial "cannot parse as Python 3: tests/legacy.py"
-  assert_output --partial "[not checked] Python __all__ exports: files Python cannot parse (listed above)"
+  assert_output --partial "[not checked] Python __all__ exports: files Python cannot parse or a non-literal __all__ (listed above)"
   assert_line "- dead_export  (src/fixture/__init__.py)"
   assert_stderr --partial "Not checked: 1 check(s)"
+}
+
+# #223: an __all__ that is not a list or tuple literal of strings is not checked.
+@test "dead-exports names a non-literal __all__ as not checked, not as no candidates" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir pkg
+  printf '[project]\nname = "pkg"\n' >pyproject.toml
+  printf '"""Package."""\n__all__ = ["unused_a"] + ["unused_b"]\n' >pkg/__init__.py
+  printf '__all__ = ["unused_c"]\n' >pkg/lit.py
+  git add -A
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_line "- unused_c  (pkg/lit.py)"
+  assert_line "cannot read __all__ (not a literal): pkg/__init__.py:2"
+  assert_output --partial "[not checked] Python __all__ exports: files Python cannot parse or a non-literal __all__ (listed above)"
+  assert_stderr --partial "Not checked: 1 check(s)"
+}
+
+@test "dead-exports flags __all__ from a call, a name or a non-string item, not an annotation" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir pkg
+  printf '[project]\nname = "pkg"\n' >pyproject.toml
+  printf '__all__ = list(("unused_a",))\n' >pkg/__init__.py
+  printf 'NAMES = ["unused_b"]\n__all__ = NAMES\n' >pkg/named.py
+  printf 'X = "x"\n__all__ = ("unused_c", X)\n' >pkg/mixed.py
+  printf '__all__: list[str]\n__all__ += ["unused_d"]\n' >pkg/aug.py
+  git add -A
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_line "cannot read __all__ (not a literal): pkg/__init__.py:1"
+  assert_line "cannot read __all__ (not a literal): pkg/named.py:2"
+  assert_line "cannot read __all__ (not a literal): pkg/mixed.py:2"
+  assert_line "- unused_c  (pkg/mixed.py)"
+  assert_line "- unused_d  (pkg/aug.py)"
+  refute_output --partial "pkg/aug.py:1"
+  assert_output --partial "[not checked] Python __all__ exports"
 }
 
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {
