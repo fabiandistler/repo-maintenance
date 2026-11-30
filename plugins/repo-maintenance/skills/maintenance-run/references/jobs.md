@@ -48,9 +48,11 @@ the plain update work belongs there, not in an agent run.
 
 A Dependabot config alone does not prove that Dependabot runs: its update jobs can wait for a
 runner label nothing serves and end `cancelled`, which notifies nobody (#146). With a
-Dependabot config and a `github.com` `origin`, the scanner reads the newest 3 completed
-Dependabot update runs with `gh api`. A `[finding] Dependabot:` line names the run IDs when
-all 3 ended `cancelled`, or the runner label the newest run's job requested when that label is
+Dependabot config and a `github.com` `origin`, the scanner paginates dynamic workflow runs
+with `gh api` and checks up to the 3 newest completed Dependabot update runs.
+An unsupported origin is `[skipped]`. If no completed Dependabot run is found, the result is
+`[not checked]`. A `[finding] Dependabot:` line names the run IDs when every checked run
+ended `cancelled`, or the runner label the newest run's job requested when that label is
 not GitHub-hosted and no runner took the job (`runner_id` 0). Report Dependabot as configured
 but not working, with those IDs and the label, and report the update work it should do (the
 action pins, the version bumps) as not covered, not as "belongs to Dependabot". `gh` missing or

@@ -125,39 +125,48 @@ github_origin() {
 }
 
 # dependabot_check OWNER/REPO - a config does not prove Dependabot runs: its jobs can wait
-# for a runner label nothing serves and end cancelled, silently (#146). Returns 0 after a
-# [finding]: the newest DEPENDABOT_RUNS runs all cancelled, or the newest run's job got no
-# runner for a label that is not GitHub-hosted. The runner list (admin rights) only adds
-# detail, so it is [not checked] when unreadable.
+# for a runner label nothing serves and end cancelled, silently (#146). Returns 0 after
+# a check with no finding, 1 after a finding, or 2 when the check could not judge a run.
+# The runner list (admin rights) only adds detail, so it is [not checked] when unreadable.
 DEPENDABOT_RUNS=3
 dependabot_check() {
-  local repo="$1" out id conclusion ids=() cancelled=0 found=1 labels runners runners_read=1 label detail
+  local repo="$1" out id conclusion ids=() cancelled=0 found=0 labels runners runners_read=1 label detail
   if ! has gh; then
     blocked "Dependabot update runs" "tool missing - gh"
-    return 1
+    return 2
   fi
-  if ! out="$(gh api "repos/$repo/actions/runs?event=dynamic&status=completed&per_page=100" --jq \
+  if ! out="$(gh api --paginate "repos/$repo/actions/runs?event=dynamic&status=completed&per_page=100" --jq \
     '[.workflow_runs[] | select(.status == "completed" and (.path | startswith("dynamic/dependabot/")))][:'"$DEPENDABOT_RUNS"'][] | "\(.id) \(.conclusion)"' 2>&1)"; then
     printf '%s\n' "$out"
     blocked "Dependabot update runs" "unreachable - GitHub Actions API via gh (gh error above)"
-    return 1
+    return 2
   fi
+  # gh applies --jq to each page; keep only the newest runs across all pages.
   while read -r id conclusion; do
     [ -n "$id" ] || continue
     ids+=("$id")
     [ "$conclusion" = cancelled ] && cancelled=$((cancelled + 1))
+    if [ "${#ids[@]}" -eq "$DEPENDABOT_RUNS" ]; then break; fi
   done <<<"$out"
-  [ "${#ids[@]}" -gt 0 ] || return 1
-  if [ "$cancelled" -ge "$DEPENDABOT_RUNS" ]; then
-    printf '[finding] Dependabot: the newest %s update runs all ended cancelled (runs %s)\n' \
-      "$DEPENDABOT_RUNS" "${ids[*]}"
-    found=0
+  if [ "${#ids[@]}" -eq 0 ]; then
+    not_checked "Dependabot update runs" "no completed Dependabot update run found"
+    return 2
+  fi
+  if [ "$cancelled" -eq "${#ids[@]}" ]; then
+    if [ "$cancelled" -eq 1 ]; then
+      printf '[finding] Dependabot: the newest update run ended cancelled (run %s)\n' "${ids[0]}"
+    else
+      printf '[finding] Dependabot: the newest %s update runs all ended cancelled (runs %s)\n' \
+        "$cancelled" "${ids[*]}"
+    fi
+    found=1
   fi
   if ! labels="$(gh api "repos/$repo/actions/runs/${ids[0]}/jobs" --jq \
     '[.jobs[] | select(.runner_id == 0) | .labels[] | select(test("^(ubuntu|windows|macos)-") | not)] | unique[]' 2>&1)"; then
     printf '%s\n' "$labels"
     blocked "Dependabot runner label" "unreachable - GitHub Actions API via gh (gh error above)"
-    return "$found"
+    if [ "$found" -eq 1 ]; then return 1; fi
+    return 2
   fi
   [ -n "$labels" ] || return "$found"
   if ! runners="$(gh api --paginate "repos/$repo/actions/runners" --jq '.runners[].labels[].name' 2>&1)"; then
@@ -176,7 +185,7 @@ dependabot_check() {
     printf "[finding] Dependabot: run %s requested the runner label '%s', which is not GitHub-hosted, and no runner took it (runner_id 0)%s\n" \
       "${ids[0]}" "$label" "$detail"
   done <<<"$labels"
-  return 0
+  return 1
 }
 
 case "$JOB" in
@@ -283,8 +292,16 @@ case "$JOB" in
     echo "Find call sites in the repo: git grep -n <package-name>"
 
     hdr "Automation"
-    if has_dependabot_config && repo="$(github_origin)" && dependabot_check "$repo"; then
-      echo "Dependabot is configured but not working ([finding] above): the update work it should do is not covered."
+    if has_dependabot_config; then
+      if repo="$(github_origin)"; then
+        dependabot_check "$repo"
+        case $? in
+          0) echo "Renovate/Dependabot is configured - the update work belongs there." ;;
+          1) echo "Dependabot is configured but not working ([finding] above): the update work it should do is not covered." ;;
+        esac
+      else
+        skip "Dependabot update runs: origin is not a github.com URL"
+      fi
     elif has_update_automation; then
       echo "Renovate/Dependabot is configured - the update work belongs there."
     else
