@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # maintenance-scan.sh - deterministic scanner for the catalog jobs that have tool support.
 #
-# Purpose: produce raw findings so the agent answers ONLY the open question
-# (breaking-change risk, export really dead, nondeterminism intentional?).
-#
 # Not included: secrets, injection, unused local variables and imports.
 # Those belong in the CI gate (gitleaks, ruff, bandit, lintr) because a machine
 # can decide them conclusively. See assets/ci/.
@@ -331,7 +328,7 @@ from pathlib import Path
 
 warnings.simplefilter("ignore", SyntaxWarning)
 ls = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], capture_output=True, check=True)
-found, unparsed, candidates = False, [], []
+found, unparsed, unread, candidates = False, [], [], []
 for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
     try:
         tree = ast.parse(Path(name).read_bytes(), filename=name)
@@ -343,11 +340,13 @@ for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
         package = package.parent
     for node in tree.body:
         target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, "target", None)
-        if not (isinstance(target, ast.Name) and target.id == "__all__"):
+        if not (isinstance(target, ast.Name) and target.id == "__all__") or node.value is None:
             continue
         found = True
-        for item in getattr(node.value, "elts", []):
+        value = node.value  # read only a list/tuple of str (#223)
+        for item in value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]:
             if not (isinstance(item, ast.Constant) and isinstance(item.value, str)):
+                unread.append(f"{name}:{node.lineno}")
                 continue
             grep = ["git", "grep", "-q", "-w", "-F", "-e", item.value, "--", ".", f":(exclude){package}"]
             hit = subprocess.run(grep)
@@ -358,11 +357,13 @@ for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
 print("\n".join(candidates) or ("none" if found else "no __all__ in any tracked *.py file"))
 for name in unparsed:
     print(f"cannot parse as Python 3: {name}")
-raise SystemExit(3 if unparsed else 0)
+for where in dict.fromkeys(unread):
+    print(f"cannot read __all__ (not a literal): {where}")
+raise SystemExit(3 if unparsed or unread else 0)
 PY
       case $? in
         0) ;;
-        3) not_checked "Python __all__ exports" "files Python cannot parse (listed above)" ;;
+        3) not_checked "Python __all__ exports" "files Python cannot parse or a non-literal __all__ (listed above)" ;;
         *) not_checked "Python __all__ exports" "the check failed (traceback above)" ;;
       esac
     elif is_python; then

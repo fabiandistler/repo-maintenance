@@ -136,7 +136,9 @@ same package does not count; untracked files such as `.venv` are not read). With
 `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it exits 3: no tooling coverage, not
 "nothing found". Without Rscript or python3 it reports that check as `[blocked]` and exits 6,
 so a scan that never ran does not read as "no candidates". A tracked `*.py` file Python
-cannot parse is listed above a `[not checked]` line: its `__all__` was not read.
+cannot parse is listed above a `[not checked]` line: its `__all__` was not read. So is an
+`__all__` that is not a list or tuple of string literals (`["a"] + ["b"]`, a call, a name),
+as `cannot read __all__ (not a literal): <file>:<line>`; its string items are still checked.
 
 Prove each candidate individually before removing it:
 
