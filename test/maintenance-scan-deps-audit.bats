@@ -20,21 +20,24 @@ setup() {
   assert_stderr ""
 }
 
-@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt defers to a configured Dependabot" {
+@test "deps-audit recognizes both Dependabot config extensions and skips the run check without an origin" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   mkdir .github
-  : >.github/dependabot.yml
-  run --separate-stderr "$SCAN" deps-audit
-  assert_success
-  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  local config
+  for config in .github/dependabot.yml .github/dependabot.yaml; do
+    : >"$config"
+    run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
+    assert_success
+    assert_output --partial "[skipped] Dependabot update runs: origin is not a github.com URL"
+    rm "$config"
+  done
 }
 
-# Every Renovate and Dependabot config location deps-audit must recognize (#102).
-@test "deps-audit defers to Dependabot and Renovate in every config location they read" {
+# Every Renovate config file location deps-audit must recognize (#102).
+@test "deps-audit defers to Renovate in every config file location it reads" {
   local f
-  for f in .github/dependabot.yaml \
-    renovate.json renovate.jsonc renovate.json5 \
+  for f in renovate.json renovate.jsonc renovate.json5 \
     .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
     .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
     .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do

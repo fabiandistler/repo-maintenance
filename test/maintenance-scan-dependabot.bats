@@ -1,8 +1,7 @@
 #!/usr/bin/env bats
 # maintenance-scan.sh deps-audit, Dependabot update runs (#146): with a Dependabot config
 # and a github.com origin, the scanner reads the newest 3 completed update runs and the
-# newest run's job through `gh api`. gh is stubbed: it answers from JSON fixtures and
-# applies the scanner's --jq filter with jq, as gh does.
+# newest run's job through `gh api`. The stub applies --jq to each fixture page.
 
 setup() {
   load test_helper
@@ -21,11 +20,12 @@ gh_stub() {
     printf '#!/usr/bin/env bash\nlog=%q\nfixtures=%q\n' "$STUB_LOG" "$GH_FIXTURES"
     cat <<'EOF'
 echo "gh $*" >>"$log"
-endpoint="" expr="."
+endpoint="" expr="." paginate=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --jq) expr="$2" && shift ;;
-    api | --paginate) ;;
+    --paginate) paginate=1 ;;
+    api) ;;
     *) endpoint="$1" ;;
   esac
   shift
@@ -37,6 +37,9 @@ case "$endpoint" in
   *) fixture=unexpected ;;
 esac
 [ -f "$fixtures/$fixture" ] || { echo "gh: Forbidden (HTTP 403)" >&2 && exit 1; }
+if [ "$fixture" = runs.json ] && [ "$paginate" -eq 1 ] && [ -f "$fixtures/runs-page-2.json" ]; then
+  exec jq -r "$expr" "$fixtures/$fixture" "$fixtures/runs-page-2.json"
+fi
 exec jq -r "$expr" "$fixtures/$fixture"
 EOF
   } >"${BATS_TEST_TMPDIR}/bin/gh"
@@ -73,7 +76,7 @@ dependabot_repo() {
 @test "newest 3 Dependabot runs all cancelled: a finding with N and the run IDs, exit 0" {
   dependabot_repo
   gh_stub
-  runs_fixture 13:$DEP:cancelled 12:$DEP:cancelled 11:$DEP:cancelled 10:$DEP:success
+  runs_fixture "13:$DEP:cancelled" "12:$DEP:cancelled" "11:$DEP:cancelled" "10:$DEP:success"
   jobs_fixture 0 ubuntu-latest
   run --separate-stderr "$SCAN" deps-audit
   assert_success
@@ -82,14 +85,26 @@ dependabot_repo() {
   refute_output --partial "the update work belongs there"
   refute_output --partial "runner label"
   run cat "$STUB_LOG"
-  assert_output --partial "gh api repos/acme/widget/actions/runs?event=dynamic&status=completed"
+  assert_output --partial "gh api --paginate repos/acme/widget/actions/runs?event=dynamic&status=completed"
   assert_output --partial "gh api repos/acme/widget/actions/runs/13/jobs"
+}
+
+@test "one cancelled Dependabot run triggers a finding without a runner-label finding" {
+  dependabot_repo
+  gh_stub
+  runs_fixture "13:$DEP:cancelled"
+  jobs_fixture 0 ubuntu-latest
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[finding] Dependabot: the newest update run ended cancelled (run 13)"
+  refute_output --partial "runner label"
+  refute_output --partial "the update work belongs there"
 }
 
 @test "newest Dependabot run succeeded: no finding, the configured line" {
   dependabot_repo git@github.com:acme/widget.git
   gh_stub
-  runs_fixture 13:$DEP:success 12:$DEP:cancelled 11:$DEP:cancelled
+  runs_fixture "13:$DEP:success" "12:$DEP:cancelled" "11:$DEP:cancelled"
   jobs_fixture 7 ubuntu-latest
   run --separate-stderr "$SCAN" deps-audit
   assert_success
@@ -102,7 +117,7 @@ dependabot_repo() {
 @test "job requests the label dependabot, no runner took it, no runner registered: the finding names the label" {
   dependabot_repo ssh://git@github.com/acme/widget
   gh_stub
-  runs_fixture 13:$DEP:cancelled
+  runs_fixture "13:$DEP:success"
   jobs_fixture 0 dependabot
   printf '{"total_count": 0, "runners": []}\n' >"$GH_FIXTURES/runners.json"
   run --separate-stderr "$SCAN" deps-audit
@@ -115,7 +130,7 @@ dependabot_repo() {
 @test "runners list unreadable: [not checked], the label finding and the cancelled-runs check still stand, exit 0" {
   dependabot_repo
   gh_stub
-  runs_fixture 13:$DEP:cancelled 12:$DEP:cancelled 11:$DEP:cancelled
+  runs_fixture "13:$DEP:cancelled" "12:$DEP:cancelled" "11:$DEP:cancelled"
   jobs_fixture 0 dependabot
   run --separate-stderr "$SCAN" deps-audit
   assert_success
@@ -131,7 +146,7 @@ dependabot_repo() {
   dependabot_repo
   gh_stub
   local cq=dynamic/github-code-scanning/codeql
-  runs_fixture 15:$cq:cancelled 14:$DEP:cancelled 13:$cq:cancelled 12:$cq:cancelled 11:$DEP:cancelled
+  runs_fixture "15:$cq:cancelled" "14:$DEP:cancelled" "13:$cq:cancelled" "12:$cq:cancelled" "11:$DEP:success"
   jobs_fixture 7 ubuntu-latest
   run --separate-stderr "$SCAN" deps-audit
   assert_success
@@ -142,7 +157,38 @@ dependabot_repo() {
   refute_output --partial "actions/runs/15/jobs"
 }
 
-@test "no Dependabot config, or no GitHub origin: gh is never called" {
+@test "a full page of other dynamic runs does not hide two cancelled Dependabot runs" {
+  dependabot_repo
+  gh_stub
+  local id other_runs=()
+  for ((id=201; id>100; id--)); do
+    other_runs+=("$id:dynamic/github-code-scanning/codeql:cancelled")
+  done
+  runs_fixture "${other_runs[100]}" "100:$DEP:cancelled" "99:$DEP:cancelled"
+  mv "$GH_FIXTURES/runs.json" "$GH_FIXTURES/runs-page-2.json"
+  runs_fixture "${other_runs[@]:0:100}"
+  jobs_fixture 7 ubuntu-latest
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[finding] Dependabot: the newest 2 update runs all ended cancelled (runs 100 99)"
+  refute_output --partial "the update work belongs there"
+  run cat "$STUB_LOG"
+  assert_output --partial "actions/runs/100/jobs"
+}
+
+@test "at most three Dependabot runs are checked across pages" {
+  dependabot_repo
+  gh_stub
+  runs_fixture "13:$DEP:cancelled" "12:$DEP:cancelled" "11:$DEP:success"
+  mv "$GH_FIXTURES/runs.json" "$GH_FIXTURES/runs-page-2.json"
+  runs_fixture "14:$DEP:cancelled"
+  jobs_fixture 7 ubuntu-latest
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[finding] Dependabot: the newest 3 update runs all ended cancelled (runs 14 13 12)"
+}
+
+@test "Renovate alone keeps the configured line and never calls gh" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   git remote add origin https://github.com/acme/widget.git
@@ -151,11 +197,16 @@ dependabot_repo() {
   run --separate-stderr "$SCAN" deps-audit
   assert_success
   assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
-  rm -rf "${BATS_TEST_TMPDIR}/repo"
-  dependabot_repo https://gitlab.com/acme/widget.git
+  [ ! -s "$STUB_LOG" ]
+}
+
+@test "Dependabot with an SSH alias origin is skipped without calling gh" {
+  dependabot_repo git@github-work:acme/widget.git
+  gh_stub
   run --separate-stderr "$SCAN" deps-audit
   assert_success
-  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  assert_output --partial "[skipped] Dependabot update runs: origin is not a github.com URL"
+  refute_output --partial "the update work belongs there"
   [ ! -s "$STUB_LOG" ]
 }
 
@@ -165,7 +216,7 @@ dependabot_repo() {
   assert_failure 6
   assert_output --partial "[blocked] Dependabot update runs: tool missing - gh"
   assert_output --partial "Changelog sources for the risk assessment"
-  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  refute_output --partial "the update work belongs there"
   assert_stderr --partial "Blocked: 1 check(s)"
 }
 
@@ -189,12 +240,23 @@ dependabot_repo() {
   assert_failure 6
   refute_output --partial "[finding]"
   refute_output --partial "Dependabot is configured but not working"
-  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  refute_output --partial "the update work belongs there"
+}
+
+@test "jobs query unreachable: an incomplete check gives no configured line" {
+  dependabot_repo
+  gh_stub
+  runs_fixture "13:$DEP:success"
+  run --separate-stderr "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "[blocked] Dependabot runner label: unreachable"
+  refute_output --partial "the update work belongs there"
+  refute_output --partial "Dependabot is configured but not working"
 }
 
 # #193 (mutants #38, #40): no completed update run yet - nothing to judge, and no run ID
 # to look up jobs for.
-@test "zero completed Dependabot update runs: no finding, no jobs lookup, the configured line, exit 0" {
+@test "zero completed Dependabot update runs: not checked, no jobs lookup, exit 0" {
   dependabot_repo
   gh_stub
   runs_fixture
@@ -204,9 +266,10 @@ dependabot_repo() {
   refute_output --partial "[finding]"
   refute_output --partial "[blocked]"
   refute_output --partial "Dependabot is configured but not working"
-  assert_output --partial "Renovate/Dependabot is configured - the update work belongs there."
+  assert_output --partial "[not checked] Dependabot update runs: no completed Dependabot update run found"
+  refute_output --partial "the update work belongs there"
   refute_stderr --partial "unbound variable"
-  assert_stderr ""
+  assert_stderr --partial "Not checked: 1 check(s)"
   run cat "$STUB_LOG"
   assert_output --partial "actions/runs?event=dynamic&status=completed"
   refute_output --partial "/jobs"
