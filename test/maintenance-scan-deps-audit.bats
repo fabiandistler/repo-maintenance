@@ -377,8 +377,8 @@ ci_audit_repo() {
   refute_output --partial "uv audit"
 }
 
-@test "jobs.md describes the outdated check as the scanner runs it" {
-  local jobs="${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/jobs.md"
+@test "the dependency audit reference describes the outdated check" {
+  local jobs="${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/deps-audit.md"
   run grep -F 'runs `uv tree --outdated --depth 1' "$jobs"
   assert_success
   run grep -F 'back to the system interpreter' "$jobs"

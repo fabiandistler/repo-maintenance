@@ -66,8 +66,8 @@ repos:
   # -i 2 -ci is two-space indent with indented case branches. The shfmt
   # default args are [--write], so custom args must repeat --write.
   # shellcheck-py instead of koalaman/shellcheck-precommit: no Docker, runs
-  # under prek and pre-commit. scop/shfmt id shfmt: prebuilt binary, no Go
-  # or Docker needed.
+  # under prek and pre-commit. Build the pinned shfmt from source to avoid
+  # expiring GitHub release URLs during hook installation.
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1-1
     hooks:
@@ -77,7 +77,7 @@ repos:
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: v3.14.1-1
     hooks:
-      - id: shfmt
+      - id: shfmt-src
         args: [-i, '2', '-ci', --write]
 
   # Shell tests: Bats on pre-push, not on commit, so commits stay fast.

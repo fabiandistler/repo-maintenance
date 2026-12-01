@@ -25,6 +25,7 @@ changed files) and `diff.patch` (the diff).
 A maintenance PR usually has no issue. Its spec is:
 
 1. **Its job's entry** in `plugins/repo-maintenance/skills/maintenance-run/references/jobs.md`.
+   Follow the entry's link when it points to a separate job reference.
    The job is the head branch name (`headRefName` in `pr.json`) between `maintenance/` and
    the trailing `-<YYYY-MM-DD>`. `init` (the bootstrap) and `migrate-runs` are not jobs; for
    them the spec is the *Bootstrap* or *Migration to run records* section of the skill.
