@@ -84,7 +84,11 @@ def parse_record(text: str, label: str) -> RunRecord:
     """A record's fields; the file name must agree with its date and job."""
     values: dict[str, str] = {}
     for line in text.splitlines():
-        match = FIELD_LINE.fullmatch(line.strip())
+        line = line.strip()
+        if line == "- report:":
+            values.setdefault("report", "")
+            continue
+        match = FIELD_LINE.fullmatch(line)
         if match and match[1] in FIELDS:
             values.setdefault(match[1], match[2].strip())
     missing = [field for field in REQUIRED if not values.get(field)]
@@ -132,9 +136,8 @@ def broken_report_references(root: Path) -> list[str]:
             or not target.is_file()
             or not target.resolve().is_relative_to(root)
         ):
-            findings.append(
-                f"{record.path}: missing or invalid report file: {record.report}"
-            )
+            label = record.report or "(empty report field)"
+            findings.append(f"{record.path}: missing or invalid report file: {label}")
     return findings
 
 

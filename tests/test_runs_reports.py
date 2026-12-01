@@ -15,6 +15,19 @@ class CheckReports(RunsRepo):
         proc = run_runs(self.repo / "maintenance/runs", "check-reports")
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_explicit_empty_fields_are_reported_and_still_count_for_cooldown(self):
+        omitted = self.record("2026-11-01", "doc-drift")
+        generated = self.record("2026-11-02", "doc-drift", "")
+        handwritten = self.record("2026-11-03", "doc-drift")
+        with (self.repo / handwritten).open("a", encoding="utf-8") as record:
+            record.write("- report:\n")
+        proc = run_runs(self.repo, "check-reports")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertIn(generated, proc.stdout)
+        self.assertIn(handwritten, proc.stdout)
+        self.assertNotIn(omitted, proc.stdout)
+        self.assertIn("last 2026-11-03", self.due()["doc-drift"])
+
     def test_lists_every_broken_reference_without_writing(self):
         self.record("2026-11-01", "doc-drift")
         self.touch("present.md")
