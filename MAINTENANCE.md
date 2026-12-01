@@ -168,3 +168,23 @@ filed from its report that a merged PR closed, plus its merged change PRs. A job
 three runs (all its runs, if it has fewer) yielded nothing is retired with the cooldown `off`.
 The run records name each run's report and PR branch, so no extra tooling is needed. If every
 job is retired, replace the plugin with a manual checklist and uninstall it.
+
+## Sunset review on 2026-12-01
+
+Keep all four active jobs. Each produced a merged fix or documentation change in its
+review window. The table covers the three latest [run records](maintenance/runs/) per active
+job, or every record for a job with fewer runs. Issue numbers identify findings from the
+reports. The linked PRs closed those issues or made the documentation change directly.
+
+| Job | Run date | Qualifying outcomes |
+|---|---|---|
+| `deps-audit` | 2026-10-25 | Issues #69 and #70 closed by [PR #75](https://github.com/fabiandistler/repo-maintenance/pull/75) |
+| | 2026-11-06 | Issues #115–117 closed by [PR #121](https://github.com/fabiandistler/repo-maintenance/pull/121) |
+| | 2026-11-21 | Issue #177 closed by [PR #179](https://github.com/fabiandistler/repo-maintenance/pull/179) and #178 by [PR #180](https://github.com/fabiandistler/repo-maintenance/pull/180) |
+| `doc-drift` | 2026-10-08 | Documentation updated in [PR #20](https://github.com/fabiandistler/repo-maintenance/pull/20) |
+| | 2026-10-31 | Documentation updated in [PR #84](https://github.com/fabiandistler/repo-maintenance/pull/84) |
+| | 2026-11-23 | Documentation updated in [PR #181](https://github.com/fabiandistler/repo-maintenance/pull/181) |
+| `error-edges` | 2026-10-18 | Issue #35 closed by [PR #36](https://github.com/fabiandistler/repo-maintenance/pull/36) and #37 by [PR #38](https://github.com/fabiandistler/repo-maintenance/pull/38) |
+| | 2026-11-07 | Issues #123–125 closed by [PR #128](https://github.com/fabiandistler/repo-maintenance/pull/128) |
+| | 2026-11-30 | Issue #222 closed by [PR #225](https://github.com/fabiandistler/repo-maintenance/pull/225) and #223 by [PR #224](https://github.com/fabiandistler/repo-maintenance/pull/224) |
+| `asset-drift` | 2026-11-02 | Issue #110 closed by [PR #111](https://github.com/fabiandistler/repo-maintenance/pull/111) |
