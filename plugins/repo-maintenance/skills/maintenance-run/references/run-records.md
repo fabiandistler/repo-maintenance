@@ -26,6 +26,16 @@ one; the file name must match `date` and `job`. One record per job and day, like
 name. `job` is a job of the table, or `init` for the bootstrap row of a migrated history,
 which `due` does not score.
 
+Run this read-only check from anywhere inside the target repository:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" check-reports
+```
+
+Each explicit `report` path is relative to the repository root and must resolve to a file
+inside the repository. The command prints each broken reference with its run record and
+exits 1 if it finds any. Records without a `report` field pass, including migrated records.
+
 ## Why `runs/` and `reports/` stay apart
 
 A record is a small, uniform ledger entry that every run writes, a PR run and a blocked scan

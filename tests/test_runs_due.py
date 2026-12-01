@@ -54,7 +54,7 @@ class RunsRepo(TempRepo):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return proc.stdout
 
-    def record(self, date: str, job: str) -> None:
+    def record(self, date: str, job: str, report: str | None = None) -> str:
         self.runs(
             "record",
             "--job",
@@ -67,7 +67,9 @@ class RunsRepo(TempRepo):
             f"maintenance/{job}-{date}",
             "--date",
             date,
+            *(("--report", report) if report is not None else ()),
         )
+        return f"maintenance/runs/{date}-{job}.md"
 
     def due(self, *skip: str) -> dict[str, str]:
         """job -> its due line, plus "next" -> the next line."""

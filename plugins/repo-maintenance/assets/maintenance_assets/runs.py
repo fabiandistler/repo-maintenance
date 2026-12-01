@@ -84,7 +84,11 @@ def parse_record(text: str, label: str) -> RunRecord:
     """A record's fields; the file name must agree with its date and job."""
     values: dict[str, str] = {}
     for line in text.splitlines():
-        match = FIELD_LINE.fullmatch(line.strip())
+        line = line.strip()
+        if line == "- report:":
+            values.setdefault("report", "")
+            continue
+        match = FIELD_LINE.fullmatch(line)
         if match and match[1] in FIELDS:
             values.setdefault(match[1], match[2].strip())
     missing = [field for field in REQUIRED if not values.get(field)]
@@ -117,6 +121,24 @@ def read_records(root: Path) -> list[RunRecord]:
             raise RepoProblem(f"{label}: expected the name <YYYY-MM-DD>-<job>.md.")
         records.append(parse_record(path.read_text(encoding="utf-8"), label))
     return records
+
+
+def broken_report_references(root: Path) -> list[str]:
+    """Find explicit report paths that do not name a file in the target repository."""
+    findings = []
+    for record in read_records(root):
+        if record.report is None:
+            continue
+        report = Path(record.report)
+        target = root / report
+        if (
+            report.is_absolute()
+            or not target.is_file()
+            or not target.resolve().is_relative_to(root)
+        ):
+            label = record.report or "(empty report field)"
+            findings.append(f"{record.path}: missing or invalid report file: {label}")
+    return findings
 
 
 def cooldown_days(value: str, job: str) -> int:
