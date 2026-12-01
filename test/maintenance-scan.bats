@@ -271,14 +271,14 @@ python_fixture() {
   refute_line "none"
 }
 
-@test "SKILL.md, jobs.md and the plugin README describe exit 6 as the scanner does" {
+@test "the skill, dependency audit reference and plugin README describe exit 6" {
   local plugin="${REPO_ROOT}/plugins/repo-maintenance"
   local skill="$plugin/skills/maintenance-run"
   run grep -F "**Blocked scan (scanner exit 6).**" "$skill/SKILL.md"
   assert_success
   run grep -F 'title `Maintenance scan blocked: <tool or source>`' "$skill/SKILL.md"
   assert_success
-  run grep -F '`[blocked]` (exit 6)' "$skill/references/jobs.md"
+  run grep -F '`[blocked]` (exit 6)' "$skill/references/deps-audit.md"
   assert_success
   run grep -Fx "## Exit codes" "$plugin/README.md"
   assert_success

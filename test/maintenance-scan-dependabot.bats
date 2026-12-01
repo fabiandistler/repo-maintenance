@@ -161,7 +161,7 @@ dependabot_repo() {
   dependabot_repo
   gh_stub
   local id other_runs=()
-  for ((id=201; id>100; id--)); do
+  for ((id = 201; id > 100; id--)); do
     other_runs+=("$id:dynamic/github-code-scanning/codeql:cancelled")
   done
   runs_fixture "${other_runs[100]}" "100:$DEP:cancelled" "99:$DEP:cancelled"
@@ -275,8 +275,8 @@ dependabot_repo() {
   refute_output --partial "/jobs"
 }
 
-@test "jobs.md and the pre-stage notes in MAINTENANCE.md describe the Dependabot finding" {
-  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/jobs.md"
+@test "the dependency audit reference and pre-stage notes describe the Dependabot finding" {
+  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/deps-audit.md"
   assert_success
   run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/MAINTENANCE.md"
   assert_success

@@ -18,31 +18,21 @@ set -uo pipefail
 usage() {
   cat <<'EOF'
 Usage: scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness>
-Deterministic scanner for the catalog jobs that have tool support. Produces
-raw findings so the agent answers only the open question (breaking-change
-risk, export really dead, nondeterminism intentional?). Works in any
-directory inside the target repo.
-  deps-audit      vulnerable or outdated dependencies (renv::vulns, OSV CRAN, uv, pip-audit),
-                  Dependabot update runs that never ran (gh)
-  dead-exports    exports with no reference outside the package (NAMESPACE, __all__)
-  test-flakiness  time, randomness, network candidates in tests/ or test/
-  -h, --help      this text
+Run from anywhere inside the target repository.
+  deps-audit      dependency vulnerabilities, outdated packages, stalled Dependabot
+  dead-exports    unused NAMESPACE and __all__ exports
+  test-flakiness  timing, randomness and network use in tests/ or test/
+  -h, --help      show help
 Examples:
   scripts/maintenance-scan.sh deps-audit
   scripts/maintenance-scan.sh test-flakiness
 Exit codes:
-  0  scan ran; test-flakiness without tests/ or test/ notes the skip on stderr, and
-     deps-audit without DESCRIPTION, pyproject.toml or requirements.txt notes the
-     skipped package audit on stdout; a check that failed with an error of its own
-     prints a [not checked] line on stdout, and stderr lists them
-  2  usage error: no or unknown job
-  3  environment: not a Git repo, or dead-exports without DESCRIPTION, pyproject.toml
-     or requirements.txt
-  6  blocked: a required tool is missing or a data source is unreachable (HTTP 403/5xx,
-     DNS, proxy); the other checks ran, each blocked one is a [blocked] line on stdout,
-     and stderr lists them
-Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
-(repo fabiandistler/repo-maintenance).
+  0  completed, including skips and failed individual checks marked [not checked]
+  2  missing or unknown job
+  3  outside Git, or dead-exports has no package manifest
+  6  blocked: a required tool is missing or a data source is unreachable
+     Other checks still run. See [blocked] in stdout and the summary in stderr.
+Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md.
 EOF
 }
 

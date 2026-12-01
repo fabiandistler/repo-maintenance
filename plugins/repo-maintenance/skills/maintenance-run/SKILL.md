@@ -218,8 +218,8 @@ Never take the job that ran longest ago in absolute terms: a 7-day job would tak
 
 ## Step 2 - Run the job
 
-Job details, evidence rules, and abort criteria are in `references/jobs.md`. Read that file
-before running the job.
+Before running the job, read its entry in `references/jobs.md` and any linked
+job reference for evidence requirements and abort criteria.
 
 If the job has a scanner, run it first and do NOT search yourself; on exit 6 (a check was
 blocked) deliver as under *Blocked scan* in step 5:

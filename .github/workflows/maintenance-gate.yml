@@ -73,6 +73,8 @@ jobs:
         run: pipx install uv==0.13.0
       - name: Baseline
         run: scripts/maintenance-baseline.sh
+      - name: Check maintenance run report references
+        run: python3 plugins/repo-maintenance/assets/maintenance-runs.py check-reports
 
   hooks:
     runs-on: ubuntu-latest
