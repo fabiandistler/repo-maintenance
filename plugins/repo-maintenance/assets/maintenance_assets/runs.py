@@ -119,6 +119,25 @@ def read_records(root: Path) -> list[RunRecord]:
     return records
 
 
+def broken_report_references(root: Path) -> list[str]:
+    """Find explicit report paths that do not name a file in the target repository."""
+    findings = []
+    for record in read_records(root):
+        if record.report is None:
+            continue
+        report = Path(record.report)
+        target = root / report
+        if (
+            report.is_absolute()
+            or not target.is_file()
+            or not target.resolve().is_relative_to(root)
+        ):
+            findings.append(
+                f"{record.path}: missing or invalid report file: {record.report}"
+            )
+    return findings
+
+
 def cooldown_days(value: str, job: str) -> int:
     match = COOLDOWN.fullmatch(value)
     if not match or int(match[1]) == 0:

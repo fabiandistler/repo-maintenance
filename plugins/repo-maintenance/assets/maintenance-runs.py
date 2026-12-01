@@ -9,6 +9,7 @@ the next job is the highest score >= 1, ties to catalog order, a job never run f
 A job whose cooldown is `off` is retired (#147): listed, never selected.
 
   due      step 1 and 6 of the run: last run, due date and score per job, then the next job
+  check-reports  list broken report references in run records, read-only
   record   step 5: write this run's record
   migrate  once per repo: turn MAINTENANCE.md's run history and Last run cells into
            records, then drop them and the status block
@@ -44,6 +45,7 @@ from maintenance_assets.runs import (
     RUNS,
     JobDue,
     RunRecord,
+    broken_report_references,
     due_table,
     next_job,
     read_records,
@@ -59,7 +61,8 @@ Examples:
     --output "report (3 findings)" --baseline "8/8 passed" \\
     --ref maintenance/deps-audit-2026-11-06 --report maintenance/reports/2026-11-06-deps-audit.md
   python3 "${CLAUDE_PLUGIN_ROOT}/assets/maintenance-runs.py" migrate --dry-run
-Exit codes: 0 done (due: also when no job is due), 2 usage, 3 environment (no Git repo,
+Exit codes: 0 done (due: also when no job is due), 1 broken report references (check-reports),
+  2 usage, 3 environment (no Git repo,
   MAINTENANCE.md missing or not migrated, malformed job table or run record),
   4 refused (record: exists, unknown job, symlinked path); nothing was written
 """
@@ -173,6 +176,11 @@ def parser() -> argparse.ArgumentParser:
         help="jobs with an open maintenance PR",
     )
     due.add_argument("--today", type=date_arg, default=None, metavar="YYYY-MM-DD")
+    verbs.add_parser(
+        "check-reports",
+        help="list broken report references, read-only",
+        description="Check repository-relative report paths. Exit 1 for broken references.",
+    )
     rec = verbs.add_parser("record", help="write this run's record")
     rec.add_argument("--job", required=True)
     rec.add_argument("--output", required=True, help='e.g. "PR", "report (2 findings)"')
@@ -200,6 +208,12 @@ def main(argv: list[str] | None = None) -> int:
         root = repo_root()
         if args.verb == "due":
             lines = due_report(root, args.today or today, args.skip)
+        elif args.verb == "check-reports":
+            findings = broken_report_references(root)
+            if findings:
+                print("\n".join(findings))
+                return 1
+            lines = ["All explicit report references resolve to repository files."]
         elif args.verb == "record":
             record = RunRecord(
                 args.date or today,
