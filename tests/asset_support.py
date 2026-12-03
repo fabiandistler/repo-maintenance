@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/repo-maintenance"
 SCRIPT = PLUGIN / "assets/maintenance-assets.py"
 SKILL = PLUGIN / "skills/maintenance-run/SKILL.md"
+BOOTSTRAP = PLUGIN / "skills/maintenance-run/references/bootstrap.md"
 TEMPLATE = PLUGIN / "assets/MAINTENANCE.template.md"
 # The script imports its maintenance_assets package from its own directory, as `python3
 # maintenance-assets.py` puts that directory first on sys.path.
@@ -112,6 +113,7 @@ class TempRepo(unittest.TestCase):
 # What the test modules import from here; the three modules are re-exported so the tests
 # import them only after the sys.path line above has run.
 __all__ = [
+    "BOOTSTRAP",
     "GATE",
     "LOCK_HEADER",
     "NEWER_SHA",

@@ -15,7 +15,7 @@ Read [Dependency audit](deps-audit.md) for the scan sources, evidence requiremen
 
 **Open question:** Do the docs still describe what the code does?
 
-**Baseline:** green, as required by precondition 2. Red or missing -> report the drift
+**Baseline:** green, as required by precondition 3. Red or missing -> report the drift
 instead of correcting the documentation.
 
 README, vignettes, roxygen2 blocks, docstrings against actual behavior:
@@ -26,7 +26,7 @@ Prove it by **running** the examples, not by reading them. In R:
 
 **Only docs are touched, never code.** A code fix to rescue the docs is a behavior change -
 the finding then goes into `maintenance/reports/<YYYY-MM-DD>-doc-drift.md` in the same PR,
-not into the diff, and SKILL.md step 5b files it as an issue.
+not into the diff, and SKILL.md step 6 files it as an issue.
 
 ---
 
@@ -60,10 +60,10 @@ Prove each candidate individually before removing it:
 
 No evidence, no removal. Put the evidence for each removal in the PR description. A finding
 this PR may not fix because the fix would change behavior goes into
-`maintenance/reports/<YYYY-MM-DD>-dead-exports.md` in the same PR; SKILL.md step 5b files it.
+`maintenance/reports/<YYYY-MM-DD>-dead-exports.md` in the same PR; SKILL.md step 6 files it.
 
 **Abort:** no test suite or red baseline -> no removal. The candidates and their evidence go
-into `maintenance/reports/<YYYY-MM-DD>-dead-exports.md` as a report PR, and step 5b files an
+into `maintenance/reports/<YYYY-MM-DD>-dead-exports.md` as a report PR, and step 6 files an
 issue for each removal the evidence supports.
 
 ---
@@ -104,7 +104,7 @@ Replace only the source of nondeterminism:
 
 **Assertions stay unchanged.** A test that checks something different afterwards is not a fix
 but a new test - and does not belong in this PR. A flaky test that needs such a change goes
-into `maintenance/reports/<YYYY-MM-DD>-test-flakiness.md` in the same PR; SKILL.md step 5b
+into `maintenance/reports/<YYYY-MM-DD>-test-flakiness.md` in the same PR; SKILL.md step 6
 files it.
 
 ---

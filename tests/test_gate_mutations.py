@@ -33,7 +33,7 @@ OWN = ".github/workflows/maintenance-gate.yml"
 # What the guard reads.
 FILES = [
     *GUARDS,
-    "plugins/repo-maintenance/skills/maintenance-run/SKILL.md",
+    "plugins/repo-maintenance/skills/maintenance-run/references/bootstrap.md",
     GATE,
     DEPS,
     EOL,
