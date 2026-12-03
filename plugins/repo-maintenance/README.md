@@ -176,7 +176,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 ```
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
-  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap-r.md (bootstrap)
+  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run

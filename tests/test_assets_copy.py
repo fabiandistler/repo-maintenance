@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from tests.asset_support import (
+    BOOTSTRAP,
     GATE,
     LOCK_HEADER,
     NOT_COPIED,
@@ -54,10 +55,13 @@ class AssetList(unittest.TestCase):
         self.assertEqual(len(targets), len(set(targets)))
 
     def test_skill_names_no_asset_but_the_scripts(self):
-        # The asset list lives only in maintenance-assets.py; the skill names only the
-        # scripts that run from the plugin, never a copied asset.
+        # The asset list lives only in maintenance-assets.py; the skill and its bootstrap
+        # reference name only the scripts that run from the plugin, never a copied asset.
         named = set(
-            re.findall(r"assets/[\w./-]+\.(?:sh|py|yml|md)", SKILL.read_text("utf-8"))
+            re.findall(
+                r"assets/[\w./-]+\.(?:sh|py|yml|md)",
+                SKILL.read_text("utf-8") + BOOTSTRAP.read_text("utf-8"),
+            )
         )
         self.assertEqual(
             named, {"assets/maintenance-assets.py", "assets/maintenance-runs.py"}
