@@ -17,12 +17,13 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness>
+Usage: scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness|mutation-survivors>
 Run from anywhere inside the target repository.
-  deps-audit      dependency vulnerabilities, outdated packages, stalled Dependabot
-  dead-exports    unused NAMESPACE and __all__ exports
-  test-flakiness  timing, randomness and network use in tests/ or test/
-  -h, --help      show help
+  deps-audit          dependency vulnerabilities, outdated packages, stalled Dependabot
+  dead-exports        unused NAMESPACE and __all__ exports
+  test-flakiness      timing, randomness and network use in tests/ or test/
+  mutation-survivors  mutants the test suites do not detect, one backend per language
+  -h, --help          show help
 Examples:
   scripts/maintenance-scan.sh deps-audit
   scripts/maintenance-scan.sh test-flakiness
@@ -46,7 +47,7 @@ case "$JOB" in
     echo "No job given. Run with --help." >&2
     exit 2
     ;;
-  deps-audit | dead-exports | test-flakiness)
+  deps-audit | dead-exports | test-flakiness | mutation-survivors)
     ;;
   *)
     echo "Unknown job: $JOB (see --help)" >&2
@@ -55,7 +56,7 @@ case "$JOB" in
     ;;
 esac
 
-# Sibling scripts (maintenance-r-advisories.py), resolved before the cd below.
+# Sibling scripts (maintenance-r-advisories.py, maintenance-mutation-<lang>), resolved before the cd below.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
@@ -65,11 +66,13 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$ROOT" || exit 3
 
 has() { command -v "$1" >/dev/null 2>&1; }
-# Job code in sibling files, so this file stays under the token limit of check-file-tokens.
-# Sourced here because it calls the helpers above; a missing file is an environment error.
+# Job code in sibling files (token limit of check-file-tokens). They call blocked(), skip()
+# and not_checked() below, which exist by the time a job runs. A missing file is an
+# environment error.
 # shellcheck source=/dev/null
 case "$JOB" in
   deps-audit) source "$SCRIPT_DIR/maintenance-scan-update-automation.sh" || exit 3 ;;
+  mutation-survivors) source "$SCRIPT_DIR/maintenance-scan-mutation.sh" || exit 3 ;;
 esac
 
 is_r_pkg() { [ -f DESCRIPTION ]; }
@@ -406,6 +409,10 @@ NOTE
     hdr "Rule for the fix"
     echo "Replace only the source of nondeterminism (withr::local_seed, fixtures, mocks)."
     echo "Assertions stay unchanged. A test that checks something different afterwards is not a fix."
+    ;;
+
+  mutation-survivors)
+    mutation_survivors
     ;;
 esac
 

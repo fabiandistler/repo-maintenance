@@ -61,6 +61,13 @@ ASSETS = (
         "scripts/maintenance-scan-update-automation.sh",
         _always,
     ),
+    # Sourced by the scanner's mutation-survivors, which exits 3 without it. The language
+    # backends, maintenance-mutation-<lang>, are listed with the markers they need.
+    Asset(
+        "assets/maintenance-scan-mutation.sh",
+        "scripts/maintenance-scan-mutation.sh",
+        _always,
+    ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
         "assets/maintenance-new-deps.py",

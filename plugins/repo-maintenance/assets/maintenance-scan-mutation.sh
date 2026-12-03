@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# maintenance-scan-mutation.sh - the mutation-survivors job (#236), sourced by
+# maintenance-scan.sh, whose blocked(), not_checked(), skip() and SCRIPT_DIR it uses.
+#
+# bats-exempt: sourced library; its tests are test/maintenance-scan-mutation.bats.
+#
+# The scanner takes no flags (#187): it computes the scope from git and hands each language
+# its files. A backend is an executable maintenance-mutation-<lang> (r, python, bash) next to
+# the scanner, called from the repo root as `maintenance-mutation-<lang> BUDGET FILE...`:
+# BUDGET is the number of mutants it may plan (what is left of the cap), FILE... are source
+# files, highest churn first. It runs the unmutated suite itself, mutates temporary copies
+# and prints records on stdout (stderr passes through):
+#
+#   count NAME N            once each: planned, filtered, assertion, crash, timeout,
+#                           tool-error, survived (planned = filtered + the five that ran)
+#   filtered REASON N       per reason; the N add up to `count filtered`
+#   finding FILE LINE MUTATOR CHANGE REPRODUCE
+#                           tab-separated, one survivor of the full suite; REPRODUCE may be empty
+#   deferred FILE           a FILE it could not fit into BUDGET (whole files only)
+#
+# Exit 0 = ran. 6 = the tool is not installable ([blocked]); 10 = the baseline suite is red
+# or missing ([skipped]); 11 = a sanity check of its own failed, such as the canary
+# ([not checked]). For 6, 10 and 11 the first stdout line is the reason. Any other status is
+# [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
+MUTATION_BUDGET=300
+MUTATION_FIRST_RUN_DAYS=30
+MUTATION_PRIORITY=()
+MUTATION_FINDINGS=()
+MUTATION_DEFERRED=()
+MUTATION_PLANNED=0
+
+# mutation_survivors - the job: scope, one backend per language within the budget, then the
+# sorted findings. Languages run in the order of their first file.
+mutation_survivors() {
+  local since budget path lang languages=() files=()
+  since="$(mutation_since)"
+  mutation_scope "$since"
+  if [ "${#MUTATION_PRIORITY[@]}" -eq 0 ]; then
+    echo "[mutation] nothing in scope: no source file changed since $since"
+    return 0
+  fi
+  budget="$MUTATION_BUDGET"
+  for path in "${MUTATION_PRIORITY[@]}"; do
+    lang="$(mutation_language "$path")"
+    case " ${languages[*]-} " in *" $lang "*) ;; *) languages+=("$lang") ;; esac
+  done
+  for lang in "${languages[@]}"; do
+    files=()
+    for path in "${MUTATION_PRIORITY[@]}"; do
+      [ "$(mutation_language "$path")" = "$lang" ] && files+=("$path")
+    done
+    MUTATION_PLANNED=0 # stays 0 unless the backend ran and passed the checks
+    if [ "$budget" -eq 0 ]; then
+      MUTATION_DEFERRED+=("${files[@]}")
+    else
+      mutation_run_backend "$lang" "$budget" "${files[@]}"
+      budget=$((budget - MUTATION_PLANNED))
+    fi
+  done
+  mutation_report
+}
+
+# mutation_language FILE - r, python or bash for a source file, nothing for any other file.
+mutation_language() {
+  case "$1" in
+    *.R | *.r) echo r ;;
+    *.py) echo python ;;
+    *.sh | *.bash) echo bash ;;
+  esac
+}
+
+# is_test_file FILE - in a test directory, or named like a test of the three languages.
+is_test_file() {
+  local base="${1##*/}"
+  [[ /$1 == */test/* || /$1 == */tests/* || $base == test_* || $base == test-* || $base == *_test.py || $base == *.bats ]]
+}
+
+# mutation_since - the date of the newest run record of the job, else 30 days ago.
+mutation_since() {
+  local record date=""
+  for record in maintenance/runs/????-??-??-mutation-survivors.md; do
+    [ -f "$record" ] && date="${record#maintenance/runs/}" && date="${date%%-mutation-survivors.md}"
+  done
+  printf '%s\n' "${date:-$MUTATION_FIRST_RUN_DAYS days ago}"
+}
+
+# mutation_scope SINCE - set MUTATION_PRIORITY to the source files changed since SINCE, the
+# most committed first. Test files and symlinks are no sources.
+mutation_scope() {
+  local path
+  MUTATION_PRIORITY=()
+  while IFS= read -r path; do
+    [ -f "$path" ] && [ ! -L "$path" ] && [ -n "$(mutation_language "$path")" ] || continue
+    is_test_file "$path" || MUTATION_PRIORITY+=("$path")
+  done < <(git -c core.quotepath=off log --since="$1" --no-merges --diff-filter=AMR --name-only --pretty=format: |
+    grep . | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 | sed 's/^ *[0-9]* //')
+}
+
+# mutation_run_backend LANG BUDGET FILE... - run the backend of LANG and mark its outcome. On
+# success print its summary line and add its counts, findings and deferrals to the run's.
+mutation_run_backend() {
+  local lang="$1" budget="$2" backend out status started="$SECONDS" reason
+  shift 2
+  backend="$SCRIPT_DIR/maintenance-mutation-$lang"
+  if [ ! -x "$backend" ]; then
+    blocked "$lang" "tool missing - maintenance-mutation-$lang next to the scanner"
+    return 1
+  fi
+  out="$("$backend" "$budget" "$@")"
+  status=$?
+  reason="${out%%$'\n'*}"
+  case $status in
+    0) mutation_read_records "$lang" "$budget" "$out" "$((SECONDS - started))" ;;
+    6) blocked "$lang" "${reason:-backend blocked}" ;;
+    10) skip "$lang: ${reason:-baseline suite red or missing}" ;;
+    11) not_checked "$lang" "${reason:-backend sanity check failed}" ;;
+    *) not_checked "$lang" "backend exited $status" ;;
+  esac
+}
+
+# mutation_read_records LANG BUDGET OUTPUT ELAPSED - parse and check the records of
+# a backend that ran; return 1 after marking the language [not checked].
+mutation_read_records() {
+  local lang="$1" budget="$2" out="$3" elapsed="$4" line
+  local count_planned="" count_filtered="" count_assertion="" count_crash="" count_timeout=""
+  local count_tool_error="" count_survived="" reason_sum=0 reasons_text="" findings=() deferred=()
+  while IFS= read -r line; do
+    [ -z "$line" ] || mutation_parse_record "$line" || {
+      not_checked "$lang" "backend output malformed"
+      return 1
+    }
+  done <<<"$out"
+  local counts=("$count_planned" "$count_filtered" "$count_assertion" "$count_crash" "$count_timeout" "$count_tool_error" "$count_survived")
+  [[ ${counts[*]} =~ ^[0-9]+(\ [0-9]+){6}$ ]] || {
+    not_checked "$lang" "backend output malformed"
+    return 1
+  }
+  if [ "$count_planned" -gt "$budget" ]; then
+    not_checked "$lang" "planned exceeds the mutant budget"
+    return 1
+  fi
+  if [ "$reason_sum" -ne "$count_filtered" ] ||
+    [ "$count_planned" -ne $((count_filtered + count_assertion + count_crash + count_timeout + count_tool_error + count_survived)) ]; then
+    not_checked "$lang" "counts do not reconcile"
+    return 1
+  fi
+  if [ $((count_assertion + count_crash)) -eq 0 ]; then
+    not_checked "$lang" "K = 0 (sanity check failed)"
+    return 1
+  fi
+  printf '[mutation] %s: planned %s | assertion %s | crash %s | timeout %s | tool-error %s | survived %s | filtered %s%s | elapsed %ss\n' \
+    "$lang" "$count_planned" "$count_assertion" "$count_crash" "$count_timeout" "$count_tool_error" \
+    "$count_survived" "$count_filtered" "${reasons_text:+ ($reasons_text)}" "$elapsed"
+  MUTATION_PLANNED="$count_planned"
+  MUTATION_FINDINGS+=("${findings[@]+"${findings[@]}"}")
+  MUTATION_DEFERRED+=("${deferred[@]+"${deferred[@]}"}")
+}
+
+# mutation_parse_record LINE - take one record of a backend into the variables of
+# mutation_read_records, which this runs under (bash scoping is dynamic). Return 1 for a
+# record that is not in the contract or repeats a count.
+mutation_parse_record() {
+  local line="$1" kind rest name value file row_line mutator change reproduce
+  kind="${line%%[[:space:]]*}"
+  rest="${line#"$kind"}"
+  rest="${rest#[[:space:]]}"
+  case "$kind" in
+    count)
+      name="${rest%% *}"
+      value="${rest#* }"
+      [[ $value =~ ^[0-9]+$ ]] || return 1
+      case $name in planned | filtered | assertion | crash | timeout | tool-error | survived) ;; *) return 1 ;; esac
+      name="count_${name//-/_}"
+      [ -z "${!name}" ] || return 1
+      printf -v "$name" '%s' "$value"
+      ;;
+    filtered)
+      name="${rest%% *}"
+      value="${rest#* }"
+      [[ $name =~ ^[a-z][a-z-]*$ && $value =~ ^[0-9]+$ ]] || return 1
+      reason_sum=$((reason_sum + value))
+      reasons_text+="${reasons_text:+, }$name $value"
+      ;;
+    finding)
+      IFS=$'\t' read -r file row_line mutator change reproduce <<<"$rest"
+      [[ -n $file && $row_line =~ ^[0-9]+$ && -n $mutator && -n $change ]] || return 1
+      findings+=("$lang"$'\t'"$file"$'\t'"$row_line"$'\t'"$mutator"$'\t'"$change"$'\t'"$reproduce")
+      ;;
+    deferred) deferred+=("$rest") ;;
+    *) return 1 ;;
+  esac
+}
+
+# mutation_report - the sorted findings of all languages and the deferred files.
+mutation_report() {
+  local path
+  if [ "${#MUTATION_FINDINGS[@]}" -gt 0 ]; then
+    printf '%s\n' "${MUTATION_FINDINGS[@]}" | LC_ALL=C sort -t $'\t' -k2,2 -k3,3n -k4,4 |
+      awk -F'\t' '{ printf "[finding] %s %s:%s %s\n          %s\n", $1, $2, $3, $4, $5
+                    if ($6 != "") printf "          reproduce: %s\n", $6 }'
+  fi
+  for path in "${MUTATION_DEFERRED[@]+"${MUTATION_DEFERRED[@]}"}"; do
+    echo "[mutation] deferred: $path"
+  done
+}
