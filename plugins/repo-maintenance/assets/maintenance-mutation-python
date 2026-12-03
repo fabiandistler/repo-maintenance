@@ -18,6 +18,7 @@ target must not need anything outside the git-tracked and untracked, non-ignored
 """
 
 import ast
+import fcntl
 import json
 import os
 import queue
@@ -30,6 +31,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 # The proposed cutoff needs maintainer approval (#238): a week after the 8.9.0 release, so
@@ -41,7 +43,6 @@ TIMEOUT_FACTOR = 10  # per mutant, times the baseline run
 BASELINE_TIMEOUT_SECONDS = 1800
 # uvx start and cosmic-ray bookkeeping around the test run, which the suite timeout bounds.
 TOOL_SLACK_SECONDS = 120
-TIMEOUT_MARKER = "maintenance-mutation: suite timed out"
 CRASH_LOG = "MAINTENANCE_MUTATION_CRASH_LOG"
 
 SITECUSTOMIZE = """\
@@ -130,7 +131,7 @@ class Stop(Exception):
 
 def main(argv):
     if argv[:1] == ["--run-suite"]:
-        return run_suite_with_timeout(float(argv[1]), argv[3:])
+        return run_suite_with_timeout(float(argv[1]), Path(argv[2]), argv[4:])
     if len(argv) < 2 or not argv[0].isdigit():
         print("usage: maintenance-mutation-python BUDGET FILE...", file=sys.stderr)
         return 2
@@ -143,19 +144,44 @@ def main(argv):
     return 0
 
 
-def run_suite_with_timeout(seconds, command):
-    """The test command of every mutant: kill the suite's whole process group at the limit.
-
-    cosmic-ray's own timeout only exists in its session mode, which has no isolated copies.
-    """
-    suite = subprocess.Popen(command, start_new_session=True)
+def run_suite_with_timeout(seconds, state_path, command):
+    """Run inside cosmic-ray's test session, with both timeouts able to stop it."""
+    runner_group = os.getpid()
+    with locked_runner_state(state_path) as state:
+        if state.read() or os.getsid(0) != runner_group:
+            return 125
+        # The outer timeout takes the same lock before closing this invocation.
+        write_runner_state(state, str(runner_group))
+        try:
+            suite = subprocess.Popen(command)
+        except OSError:
+            write_runner_state(state, "")
+            raise
     try:
-        return suite.wait(timeout=seconds)
+        status = suite.wait(timeout=seconds)
     except subprocess.TimeoutExpired:
-        os.killpg(suite.pid, signal.SIGKILL)
-        suite.wait()
-        print(TIMEOUT_MARKER)
+        with locked_runner_state(state_path) as state:
+            write_runner_state(state, "timeout")
+            # cosmic-ray created this session for the runner and its suite alone.
+            os.killpg(runner_group, signal.SIGKILL)
         return 124
+    with locked_runner_state(state_path) as state:
+        write_runner_state(state, "")
+    return status
+
+
+@contextmanager
+def locked_runner_state(path):
+    with open(path, "r+", encoding="utf-8") as state:
+        fcntl.flock(state, fcntl.LOCK_EX)
+        yield state
+
+
+def write_runner_state(state, value):
+    state.seek(0)
+    state.write(value)
+    state.truncate()
+    state.flush()
 
 
 def mutate(budget, files):
@@ -289,8 +315,8 @@ def suite_env(hook_dir, crash_log):
 
 def copy_tracked_files(source, target):
     """A copy of the files git knows or would add (submodules whole), without .git."""
-    names = (
-        subprocess.run(
+    try:
+        listing = subprocess.run(
             [
                 "git",
                 "-C",
@@ -304,9 +330,11 @@ def copy_tracked_files(source, target):
             capture_output=True,
             check=True,
         )
-        .stdout.decode("utf-8")
-        .split("\0")
-    )
+    except FileNotFoundError:
+        raise Stop(6, "git not on PATH") from None
+    except subprocess.CalledProcessError:
+        raise Stop(10, "git could not list files for the working copy") from None
+    names = listing.stdout.decode("utf-8").split("\0")
     for name in filter(None, names):
         if os.path.lexists(source / name):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
@@ -414,18 +442,32 @@ def spread(mutants, count):
 
 def run_all(mutants, suite, timeout, pristine, scratch):
     """One result per mutant, on as many copies of the tree as the machine has CPUs."""
-    workers = max(1, min(len(os.sched_getaffinity(0)), len(mutants)))
+    if not mutants:
+        return []
+    workers = min(len(os.sched_getaffinity(0)), len(mutants))
     trees = queue.Queue()
-    trees.put(pristine)
-    for number in range(1, workers):
-        trees.put(shutil.copytree(pristine, scratch / f"copy-{number}", symlinks=True))
+
+    def new_tree():
+        directory = Path(tempfile.mkdtemp(dir=scratch, prefix="worker-"))
+        return shutil.copytree(pristine, directory, symlinks=True, dirs_exist_ok=True)
+
+    for _ in range(workers):
+        trees.put(new_tree())
 
     def one(mutant):
         tree = trees.get()
+        reusable = False
         try:
-            return run_mutant(mutant, suite, timeout, tree, scratch / "hook")
+            if tree is None:
+                tree = new_tree()
+            outcome = run_mutant(mutant, suite, timeout, tree, scratch / "hook")
+            # An interrupted tool may have died before undoing the mutation.
+            reusable = outcome[0] not in ("timeout", "tool-error")
+            return outcome
         finally:
-            trees.put(tree)
+            trees.put(tree if reusable else None)
+            if tree is not None and not reusable:
+                shutil.rmtree(tree)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(one, mutants))
@@ -444,37 +486,41 @@ def run_mutant(mutant, suite, timeout, tree, hook_dir):
 def mutate_and_test(mutant, command, timeout, tree, hook_dir):
     crash_log = tree / ".maintenance-mutation-crashes"
     crash_log.unlink(missing_ok=True)
-    runner = [
-        sys.executable,
-        os.path.abspath(__file__),
-        "--run-suite",
-        str(timeout),
-        "--",
-        *command,
-    ]
-    tool = subprocess.Popen(
-        [
-            *UVX,
-            "mutate-and-test",
-            mutant.path,
-            mutant.operator,
-            str(mutant.occurrence),
-            shlex.join(runner),
-        ],
-        cwd=tree,
-        env=suite_env(hook_dir, crash_log),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    )
+    with tempfile.NamedTemporaryFile(dir=tree.parent, prefix="suite-") as runner_state:
+        runner = [
+            sys.executable,
+            os.path.abspath(__file__),
+            "--run-suite",
+            str(timeout),
+            runner_state.name,
+            "--",
+            *command,
+        ]
+        with subprocess.Popen(
+            [
+                *UVX,
+                "mutate-and-test",
+                mutant.path,
+                mutant.operator,
+                str(mutant.occurrence),
+                shlex.join(runner),
+            ],
+            cwd=tree,
+            env=suite_env(hook_dir, crash_log),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        ) as tool:
+            try:
+                stdout, _ = tool.communicate(timeout=timeout + TOOL_SLACK_SECONDS)
+            except subprocess.TimeoutExpired:
+                return stop_timed_out_tool(tool, runner_state.name), ""
+        with locked_runner_state(runner_state.name) as state:
+            if state.read() == "timeout":
+                return "timeout", ""
     try:
-        stdout, _ = tool.communicate(timeout=timeout + TOOL_SLACK_SECONDS)
         result = json.loads(stdout)
-    except subprocess.TimeoutExpired:
-        os.killpg(tool.pid, signal.SIGKILL)
-        tool.communicate()
-        return "tool-error", ""
     except json.JSONDecodeError:
         return "tool-error", ""
     diff = result["diff"] or ""
@@ -485,9 +531,20 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
         return "tool-error", diff
     if result["test_outcome"] == "survived":
         return "survived", diff
-    if TIMEOUT_MARKER in (result["output"] or ""):
-        return "timeout", diff
     return ("crash" if crash_log.exists() else "assertion"), diff
+
+
+def stop_timed_out_tool(tool, state_path):
+    with locked_runner_state(state_path) as state:
+        suite_state = state.read()
+        write_runner_state(state, "cancelled")
+        with suppress(ProcessLookupError):
+            os.killpg(tool.pid, signal.SIGKILL)
+        if suite_state.isdecimal():
+            with suppress(ProcessLookupError):
+                os.killpg(int(suite_state), signal.SIGKILL)
+    tool.wait()
+    return "timeout" if suite_state == "timeout" else "tool-error"
 
 
 def report(planned, filtered, results, deferred, suite):

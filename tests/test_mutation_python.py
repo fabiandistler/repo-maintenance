@@ -14,11 +14,13 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+from contextlib import suppress
 from pathlib import Path
 from unittest.mock import patch
 
@@ -115,7 +117,9 @@ class BackendCase(unittest.TestCase):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text(text, encoding="utf-8")
 
-    def run_backend(self, budget: int, *files: str, path: str | None = None):
+    def run_backend(
+        self, budget: int, *files: str, path: str | None = None, entry_point=BACKEND
+    ):
         mutants = self.tmp / "mutants.json"
         mutants.write_text(json.dumps(self.mutants))
         env = {
@@ -127,12 +131,13 @@ class BackendCase(unittest.TestCase):
             **self.env,
         }
         return subprocess.run(
-            [sys.executable, str(BACKEND), str(budget), *files],
+            [sys.executable, str(entry_point), str(budget), *files],
             cwd=self.repo,
             env=env,
             capture_output=True,
             text=True,
             check=False,
+            timeout=20,
         )
 
     def records(self, *args, **kwargs) -> list[str]:
@@ -232,6 +237,72 @@ class Records(BackendCase):
         self.mutants["calc.py"] = [mutant("hang", "core/Hang")]
         self.assertIn("count timeout 1", self.records(300, "calc.py"))
 
+    def test_a_tool_timeout_stops_suite_descendants_and_discards_the_copy(self):
+        self.mutants["calc.py"] = [
+            mutant("outer-hang", "core/A"),
+            mutant("assertion", "core/B"),
+        ]
+        processes = self.tmp / "suite-processes"
+        self.env["STUB_SUITE_PROCESSES"] = str(processes)
+        (self.repo / "tests/test_calc.py").write_text(
+            textwrap.dedent("""\
+                import os
+                import subprocess
+                import sys
+                import time
+                import unittest
+                from pathlib import Path
+
+                import calc
+
+
+                class CalcTest(unittest.TestCase):
+                    def test_add(self):
+                        if getattr(calc, "OUTER_HANG", False):
+                            child = subprocess.Popen(
+                                [sys.executable, "-c", "import time; time.sleep(60)"],
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL,
+                            )
+                            Path(os.environ["STUB_SUITE_PROCESSES"]).write_text(
+                                f"{os.getpid()} {child.pid}"
+                            )
+                            child.wait()
+                        time.sleep(0.2)
+                        self.assertEqual(calc.add(1, 2), 3)
+                """),
+            encoding="utf-8",
+        )
+        entry_point = self.tmp / "short-tool-deadline.py"
+        entry_point.write_text(
+            "import runpy, sys\n"
+            f"main = runpy.run_path({str(BACKEND)!r})['main']\n"
+            "main.__globals__['TOOL_SLACK_SECONDS'] = 0\n"
+            "main.__globals__['os'].sched_getaffinity = lambda pid: {0}\n"
+            "raise SystemExit(main(sys.argv[1:]))\n",
+            encoding="utf-8",
+        )
+
+        def process_ids():
+            return [int(pid) for pid in processes.read_text().split()]
+
+        def cleanup_processes():
+            if processes.exists():
+                for pid in process_ids():
+                    with suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGKILL)
+
+        self.addCleanup(cleanup_processes)
+        records = self.records(300, "calc.py", entry_point=entry_point)
+        self.assertTrue(processes.exists(), "the timed-out suite never started")
+        for pid in process_ids():
+            stat_file = Path(f"/proc/{pid}/stat")
+            with suppress(FileNotFoundError):
+                self.assertEqual(stat_file.read_text().split(") ", 1)[1][0], "Z")
+        self.assertIn("count tool-error 1", records)
+        self.assertIn("count timeout 0", records)
+        self.assertIn("count assertion 1", records)
+
     def test_budget_counts_filtered_mutants_and_defers_whole_files(self):
         self.mutants["calc.py"] = [mutant("assertion", f"core/A{i}") for i in range(3)]
         self.mutants["util.py"] = [mutant("assertion", "core/B")]
@@ -254,6 +325,54 @@ class ExitStatus(BackendCase):
         self.assertEqual(
             (done.returncode, self.first_line(done)), (6, "uvx not on PATH")
         )
+
+    def test_missing_git_is_blocked(self):
+        done = self.run_backend(300, "calc.py", path=str(self.bin))
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr), (6, "git not on PATH\n", "")
+        )
+
+    def test_failed_git_listing_is_skipped(self):
+        git = self.bin / "git"
+        git.write_text("#!/bin/sh\necho 'internal path' >&2\nexit 128\n")
+        git.chmod(0o755)
+        done = self.run_backend(300, "calc.py")
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr),
+            (10, "git could not list files for the working copy\n", ""),
+        )
+
+    def test_a_non_repository_is_skipped(self):
+        shutil.rmtree(self.repo / ".git")
+        done = self.run_backend(300, "calc.py")
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr),
+            (10, "git could not list files for the working copy\n", ""),
+        )
+
+    def test_the_suite_runner_only_starts_in_an_active_tool_session(self):
+        state = self.tmp / "runner-state"
+        marker = self.tmp / "suite-ran"
+        for state_text, new_session in (("", False), ("cancelled", True)):
+            with self.subTest(state=state_text, new_session=new_session):
+                state.write_text(state_text, encoding="utf-8")
+                done = subprocess.run(
+                    [
+                        sys.executable,
+                        str(BACKEND),
+                        "--run-suite",
+                        "1",
+                        str(state),
+                        "--",
+                        sys.executable,
+                        "-c",
+                        f"from pathlib import Path; Path({str(marker)!r}).touch()",
+                    ],
+                    check=False,
+                    start_new_session=new_session,
+                )
+                self.assertEqual(done.returncode, 125)
+                self.assertFalse(marker.exists())
 
     def test_cosmic_ray_that_does_not_install_is_blocked(self):
         self.env["STUB_MODE"] = "not-installable"

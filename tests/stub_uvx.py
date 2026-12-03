@@ -21,6 +21,7 @@ APPENDED_CODE = {
     "crash": '\nraise TypeError("mutant")\n',
     "survive": "",
     "other-only": "\nOTHER = True\n",
+    "outer-hang": "\nOUTER_HANG = True\n",
     "hang": "\nimport time\ntime.sleep(60)\n",
 }
 
@@ -55,13 +56,17 @@ def mutate_and_test(module, operator, occurrence, test_command):
     path = Path(module)
     original = path.read_bytes()
     path.write_bytes(original + APPENDED_CODE[mode].encode())
+    command = shlex.split(test_command)
+    if mode == "outer-hang":
+        command[command.index("--run-suite") + 1] = "60"
     try:
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         suite = subprocess.run(
-            shlex.split(test_command),
+            command,
             env=env,
             capture_output=True,
             check=False,
+            start_new_session=True,
         )
     finally:
         path.write_bytes(original)
