@@ -1,0 +1,6 @@
+Package: muttest
+Title: Stand-in for muttest 0.3.0 in the Bats tests of maintenance-mutation-r
+Version: 0.3.0
+Description: The calls of maintenance-mutation-r.R with a sequential runner and a plain test convention, so no network or testthat is needed.
+License: MIT
+Imports: R6
