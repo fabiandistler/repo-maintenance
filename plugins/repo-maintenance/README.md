@@ -71,6 +71,7 @@ first; uncommitted changes or untracked files stop it.
   hook config.
 - commit-SHA pins (`<action>@<SHA> # <tag>`) for the actions of the repo's existing workflows,
   since the gate's zizmor fails tag refs. Its other findings are listed in the PR, not fixed.
+- `scripts/maintenance-mutation-bash` for repos with Bats tests, called by `mutation-survivors`.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -188,6 +189,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness, mutation-survivors)
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
+  assets/maintenance-mutation-bash           Bash backend of mutation-survivors: bashtion at a pinned version and SHA-256, run against the Bats tests of each source
   assets/maintenance-mutation-r              R backend of mutation-survivors: requires muttest 0.3.0 (blocked if missing), runs the driver (R projects)
   assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
