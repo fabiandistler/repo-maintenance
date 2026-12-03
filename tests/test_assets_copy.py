@@ -19,6 +19,7 @@ from tests.asset_support import (
     PLUGIN,
     ROOT,
     SCANNER,
+    SCANNER_SIBLING,
     SHA,
     SKILL,
     TempRepo,
@@ -74,6 +75,7 @@ class Copy(TempRepo):
         out = self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
         copied = {
             SCANNER,
+            SCANNER_SIBLING,
             "scripts/maintenance-new-deps.py",
             "scripts/maintenance-python-eol.py",
             "scripts/maintenance-instruction-unicode.py",
@@ -119,6 +121,7 @@ class Copy(TempRepo):
                 "MAINTENANCE.md",
                 "maintenance/assets.lock",
                 SCANNER,
+                SCANNER_SIBLING,
                 "scripts/maintenance-new-deps.py",
                 "scripts/maintenance-r-advisories.py",
             },

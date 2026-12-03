@@ -37,6 +37,7 @@ SHA = "7d63597a2ec6"
 NEWER_SHA = "0123456789ab"
 LOCK_HEADER = "path\tsource\tplugin_sha\tsha256\n"
 SCANNER = "scripts/maintenance-scan.sh"
+SCANNER_SIBLING = "scripts/maintenance-scan-update-automation.sh"
 GATE = ".github/workflows/maintenance-gate.yml"
 
 

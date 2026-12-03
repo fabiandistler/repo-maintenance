@@ -45,7 +45,8 @@ first; uncommitted changes or untracked files stop it.
 
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
-- `scripts/maintenance-scan.sh`, the scanner; for R projects also
+- `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`,
+  which it sources; for R projects also
   `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
@@ -184,6 +185,7 @@ plugins/repo-maintenance/
   assets/maintenance-runs.py                 run records: next due job, check report references, record a run, migrate old catalogs; runs from the plugin, never copied
   assets/maintenance_assets/                 the modules of both scripts, one per topic (asset list, lock, pins, catalog, runs); never copied
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness)
+  assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates

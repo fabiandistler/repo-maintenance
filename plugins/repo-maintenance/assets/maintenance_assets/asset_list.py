@@ -55,6 +55,12 @@ CATALOG = Asset("assets/MAINTENANCE.template.md", "MAINTENANCE.md", _always)
 
 ASSETS = (
     Asset("assets/maintenance-scan.sh", "scripts/maintenance-scan.sh", _always),
+    # Sourced by the scanner's deps-audit, which exits 3 without it.
+    Asset(
+        "assets/maintenance-scan-update-automation.sh",
+        "scripts/maintenance-scan-update-automation.sh",
+        _always,
+    ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
         "assets/maintenance-new-deps.py",
