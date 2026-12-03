@@ -134,8 +134,7 @@ ensure_bashtion() {
   BASHTION="$WORKDIR/bashtion"
 }
 
-# find_bats - set BATS to the repo's own bats-core, else the one on PATH. Print the reason
-# and return 1 if there is none.
+# find_bats prefers repo bats-core to PATH, or explains a missing suite and returns 1.
 find_bats() {
   if [ -x test/bats/bats-core/bin/bats ]; then
     BATS="test/bats/bats-core/bin/bats"
@@ -184,7 +183,7 @@ baseline_timeout() {
   }
   # Strip the locale-dependent decimal separator without changing the Bats suite's locale.
   ms=$(((${EPOCHREALTIME//[^0-9]/} - ${started//[^0-9]/}) / 1000))
-  timeout_of[$1]="$(((ms * TIMEOUT_FACTOR + 999) / 1000))s"
+  timeout_of[$1]="$((ms > 0 ? (ms * TIMEOUT_FACTOR + 999) / 1000 : 1))s" # 0s selects bashtion's default.
 }
 
 # run_bashtion FILE TESTS JOBS TIMEOUT - mutate FILE; the JSON report lands in

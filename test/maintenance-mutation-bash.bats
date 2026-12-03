@@ -1,7 +1,6 @@
 #!/usr/bin/env bats
-# maintenance-mutation-bash (#239): the Bash backend of mutation-survivors. Its contract is the
-# comment at the top of maintenance-scan-mutation.sh. bashtion, bats, curl and uname are stubs
-# on PATH; the tests need git and jq only and never touch the network.
+# Bash backend contract (#239): see maintenance-scan-mutation.sh. The tests need git and jq
+# and use PATH stubs for bashtion, bats, curl and uname to avoid network calls.
 
 setup() {
   load test_helper
@@ -18,8 +17,7 @@ setup() {
   report_for src/foo.sh 4 0 0 0
 }
 
-# stub_bashtion - a bashtion on PATH: --version, --list and a run answer from the files
-# that mutants_for and report_for write.
+# stub_bashtion answers --version, --list and runs on PATH from mutants_for and report_for.
 stub_bashtion() {
   cat >"${BATS_TEST_TMPDIR}/bin/bashtion" <<'EOF'
 #!/usr/bin/env bash
@@ -41,8 +39,7 @@ EOF
 # mutants_for FILE N - what `bashtion --list --target FILE` reports.
 mutants_for() { echo "$2" >"${STUB_DIR}/${1//\//_}.n"; }
 
-# report_for FILE KILLED TIMEOUT SURVIVED ERRORS - the JSON report of a run on FILE. Each
-# survivor is a `-gt` to `-ge` mutant with the key key<i> on line 10+i.
+# report_for FILE KILLED TIMEOUT SURVIVED ERRORS - JSON with survivor key<i> on line 10+i (-gt to -ge).
 report_for() {
   jq -n --arg file "$1" --argjson killed "$2" --argjson timeout "$3" --argjson survived "$4" --argjson errors "$5" '{
     total_mutants: ($killed + $timeout + $survived + $errors), killed: $killed, timeout: $timeout,
@@ -109,6 +106,10 @@ backend_pinned_to() {
   assert_success
   run grep -E '^bashtion --target' "$STUB_LOG"
   assert_output --regexp '^bashtion --target src/foo\.sh --test test/foo\.bats --bats bats --no-coverage --no-cache --jobs [0-9]+ --timeout (5|6)s --format json -q$'
+  printf 'unset EPOCHREALTIME\nEPOCHREALTIME=1.000000\n' >"$STUB_DIR/fixed-clock"
+  BASH_ENV="$STUB_DIR/fixed-clock" run --separate-stderr backend 300 src/foo.sh
+  assert_success
+  grep -q -e ' --timeout 1s ' "$STUB_LOG"
 }
 
 @test "the repo's own bats-core is preferred over the one on PATH" {
