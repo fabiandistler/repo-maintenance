@@ -22,6 +22,13 @@
 # or missing ([skipped]); 11 = a sanity check of its own failed, such as the canary
 # ([not checked]). For 6, 10 and 11 the first stdout line is the reason. Any other status is
 # [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
+#
+# Scope, in this order: the `- mutation-survivors: <path>` bullets under `## Backlog` in
+# MAINTENANCE.md (a stale one prints `[mutation] backlog entry gone: <file>`), the sources
+# changed since the last run, the sources of the changed tests (`[mutation] not mapped:
+# <test>` for a test with none). The scanner only reads the Backlog. The run writes it: after
+# a run it keeps exactly the `[mutation] deferred: <file>` lines as bullets, so deferred
+# files come back even if they never change again.
 MUTATION_BUDGET=300
 MUTATION_FIRST_RUN_DAYS=30
 MUTATION_PRIORITY=()
@@ -84,16 +91,99 @@ mutation_since() {
   printf '%s\n' "${date:-$MUTATION_FIRST_RUN_DAYS days ago}"
 }
 
-# mutation_scope SINCE - set MUTATION_PRIORITY to the source files changed since SINCE, the
-# most committed first. Test files and symlinks are no sources.
+# mutation_is_source FILE - a regular file of one of the three languages that is no test.
+mutation_is_source() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ -n "$(mutation_language "$1")" ] && ! is_test_file "$1"
+}
+
+# mutation_scope SINCE - set MUTATION_PRIORITY to the files to mutate, each once, in this
+# order: the Backlog files, the source files changed since SINCE (the most committed first),
+# then the sources that the changed tests map to. Test files and symlinks are no sources.
 mutation_scope() {
-  local path
+  local path tests=()
   MUTATION_PRIORITY=()
+  mutation_read_backlog
   while IFS= read -r path; do
-    [ -f "$path" ] && [ ! -L "$path" ] && [ -n "$(mutation_language "$path")" ] || continue
-    is_test_file "$path" || MUTATION_PRIORITY+=("$path")
+    [ -f "$path" ] && [ ! -L "$path" ] || continue
+    if mutation_is_source "$path"; then
+      mutation_enqueue "$path"
+    elif mutation_is_test "$path"; then
+      tests+=("$path")
+    fi
   done < <(git -c core.quotepath=off log --since="$1" --no-merges --diff-filter=AMR --name-only --pretty=format: |
     grep . | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 | sed 's/^ *[0-9]* //')
+  mutation_map_tests "${tests[@]+"${tests[@]}"}"
+}
+
+# mutation_enqueue FILE - append FILE to MUTATION_PRIORITY unless it is already there.
+mutation_enqueue() {
+  local queued
+  for queued in "${MUTATION_PRIORITY[@]+"${MUTATION_PRIORITY[@]}"}"; do
+    [ "$queued" = "$1" ] && return 0
+  done
+  MUTATION_PRIORITY+=("$1")
+}
+
+# mutation_read_backlog - enqueue the `- mutation-survivors: <path>` bullets under
+# `## Backlog` in MAINTENANCE.md, in file order. The scanner only reads the Backlog; the run
+# writes it (the files of the `deferred` lines). An entry that is no source file any more
+# (deleted, renamed, now a symlink or a test) is reported and dropped.
+mutation_read_backlog() {
+  local line path in_backlog=0
+  [ -f MAINTENANCE.md ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+      "## Backlog" | "## Backlog "*) in_backlog=1 ;;
+      "## "*) in_backlog=0 ;;
+      "- mutation-survivors: "*)
+        [ "$in_backlog" -eq 1 ] || continue
+        path="${line#- mutation-survivors: }"
+        path="${path%"${path##*[![:space:]]}"}"
+        if mutation_is_source "$path"; then
+          mutation_enqueue "$path"
+        else
+          echo "[mutation] backlog entry gone: $path"
+        fi
+        ;;
+    esac
+  done <MAINTENANCE.md
+}
+
+# mutation_is_test FILE - a test whose source it names: *.bats, test_*.py, *_test.py and
+# test_*.R or test-*.R. Helpers in a test directory (conftest.py, test_helper.bash) are not.
+mutation_is_test() {
+  local base="${1##*/}"
+  [[ $base == *.bats || $base == test_*.py || $base == *_test.py || $base == test[_-]*.[Rr] ]]
+}
+
+# mutation_map_tests TEST... - enqueue the sources a changed test belongs to: those whose
+# file stem is a prefix of the test's stem after it lost `test_` or `test-`
+# (`maintenance-scan-dependabot.bats` -> `maintenance-scan.sh`). Print `[mutation] not mapped:
+# TEST` for a test that matches no source; every tracked source is a candidate.
+mutation_map_tests() {
+  local test_file stem source_stem path sources=() hits=() mapped
+  [ "$#" -gt 0 ] || return 0
+  while IFS= read -r path; do
+    if mutation_is_source "$path"; then sources+=("$path"); fi
+  done < <(git -c core.quotepath=off ls-files)
+  for test_file in "$@"; do
+    stem="${test_file##*/}"
+    stem="${stem%.*}"
+    stem="${stem#test[_-]}"
+    mapped=0
+    for path in "${sources[@]+"${sources[@]}"}"; do
+      source_stem="${path##*/}"
+      source_stem="${source_stem%.*}"
+      if [ -n "$source_stem" ] && [[ $stem == "$source_stem"* ]]; then
+        hits+=("$path")
+        mapped=1
+      fi
+    done
+    [ "$mapped" -eq 1 ] || echo "[mutation] not mapped: $test_file"
+  done
+  while IFS= read -r path; do
+    [ -z "$path" ] || mutation_enqueue "$path"
+  done < <(printf '%s\n' "${hits[@]+"${hits[@]}"}" | LC_ALL=C sort -u)
 }
 
 # mutation_run_backend LANG BUDGET FILE... - run the backend of LANG and mark its outcome. On
