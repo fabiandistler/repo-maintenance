@@ -188,7 +188,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness, mutation-survivors)
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
-  assets/maintenance-mutation-r              R backend of mutation-survivors: finds or installs the pinned muttest, runs the driver (R projects)
+  assets/maintenance-mutation-r              R backend of mutation-survivors: requires muttest 0.3.0 (blocked if missing), runs the driver (R projects)
   assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
