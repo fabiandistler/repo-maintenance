@@ -9,6 +9,7 @@ description: >-
   "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
   triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
   Setting up git hooks on their own is prek-hooks.
+disable-model-invocation: true
 ---
 
 # maintenance-run
