@@ -18,21 +18,24 @@ target must not need anything outside the git-tracked and untracked, non-ignored
 """
 
 import ast
-import fcntl
 import json
 import os
 import queue
 import re
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
+import tokenize
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, suppress
 from pathlib import Path
+
+from maintenance_mutation_suite import (
+    locked_runner_state,
+    stop_timed_out_tool,
+)
 
 # The proposed cutoff needs maintainer approval (#238): a week after the 8.9.0 release, so
 # the transitive dependencies resolve to what existed then, as the 7-day cooldown of this repo.
@@ -130,8 +133,6 @@ class Stop(Exception):
 
 
 def main(argv):
-    if argv[:1] == ["--run-suite"]:
-        return run_suite_with_timeout(float(argv[1]), Path(argv[2]), argv[4:])
     if len(argv) < 2 or not argv[0].isdigit():
         print("usage: maintenance-mutation-python BUDGET FILE...", file=sys.stderr)
         return 2
@@ -142,46 +143,6 @@ def main(argv):
         return stop.status
     print("\n".join(records))
     return 0
-
-
-def run_suite_with_timeout(seconds, state_path, command):
-    """Run inside cosmic-ray's test session, with both timeouts able to stop it."""
-    runner_group = os.getpid()
-    with locked_runner_state(state_path) as state:
-        if state.read() or os.getsid(0) != runner_group:
-            return 125
-        # The outer timeout takes the same lock before closing this invocation.
-        write_runner_state(state, str(runner_group))
-        try:
-            suite = subprocess.Popen(command)
-        except OSError:
-            write_runner_state(state, "")
-            raise
-    try:
-        status = suite.wait(timeout=seconds)
-    except subprocess.TimeoutExpired:
-        with locked_runner_state(state_path) as state:
-            write_runner_state(state, "timeout")
-            # cosmic-ray created this session for the runner and its suite alone.
-            os.killpg(runner_group, signal.SIGKILL)
-        return 124
-    with locked_runner_state(state_path) as state:
-        write_runner_state(state, "")
-    return status
-
-
-@contextmanager
-def locked_runner_state(path):
-    with open(path, "r+", encoding="utf-8") as state:
-        fcntl.flock(state, fcntl.LOCK_EX)
-        yield state
-
-
-def write_runner_state(state, value):
-    state.seek(0)
-    state.write(value)
-    state.truncate()
-    state.flush()
 
 
 def mutate(budget, files):
@@ -392,7 +353,12 @@ def list_mutants(
         if done.returncode != 0:
             print(done.stderr, file=sys.stderr)
             raise Stop(11, f"cosmic-ray cannot enumerate the mutants of {path}")
-    spans = annotation_spans((tree / path).read_text(encoding="utf-8"))
+    try:
+        # Match Python and cosmic-ray's decoding of source files.
+        with tokenize.open(tree / path) as source:
+            spans = annotation_spans(source.read())
+    except (SyntaxError, UnicodeDecodeError):
+        raise Stop(11, "cannot parse Python source for annotation filtering") from None
     mutants = []
     for line in done.stdout.splitlines():
         spec = json.loads(line)[0]["mutations"][0]
@@ -489,7 +455,7 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
     with tempfile.NamedTemporaryFile(dir=tree.parent, prefix="suite-") as runner_state:
         runner = [
             sys.executable,
-            os.path.abspath(__file__),
+            str(Path(__file__).resolve().with_name("maintenance_mutation_suite.py")),
             "--run-suite",
             str(timeout),
             runner_state.name,
@@ -532,19 +498,6 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
     if result["test_outcome"] == "survived":
         return "survived", diff
     return ("crash" if crash_log.exists() else "assertion"), diff
-
-
-def stop_timed_out_tool(tool, state_path):
-    with locked_runner_state(state_path) as state:
-        suite_state = state.read()
-        write_runner_state(state, "cancelled")
-        with suppress(ProcessLookupError):
-            os.killpg(tool.pid, signal.SIGKILL)
-        if suite_state.isdecimal():
-            with suppress(ProcessLookupError):
-                os.killpg(int(suite_state), signal.SIGKILL)
-    tool.wait()
-    return "timeout" if suite_state == "timeout" else "tool-error"
 
 
 def report(planned, filtered, results, deferred, suite):

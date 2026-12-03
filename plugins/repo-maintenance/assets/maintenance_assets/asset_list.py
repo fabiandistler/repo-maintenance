@@ -100,6 +100,11 @@ ASSETS = (
         "scripts/maintenance-mutation-python",
         lambda r: r.has("pyproject.toml", "requirements.txt"),
     ),
+    Asset(
+        "assets/maintenance_mutation_suite.py",
+        "scripts/maintenance_mutation_suite.py",
+        lambda r: r.has("pyproject.toml", "requirements.txt"),
+    ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
         "assets/maintenance-new-deps.py",

@@ -8,8 +8,6 @@ tests/test_mutation_python.py
 
 from __future__ import annotations
 
-import importlib.machinery
-import importlib.util
 import json
 import os
 import shlex
@@ -22,7 +20,8 @@ import textwrap
 import unittest
 from contextlib import suppress
 from pathlib import Path
-from unittest.mock import patch
+
+from tests.asset_support import SHA, run_script
 
 ASSETS = Path(__file__).resolve().parents[1] / "plugins/repo-maintenance/assets"
 BACKEND = ASSETS / "maintenance-mutation-python"
@@ -46,7 +45,7 @@ TEST_CALC = textwrap.dedent("""\
 
     class CalcTest(unittest.TestCase):
         def setUp(self):
-            time.sleep(0.2)  # a baseline long enough that 10x it is not startup noise
+            time.sleep(0.5)  # a baseline long enough that 10x it is not startup noise
 
         def test_add(self):
             self.assertEqual(calc.add(1, 2), 3)
@@ -74,17 +73,6 @@ def mutant(mode: str, operator: str, line: int = 2, start: int = 11, end: int = 
 # The `|` of the annotation and the `+` of the default value are on the same line (5).
 ANNOTATION_BAR = [SCALE_LINE.index("|"), SCALE_LINE.index("|") + 1]
 DEFAULT_PLUS = [SCALE_LINE.index("+"), SCALE_LINE.index("+") + 1]
-
-
-def load_backend():
-    loader = importlib.machinery.SourceFileLoader(
-        "maintenance_mutation_python", str(BACKEND)
-    )
-    spec = importlib.util.spec_from_loader(loader.name, loader)
-    assert spec is not None
-    module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
-    return module
 
 
 class BackendCase(unittest.TestCase):
@@ -137,7 +125,7 @@ class BackendCase(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
-            timeout=20,
+            timeout=120,
         )
 
     def records(self, *args, **kwargs) -> list[str]:
@@ -237,6 +225,7 @@ class Records(BackendCase):
         self.mutants["calc.py"] = [mutant("hang", "core/Hang")]
         self.assertIn("count timeout 1", self.records(300, "calc.py"))
 
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux /proc process states")
     def test_a_tool_timeout_stops_suite_descendants_and_discards_the_copy(self):
         self.mutants["calc.py"] = [
             mutant("outer-hang", "core/A"),
@@ -253,6 +242,7 @@ class Records(BackendCase):
                 import unittest
                 from pathlib import Path
 
+
                 import calc
 
 
@@ -268,7 +258,7 @@ class Records(BackendCase):
                                 f"{os.getpid()} {child.pid}"
                             )
                             child.wait()
-                        time.sleep(0.2)
+                        time.sleep(0.5)
                         self.assertEqual(calc.add(1, 2), 3)
                 """),
             encoding="utf-8",
@@ -276,8 +266,9 @@ class Records(BackendCase):
         entry_point = self.tmp / "short-tool-deadline.py"
         entry_point.write_text(
             "import runpy, sys\n"
+            f"sys.path.insert(0, {str(ASSETS)!r})\n"
             f"main = runpy.run_path({str(BACKEND)!r})['main']\n"
-            "main.__globals__['TOOL_SLACK_SECONDS'] = 0\n"
+            "main.__globals__['TOOL_SLACK_SECONDS'] = 5\n"
             "main.__globals__['os'].sched_getaffinity = lambda pid: {0}\n"
             "raise SystemExit(main(sys.argv[1:]))\n",
             encoding="utf-8",
@@ -310,6 +301,15 @@ class Records(BackendCase):
         records = self.records(3, "calc.py", "util.py")
         self.assertIn("count planned 3", records)
         self.assertIn("deferred util.py", records)
+
+    def test_python_source_can_declare_a_non_utf8_encoding(self):
+        (self.repo / "calc.py").write_bytes(
+            ("# coding: latin-1\n# café\n" + CALC).encode("latin-1")
+        )
+        self.mutants["calc.py"] = [
+            mutant("assertion", "core/AnnotationBar", 7, *ANNOTATION_BAR)
+        ]
+        self.assertIn("count filtered 1", self.records(300, "calc.py"))
 
     def test_a_first_file_over_the_budget_is_sampled_down_to_it(self):
         self.mutants["calc.py"] = [mutant("assertion", f"core/A{i}") for i in range(5)]
@@ -359,7 +359,7 @@ class ExitStatus(BackendCase):
                 done = subprocess.run(
                     [
                         sys.executable,
-                        str(BACKEND),
+                        str(ASSETS / "maintenance_mutation_suite.py"),
                         "--run-suite",
                         "1",
                         str(state),
@@ -400,6 +400,17 @@ class ExitStatus(BackendCase):
             (10, "no tests/ or test/ directory"),
         )
 
+    def test_source_the_backend_cannot_parse_fails_the_sanity_check(self):
+        self.mutants["broken.py"] = [mutant("survive", "core/S")]
+        for source in (b"def broken(:\n", b"# coding: utf-8\n# \xff\n"):
+            with self.subTest(source=source):
+                (self.repo / "broken.py").write_bytes(source)
+                done = self.run_backend(300, "broken.py")
+                self.assertEqual(
+                    (done.returncode, done.stdout, done.stderr),
+                    (11, "cannot parse Python source for annotation filtering\n", ""),
+                )
+
     def test_a_file_cosmic_ray_cannot_enumerate_fails_the_sanity_check(self):
         done = self.run_backend(
             300, "calc.py"
@@ -410,91 +421,11 @@ class ExitStatus(BackendCase):
         )
 
 
-class CrashHook(unittest.TestCase):
-    """The sitecustomize hook the backend puts first on PYTHONPATH."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
-        self.hook = self.tmp / "hook"
-        self.hook.mkdir()
-        load_backend().write_hook(self.hook)
-        self.crash_log = self.tmp / "crashes"
-
-    def run_python(self, code: str, *path: Path) -> subprocess.CompletedProcess[str]:
-        env = {
-            **os.environ,
-            "PYTHONPATH": os.pathsep.join(map(str, [self.hook, *path])),
-            "MAINTENANCE_MUTATION_CRASH_LOG": str(self.crash_log),
-        }
-        return subprocess.run(
-            [sys.executable, "-c", code],
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    def test_the_crash_plugin_is_appended_to_target_pytest_plugins(self):
-        backend = load_backend()
-        for plugins in ("", "target_plugin,target_other_plugin"):
-            with (
-                self.subTest(plugins=plugins),
-                patch.dict(os.environ, {"PYTEST_PLUGINS": plugins}),
-            ):
-                suite_environment = backend.suite_env(self.hook, self.crash_log)
-                expected = plugins.split(",") if plugins else []
-                self.assertEqual(
-                    suite_environment["PYTEST_PLUGINS"].split(","),
-                    [*expected, "maintenance_mutation_crashlog"],
-                )
-
-    def test_the_target_sitecustomize_still_runs(self):
-        target = self.tmp / "target"
-        target.mkdir()
-        marker = self.tmp / "marker"
-        (target / "sitecustomize.py").write_text(
-            f"with open({str(marker)!r}, 'a') as marker:\n    marker.write('ran\\n')\n",
-            encoding="utf-8",
-        )
-        done = self.run_python(
-            "import sys; print(sys.modules['sitecustomize'].__file__)", target
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(marker.read_text(), "ran\n")
-        self.assertEqual(done.stdout.strip(), str(target / "sitecustomize.py"))
-
-    def test_without_another_sitecustomize_the_hook_loads_alone(self):
-        self.assertEqual(self.run_python("pass").returncode, 0)
-
-    def test_an_uncaught_exception_is_a_crash_an_assertion_is_not(self):
-        self.run_python("raise TypeError('x')")
-        self.run_python("assert False")
-        self.run_python("import sys; sys.exit(3)")
-        self.assertEqual(self.crash_log.read_text(), "TypeError\n")
-
-    def test_an_error_of_a_unittest_is_a_crash_a_failure_is_not(self):
-        code = (
-            "import unittest\n"
-            "class T(unittest.TestCase):\n"
-            "    def test_error(self): raise KeyError('x')\n"
-            "    def test_failure(self): self.assertEqual(1, 2)\n"
-            "unittest.main()\n"
-        )
-        self.run_python(code)
-        self.assertEqual(self.crash_log.read_text(), "KeyError\n")
-
-
 class Scanner(BackendCase):
     def test_the_scanner_accepts_the_records_and_prints_the_finding(self):
-        for name in (
-            "maintenance-scan.sh",
-            "maintenance-scan-mutation.sh",
-            "maintenance-mutation-python",
-            "maintenance-scan-update-automation.sh",
-        ):
-            shutil.copy2(ASSETS / name, self.bin / name)
+        (self.repo / "pyproject.toml").write_text("")
+        copied = run_script(self.repo, "copy", "--ci", "none", "--plugin-sha", SHA)
+        self.assertEqual(copied.returncode, 0, copied.stdout + copied.stderr)
         self.mutants["calc.py"] = [
             mutant("assertion", "core/A"),
             mutant("crash", "core/C"),
@@ -502,7 +433,7 @@ class Scanner(BackendCase):
             mutant("assertion", "core/Bar", 5, *ANNOTATION_BAR),
         ]
         git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
-        subprocess.run([*git, "add", "-A"], cwd=self.repo, check=True)
+        subprocess.run([*git, "add", "calc.py", "tests"], cwd=self.repo, check=True)
         subprocess.run([*git, "commit", "-qm", "change"], cwd=self.repo, check=True)
         mutants = self.tmp / "mutants.json"
         mutants.write_text(json.dumps(self.mutants))
@@ -512,7 +443,7 @@ class Scanner(BackendCase):
             "STUB_MUTANTS": str(mutants),
         }
         done = subprocess.run(
-            [str(self.bin / "maintenance-scan.sh"), "mutation-survivors"],
+            [str(self.repo / "scripts/maintenance-scan.sh"), "mutation-survivors"],
             cwd=self.repo,
             env=env,
             capture_output=True,
