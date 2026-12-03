@@ -41,7 +41,9 @@ class Check(TempRepo):
     def test_a_fresh_bootstrap_is_current(self):
         out = self.run_ok("check", "--ci", "github")
         self.assertEqual(set(self.states().values()), {"current"})
-        self.assertIn("lock      maintenance/assets.lock: 7 rows", out)
+        self.assertIn(
+            f"lock      maintenance/assets.lock: {len(self.lock_rows())} rows", out
+        )
         self.assertIn("catalog   MAINTENANCE.md states the template's jobs", out)
         self.assertIn("summary   0 for `update` or `append-jobs`, 0 to report", out)
 
