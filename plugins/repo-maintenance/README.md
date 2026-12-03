@@ -46,10 +46,11 @@ first; uncommitted changes or untracked files stop it.
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`
-  and `scripts/maintenance-scan-mutation.sh`, which it sources; for Python projects also
-  `scripts/maintenance-mutation-python`, the backend it calls (cosmic-ray through `uvx`); for R
-  projects also `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`,
-  which it imports
+  and `scripts/maintenance-scan-mutation.sh`, which it sources; for R projects also
+  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports,
+  and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
+- for Python projects, `scripts/maintenance-mutation-python`, the mutation backend
+  the scanner calls (cosmic-ray through `uvx`)
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
   the PR adds with them.
@@ -82,13 +83,6 @@ Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
-
-The Python mutation backend uses its own interpreter for the baseline, mutant tests and
-reproduction commands. When replaying a command on another host, use the equivalent
-interpreter from the target environment if the recorded path differs. Each mutant test has
-10 times the measured baseline duration. A fast baseline can make parallel test runs hit
-this limit under load, reducing the number of mutants evaluated to completion. The scanner
-reports these in the separate timeout count.
 
 ## How a job is chosen
 
@@ -196,6 +190,8 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness, mutation-survivors)
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
+  assets/maintenance-mutation-r              R backend of mutation-survivors: requires muttest 0.3.0 (blocked if missing), runs the driver (R projects)
+  assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-mutation-python         Python backend of mutation-survivors: cosmic-ray 8.9.0 via uvx, annotation filter, crash/assertion kill split, full-suite recheck
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol

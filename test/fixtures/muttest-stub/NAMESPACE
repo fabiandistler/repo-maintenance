@@ -1,0 +1,2 @@
+exportPattern("^[A-Za-z]")
+importFrom(R6, R6Class)

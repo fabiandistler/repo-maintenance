@@ -178,3 +178,115 @@ $(printf 'finding\ttool.py\t3\tM3\t`True` -> `False`\t')"
   assert_line "          \`>\` -> \`>=\`"
   assert_line "          reproduce: Rscript -e run"
 }
+
+# backlog ENTRY... - a MAINTENANCE.md whose Backlog holds a bullet per ENTRY, between other
+# bullets and sections the scanner must not read.
+backlog() {
+  {
+    printf '## Jobs\n\n- mutation-survivors: not/under/backlog.sh\n\n## Backlog\n\n'
+    printf -- '- dependency-updates: other/job.py\n- fix the docs\n'
+    local entry
+    for entry in "$@"; do printf -- '- mutation-survivors: %s\n' "$entry"; done
+    printf '\n## Runs\n\n- mutation-survivors: not/under/runs.sh\n'
+  } >MAINTENANCE.md
+}
+
+@test "a changed test brings its source in by stem prefix after stripping test_ or test-, even if the source did not change" {
+  commit "90 days ago" scripts/maintenance-scan.sh R/foo.R pkg/low.py pkg/low_extra.py
+  commit "2 days ago" test/maintenance-scan-dependabot.bats tests/testthat/test-foo.R tests/test_low.py
+  ran_ok bash
+  ran_ok r
+  ran_ok python
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/foo.R
+python 290 pkg/low.py
+bash 280 scripts/maintenance-scan.sh"
+  refute_output --partial "not mapped"
+}
+
+@test "a mapped source ranks after the changed sources, and once if both" {
+  commit "90 days ago" R/mapped.R
+  commit "2 days ago" R/changed.R R/both.R tests/testthat/test-both.R tests/testthat/test-mapped.R
+  ran_ok r
+  run --separate-stderr scan
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/both.R R/changed.R R/mapped.R"
+}
+
+@test "a changed test without a source is reported, never silently skipped; helpers and old tests are not tests" {
+  commit "90 days ago" R/unrelated.R tests/test_old.py
+  commit "2 days ago" tests/test_runs_due.py test/test_helper.bash tests/conftest.py tests/testthat/test-lonely-two.R
+  run --separate-stderr scan
+  assert_success
+  assert_line "[mutation] not mapped: tests/test_runs_due.py"
+  assert_line "[mutation] not mapped: tests/testthat/test-lonely-two.R"
+  refute_output --partial "test_helper"
+  refute_output --partial "conftest"
+  refute_output --partial "test_old"
+  assert_line --partial "[mutation] nothing in scope"
+}
+
+@test "the Backlog bullets come first, then the churn order; each file once" {
+  commit "90 days ago" R/queued.R R/also.R
+  commit "2 days ago" R/low.R R/high.R
+  commit "1 days ago" R/high.R R/also.R
+  backlog R/queued.R R/also.R
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/queued.R R/also.R R/high.R R/low.R"
+  refute_output --partial "backlog entry gone"
+}
+
+@test "Backlog files are run when nothing else changed; only mutation-survivors bullets under Backlog count" {
+  commit "90 days ago" R/queued.R other/job.py not/under/backlog.sh not/under/runs.sh
+  backlog R/queued.R
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  refute_output --partial "nothing in scope"
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/queued.R"
+}
+
+@test "a Backlog entry that is no longer a source file is reported gone and not passed on" {
+  commit "90 days ago" R/queued.R README.md
+  commit "2 days ago" R/changed.R
+  ln -s queued.R R/link.R
+  backlog R/missing.R R/queued.R README.md R/link.R
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  assert_line "[mutation] backlog entry gone: R/missing.R"
+  assert_line "[mutation] backlog entry gone: README.md"
+  assert_line "[mutation] backlog entry gone: R/link.R"
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/queued.R R/changed.R"
+}
+
+@test "only stale Backlog entries: they are reported and the job has nothing in scope" {
+  commit "90 days ago" R/old.R
+  backlog R/missing.R
+  run --separate-stderr scan
+  assert_success
+  assert_line "[mutation] backlog entry gone: R/missing.R"
+  assert_line --partial "[mutation] nothing in scope"
+}
+
+@test "a Backlog file the cap leaves over is deferred again, for the run to keep as a bullet" {
+  commit "90 days ago" R/queued.R R/next.R
+  backlog R/queued.R R/next.R
+  backend r 0 <<<"$(counts 300 0 150 100 0 0 50)
+deferred R/next.R"
+  run --separate-stderr scan
+  assert_line "[mutation] deferred: R/next.R"
+}
+
+@test "no MAINTENANCE.md or an empty Backlog adds nothing" {
+  commit "2 days ago" R/a.R
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  printf '## Backlog\n\n*(empty)*\n' >MAINTENANCE.md
+  run --separate-stderr scan
+  assert_success
+  refute_output --partial "backlog"
+}

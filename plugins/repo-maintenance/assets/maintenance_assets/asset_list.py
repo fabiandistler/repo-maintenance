@@ -68,6 +68,18 @@ ASSETS = (
         "scripts/maintenance-scan-mutation.sh",
         _always,
     ),
+    # The R backend of the mutation-survivors job (#237): the wrapper next to the scanner, as
+    # its contract wants, and the R driver it runs. muttest needs an R package to load.
+    Asset(
+        "assets/maintenance-mutation-r",
+        "scripts/maintenance-mutation-r",
+        lambda r: r.has("DESCRIPTION"),
+    ),
+    Asset(
+        "assets/maintenance-mutation-r.R",
+        "scripts/maintenance-mutation-r.R",
+        lambda r: r.has("DESCRIPTION"),
+    ),
     # The Python backend of the scanner's mutation-survivors (#238); the scanner runs it from
     # its own directory. It runs the repo's tests, so it follows the Python markers only.
     Asset(

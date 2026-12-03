@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# maintenance-mutation-r - the R backend of the mutation-survivors job (#237), called by
+# maintenance-scan-mutation.sh as `maintenance-mutation-r BUDGET FILE...` from the repo root.
+# The contract (records, exit codes 0/6/10/11) is the comment at the top of that file.
+#
+# This wrapper checks for R and for muttest at the pinned version, then runs
+# maintenance-mutation-r.R next to it. Records go to stdout; everything the driver prints
+# otherwise goes to stderr. Installing a missing muttest into a temporary library, from the
+# CRAN tarball checked against a SHA-256 pin (#187), is the next slice of #237.
+set -uo pipefail
+
+MUTTEST_VERSION=0.3.0
+
+[ $# -ge 2 ] || {
+  echo "Usage: maintenance-mutation-r BUDGET FILE..." >&2
+  exit 2
+}
+
+# blocked REASON - the reason is the first stdout line; 6 is [blocked] for the scanner.
+blocked() {
+  echo "$1"
+  exit 6
+}
+
+command -v Rscript >/dev/null || blocked "R not installed (Rscript not on PATH)"
+Rscript -e "quit(status = !(requireNamespace('muttest', quietly = TRUE) &&
+  as.character(packageVersion('muttest')) == '$MUTTEST_VERSION'))" >/dev/null 2>&1 ||
+  blocked "muttest $MUTTEST_VERSION not installed"
+
+records="$(mktemp)"
+trap 'rm -f "$records"' EXIT
+Rscript "$(dirname "${BASH_SOURCE[0]}")/maintenance-mutation-r.R" "$records" "$(nproc 2>/dev/null || echo 1)" "$@" >&2
+status=$?
+cat "$records"
+exit "$status"
