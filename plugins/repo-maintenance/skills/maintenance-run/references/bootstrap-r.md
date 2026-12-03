@@ -1,7 +1,7 @@
 # Bootstrap in an R package
 
 Two bootstrap steps apply only to an R package (the repo has a `DESCRIPTION`). Do both
-before opening the bootstrap PR (SKILL.md, *Bootstrap*).
+before opening the bootstrap PR (`bootstrap.md`).
 
 ## Pre-existing r-lint findings
 

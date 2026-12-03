@@ -22,7 +22,7 @@
   `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
   as not covered rather than clean. `[not checked]` means a check failed with an error of
   its own (the traceback is above the line): report that check as not covered and the error
-  as a finding, which step 5b files as an issue.
+  as a finding, which step 6 files as an issue.
 
 What a tool decides conclusively (is package X in version Y affected) does not belong in this
 job. Add per finding:

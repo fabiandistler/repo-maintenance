@@ -8,7 +8,7 @@ per run is derived here: each job's last run is its newest record, its score is
 the next job is the highest score >= 1, ties to catalog order, a job never run first.
 A job whose cooldown is `off` is retired (#147): listed, never selected.
 
-  due      step 1 and 6 of the run: last run, due date and score per job, then the next job
+  due      step 1 and 7 of the run: last run, due date and score per job, then the next job
   check-reports  list broken report references in run records, read-only
   record   step 5: write this run's record
   migrate  once per repo: turn MAINTENANCE.md's run history and Last run cells into
@@ -24,7 +24,7 @@ Exit codes: --help lists the ones this script uses (HELP_EPILOG below).
 Plugin-wide exit code table: "## Exit codes" in plugins/repo-maintenance/README.md
 (repo fabiandistler/repo-maintenance).
 
-Part of: plugin `repo-maintenance`, skill `maintenance-run` (steps 1, 5 and 6).
+Part of: plugin `repo-maintenance`, skill `maintenance-run` (steps 1, 5 and 7).
 """
 
 from __future__ import annotations
