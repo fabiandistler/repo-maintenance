@@ -2,14 +2,13 @@
 
 This file is the source of truth for the Claude cloud routine that runs the
 `maintenance-run` skill on this repo every week (#65). The routine itself lives in the
-Claude account, outside the repo, at
-<https://claude.ai/code/routines/trig_01XPRmF1GFqjd1qFoWGvCi1G>. Its prompt field holds
+Claude account, outside the repo. Its prompt field holds
 only the bootstrap prompt below, which makes each run read this file from `main` and
 follow the block under `## Prompt`. After a merge:
 
 - A change to the `## Prompt` block takes effect on the next run, with no routine edit.
 - A change to the bootstrap prompt or to the Settings table needs a hand update at the
-  routine URL, so the routine matches this file again.
+  routine, so the routine matches this file again.
 
 The bootstrap finds the `## Prompt` block by this file's path and the heading's text.
 Moving the file or renaming the heading makes every run stop with "RUN FAILED: routine

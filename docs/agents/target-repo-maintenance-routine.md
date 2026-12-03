@@ -12,7 +12,7 @@ from `main` and follow the block under `## Prompt`. After a merge:
 - A change to the `## Prompt` block takes effect on the next run of every routine, with
   no routine edit.
 - A change to the bootstrap prompt or to the Settings tables needs a hand update at each
-  routine URL, so the routines match this file again.
+  routine, so the routines match this file again.
 
 The bootstrap finds the `## Prompt` block by this file's path and the heading's text.
 Moving the file or renaming the heading makes every run stop with "RUN FAILED: routine
@@ -32,10 +32,9 @@ block holds the instructions of a run a bootstrap started.
 | Sources | the target repo and `fabiandistler/repo-maintenance` |
 | Notification | push notification |
 
-| Target | Schedule | Routine |
-|---|---|---|
-| `agents` | Sundays 01:34 Europe/Berlin | [page](https://claude.ai/code/routines/trig_016FpvZkZFm5tPdbFCrXebbT) |
-| `dotfiles` | Sundays 01:36 UTC | [page](https://claude.ai/code/routines/trig_01XtaNXwvNSQbiDAZJq2vBPV) |
+| Target | Schedule |
+|---|---|
+| `agents` | Sundays 01:34 Europe/Berlin |
 
 ## Bootstrap prompt
 
