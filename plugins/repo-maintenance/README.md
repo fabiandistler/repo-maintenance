@@ -46,8 +46,10 @@ first; uncommitted changes or untracked files stop it.
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`
-  and `scripts/maintenance-scan-mutation.sh`, which it sources; for R projects also
-  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports
+  and `scripts/maintenance-scan-mutation.sh`, which it sources; for Python projects also
+  `scripts/maintenance-mutation-python`, the backend it calls (cosmic-ray through `uvx`); for R
+  projects also `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`,
+  which it imports
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
   the PR adds with them.
@@ -187,6 +189,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness, mutation-survivors)
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
+  assets/maintenance-mutation-python         Python backend of mutation-survivors: cosmic-ray 8.9.0 via uvx, annotation filter, crash/assertion kill split, full-suite recheck
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates

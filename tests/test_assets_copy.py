@@ -77,6 +77,7 @@ class Copy(TempRepo):
             SCANNER,
             *SCANNER_SIBLINGS,
             "scripts/maintenance-new-deps.py",
+            "scripts/maintenance-mutation-python",
             "scripts/maintenance-python-eol.py",
             "scripts/maintenance-instruction-unicode.py",
             GATE,
@@ -105,6 +106,28 @@ class Copy(TempRepo):
             self.lock_rows()[SCANNER],
             [SCANNER, "assets/maintenance-scan.sh", SHA, sha256(scanner.read_bytes())],
         )
+
+    def assert_python_backend_copied(self):
+        self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
+        backend = self.repo / "scripts/maintenance-mutation-python"
+        self.assertEqual(
+            backend.read_bytes(),
+            (PLUGIN / "assets/maintenance-mutation-python").read_bytes(),
+        )
+        self.assertEqual(backend.stat().st_mode & 0o777, 0o755)
+
+    def test_pyproject_gets_the_python_mutation_backend(self):
+        self.touch("pyproject.toml")
+        self.assert_python_backend_copied()
+
+    def test_requirements_file_gets_the_python_mutation_backend(self):
+        self.touch("requirements.txt")
+        self.assert_python_backend_copied()
+
+    def test_r_package_gets_no_python_backend(self):
+        self.touch("DESCRIPTION")
+        self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
+        self.assertNotIn("scripts/maintenance-mutation-python", self.files())
 
     def test_uv_project_gets_the_deps_audit_workflow(self):
         self.touch("pyproject.toml", "uv.lock")
