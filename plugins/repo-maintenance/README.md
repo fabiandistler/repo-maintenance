@@ -83,6 +83,13 @@ PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
 
+The Python mutation backend uses its own interpreter for the baseline, mutant tests and
+reproduction commands. When replaying a command on another host, use the equivalent
+interpreter from the target environment if the recorded path differs. Each mutant test has
+10 times the measured baseline duration. A fast baseline can make parallel test runs hit
+this limit under load, reducing the number of mutants evaluated to completion. The scanner
+reports these in the separate timeout count.
+
 ## How a job is chosen
 
 ```

@@ -57,7 +57,7 @@ scripts/maintenance-baseline.sh
 
 Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
 `maintenance-r-advisories.py`, `maintenance-assets.py`, `maintenance-runs.py` and their `maintenance_assets/` package,
-`maintenance-instruction-unicode.py`,
+`maintenance-instruction-unicode.py` and `maintenance-mutation-python`,
 zizmor on the shipped gates and on this repo's own workflows and Dependabot config,
 actionlint on the shipped gates and this repo's own workflows, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`,

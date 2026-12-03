@@ -32,7 +32,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# The cutoff is reviewed by a human (#238): a week after the 8.9.0 release of 2026-11-10, so
+# The proposed cutoff needs maintainer approval (#238): a week after the 8.9.0 release, so
 # the transitive dependencies resolve to what existed then, as the 7-day cooldown of this repo.
 COSMIC_RAY = "cosmic-ray==8.9.0"
 EXCLUDE_NEWER = "2026-11-17T00:00:00Z"
@@ -174,9 +174,7 @@ def mutate(budget, files):
         (scratch / "hook").mkdir()
         write_hook(scratch / "hook")
         pristine = copy_tracked_files(Path.cwd(), scratch / "copy-0")
-        timeout = TIMEOUT_FACTOR * run_baseline(
-            suite.full("python3"), pristine, scratch
-        )
+        timeout = TIMEOUT_FACTOR * run_baseline(suite.full(), pristine, scratch)
         planned, deferred = [], []
         for number, path in enumerate(files):
             if deferred or len(planned) >= budget:
@@ -232,12 +230,20 @@ class Suite:
             for f in ("pytest.ini", f"{directory}/conftest.py", "conftest.py")
         )
 
-    def full(self, python):
+    def full(self):
         if self.pytest:
-            return [python, "-m", "pytest", "-q", "-x", self.directory]
-        return [python, "-m", "unittest", "discover", "-f", "-s", self.directory]
+            return [sys.executable, "-m", "pytest", "-q", "-x", self.directory]
+        return [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-f",
+            "-s",
+            self.directory,
+        ]
 
-    def narrow(self, python, path):
+    def narrow(self, path):
         """The tests named test_<module>*.py, else the full suite."""
         pattern = f"test_{Path(path).stem.replace('-', '_')}*.py"
         found = sorted(
@@ -245,11 +251,11 @@ class Suite:
             for p in (self.root / self.directory).rglob(pattern)
         )
         if not found:
-            return self.full(python)
+            return self.full()
         if self.pytest:
-            return [python, "-m", "pytest", "-q", "-x", *found]
+            return [sys.executable, "-m", "pytest", "-q", "-x", *found]
         return [
-            python,
+            sys.executable,
             "-m",
             "unittest",
             "discover",
@@ -270,12 +276,11 @@ def write_hook(directory):
 
 
 def suite_env(hook_dir, crash_log):
-    env = dict(
-        os.environ,
-        PYTHONDONTWRITEBYTECODE="1",
-        PYTEST_PLUGINS="maintenance_mutation_crashlog",
-    )
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     env[CRASH_LOG] = str(crash_log)
+    env["PYTEST_PLUGINS"] = ",".join(
+        filter(None, [env.get("PYTEST_PLUGINS"), "maintenance_mutation_crashlog"])
+    )
     env["PYTHONPATH"] = os.pathsep.join(
         filter(None, [str(hook_dir), env.get("PYTHONPATH")])
     )
@@ -428,8 +433,8 @@ def run_all(mutants, suite, timeout, pristine, scratch):
 
 def run_mutant(mutant, suite, timeout, tree, hook_dir):
     """('assertion'|'crash'|'timeout'|'tool-error'|'survived', diff) for one mutant."""
-    narrow = suite.narrow(sys.executable, mutant.path)
-    full = suite.full(sys.executable)
+    narrow = suite.narrow(mutant.path)
+    full = suite.full()
     first = mutate_and_test(mutant, narrow, timeout, tree, hook_dir)
     if first[0] == "survived" and narrow != full:
         return mutate_and_test(mutant, full, timeout, tree, hook_dir)
@@ -534,7 +539,7 @@ def reproduce(mutant, suite):
             mutant.path,
             mutant.operator,
             str(mutant.occurrence),
-            shlex.join(suite.full("python3")),
+            shlex.join(suite.full()),
         ]
     )
 

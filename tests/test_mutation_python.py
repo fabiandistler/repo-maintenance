@@ -12,6 +12,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ASSETS = Path(__file__).resolve().parents[1] / "plugins/repo-maintenance/assets"
 BACKEND = ASSETS / "maintenance-mutation-python"
@@ -178,13 +180,41 @@ class Records(BackendCase):
             ],
         )
         # Runnable: applies the mutant, runs the full suite, restores the file.
-        self.assertIn(
-            "--from cosmic-ray==8.9.0 cosmic-ray mutate-and-test calc.py "
-            "core/ReplaceAddWithMul 2 'python3 -m unittest discover -f -s tests'",
-            fields[4],
+        command = shlex.split(fields[4])
+        self.assertEqual(
+            command[:-1],
+            [
+                "uvx",
+                "--exclude-newer",
+                "2026-11-17T00:00:00Z",
+                "--from",
+                "cosmic-ray==8.9.0",
+                "cosmic-ray",
+                "mutate-and-test",
+                "calc.py",
+                "core/ReplaceAddWithMul",
+                "2",
+            ],
         )
-        self.assertIn("--exclude-newer 2026-11-17T00:00:00Z", fields[4])
+        self.assertEqual(
+            shlex.split(command[-1]),
+            [sys.executable, "-m", "unittest", "discover", "-f", "-s", "tests"],
+        )
         self.assertEqual((self.repo / "calc.py").read_text(encoding="utf-8"), CALC)
+
+    def test_baseline_and_mutants_use_the_backend_interpreter(self):
+        python_on_path = self.bin / "python3"
+        python_on_path.unlink()
+        failing_executable = shutil.which("false")
+        assert failing_executable is not None
+        python_on_path.symlink_to(failing_executable)
+        self.mutants["calc.py"] = [
+            mutant("assertion", "core/A"),
+            mutant("survive", "core/S"),
+        ]
+        records = self.records(300, "calc.py")
+        self.assertIn("count assertion 1", records)
+        self.assertIn("count survived 1", records)
 
     def test_a_submodule_directory_is_copied_with_the_tree(self):
         (self.repo / "vendor/lib").mkdir(parents=True)
@@ -286,6 +316,20 @@ class CrashHook(unittest.TestCase):
             text=True,
             check=False,
         )
+
+    def test_the_crash_plugin_is_appended_to_target_pytest_plugins(self):
+        backend = load_backend()
+        for plugins in ("", "target_plugin,target_other_plugin"):
+            with (
+                self.subTest(plugins=plugins),
+                patch.dict(os.environ, {"PYTEST_PLUGINS": plugins}),
+            ):
+                suite_environment = backend.suite_env(self.hook, self.crash_log)
+                expected = plugins.split(",") if plugins else []
+                self.assertEqual(
+                    suite_environment["PYTEST_PLUGINS"].split(","),
+                    [*expected, "maintenance_mutation_crashlog"],
+                )
 
     def test_the_target_sitecustomize_still_runs(self):
         target = self.tmp / "target"
