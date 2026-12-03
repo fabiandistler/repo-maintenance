@@ -106,6 +106,17 @@ class Copy(TempRepo):
             [SCANNER, "assets/maintenance-scan.sh", SHA, sha256(scanner.read_bytes())],
         )
 
+    def test_bats_tests_get_the_bash_mutation_backend(self):
+        (self.repo / "test").mkdir()
+        self.touch("test/foo.bats")
+        self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
+        backend = self.repo / "scripts/maintenance-mutation-bash"
+        self.assertEqual(
+            backend.read_bytes(),
+            (PLUGIN / "assets/maintenance-mutation-bash").read_bytes(),
+        )
+        self.assertEqual(backend.stat().st_mode & 0o777, 0o755)
+
     def test_uv_project_gets_the_deps_audit_workflow(self):
         self.touch("pyproject.toml", "uv.lock")
         self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)

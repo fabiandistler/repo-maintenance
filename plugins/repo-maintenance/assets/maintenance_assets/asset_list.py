@@ -24,6 +24,12 @@ class Repo:
         """True if any of the marker files exists at the repo root."""
         return any((self.root / marker).is_file() for marker in markers)
 
+    def has_bats_tests(self) -> bool:
+        """True if test/ or tests/ holds a Bats file: the repo tests Bash code."""
+        return any(
+            any(self.root.glob(pattern)) for pattern in ("test/*.bats", "tests/*.bats")
+        )
+
     def runs_hook(self, hook_id: str) -> bool:
         """True if the repo's .pre-commit-config.yaml has a hook stanza with this id."""
         return any(key[1] == hook_id for key in configured_hooks(self.root))
@@ -67,6 +73,13 @@ ASSETS = (
         "assets/maintenance-scan-mutation.sh",
         "scripts/maintenance-scan-mutation.sh",
         _always,
+    ),
+    # The Bash backend of mutation-survivors, called by the scanner next to it. The marker is
+    # Bats tests: the job mutates Bash sources only where a Bats suite can kill the mutants.
+    Asset(
+        "assets/maintenance-mutation-bash",
+        "scripts/maintenance-mutation-bash",
+        lambda r: r.has_bats_tests(),
     ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
