@@ -133,6 +133,8 @@ class Copy(TempRepo):
                 "maintenance/assets.lock",
                 SCANNER,
                 *SCANNER_SIBLINGS,
+                "scripts/maintenance-mutation-r",
+                "scripts/maintenance-mutation-r.R",
                 "scripts/maintenance-new-deps.py",
                 "scripts/maintenance-r-advisories.py",
             },

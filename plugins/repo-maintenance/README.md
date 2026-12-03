@@ -46,9 +46,9 @@ first; uncommitted changes or untracked files stop it.
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`
-  and `scripts/maintenance-scan-mutation.sh`, which it sources, and for repos with Bats tests
-  `scripts/maintenance-mutation-bash`, which `mutation-survivors` calls; for R projects also
-  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports
+  and `scripts/maintenance-scan-mutation.sh`, which it sources; for R projects also
+  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports,
+  and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
   the PR adds with them.
@@ -71,6 +71,7 @@ first; uncommitted changes or untracked files stop it.
   hook config.
 - commit-SHA pins (`<action>@<SHA> # <tag>`) for the actions of the repo's existing workflows,
   since the gate's zizmor fails tag refs. Its other findings are listed in the PR, not fixed.
+- `scripts/maintenance-mutation-bash` for repos with Bats tests, called by `mutation-survivors`.
 
 **Every later run** picks one due job, runs it, and ends with this summary:
 
@@ -189,6 +190,8 @@ plugins/repo-maintenance/
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
   assets/maintenance-mutation-bash           Bash backend of mutation-survivors: bashtion at a pinned version and SHA-256, run against the Bats tests of each source
+  assets/maintenance-mutation-r              R backend of mutation-survivors: requires muttest 0.3.0 (blocked if missing), runs the driver (R projects)
+  assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates

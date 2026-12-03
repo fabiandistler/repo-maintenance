@@ -81,6 +81,18 @@ ASSETS = (
         "scripts/maintenance-mutation-bash",
         lambda r: r.has_bats_tests(),
     ),
+    # The R backend of the mutation-survivors job (#237): the wrapper next to the scanner, as
+    # its contract wants, and the R driver it runs. muttest needs an R package to load.
+    Asset(
+        "assets/maintenance-mutation-r",
+        "scripts/maintenance-mutation-r",
+        lambda r: r.has("DESCRIPTION"),
+    ),
+    Asset(
+        "assets/maintenance-mutation-r.R",
+        "scripts/maintenance-mutation-r.R",
+        lambda r: r.has("DESCRIPTION"),
+    ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
         "assets/maintenance-new-deps.py",
