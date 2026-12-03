@@ -29,7 +29,7 @@
 #   Adjust:    no finding -> trim the hook set. Script never used a second
 #              time -> downgrade to plain templates. jarl finds nothing lintr
 #              does not also find -> remove jarl again.
-#   Review:    2026-10-21 (Todoist 6hg5rRMj8fX3qc28, incl. jarl)
+#   Review:    2026-10-21 (incl. jarl)
 
 set -euo pipefail
 
