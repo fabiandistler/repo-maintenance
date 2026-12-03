@@ -17,12 +17,13 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness>
+Usage: scripts/maintenance-scan.sh <deps-audit|dead-exports|test-flakiness|mutation-survivors>
 Run from anywhere inside the target repository.
-  deps-audit      dependency vulnerabilities, outdated packages, stalled Dependabot
-  dead-exports    unused NAMESPACE and __all__ exports
-  test-flakiness  timing, randomness and network use in tests/ or test/
-  -h, --help      show help
+  deps-audit          dependency vulnerabilities, outdated packages, stalled Dependabot
+  dead-exports        unused NAMESPACE and __all__ exports
+  test-flakiness      timing, randomness and network use in tests/ or test/
+  mutation-survivors  mutants the test suites do not detect, one backend per language
+  -h, --help          show help
 Examples:
   scripts/maintenance-scan.sh deps-audit
   scripts/maintenance-scan.sh test-flakiness
@@ -46,7 +47,7 @@ case "$JOB" in
     echo "No job given. Run with --help." >&2
     exit 2
     ;;
-  deps-audit | dead-exports | test-flakiness)
+  deps-audit | dead-exports | test-flakiness | mutation-survivors)
     ;;
   *)
     echo "Unknown job: $JOB (see --help)" >&2
@@ -55,7 +56,7 @@ case "$JOB" in
     ;;
 esac
 
-# Sibling scripts (maintenance-r-advisories.py), resolved before the cd below.
+# Sibling scripts (maintenance-r-advisories.py, maintenance-mutation-<lang>), resolved before the cd below.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
@@ -65,25 +66,14 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$ROOT" || exit 3
 
 has() { command -v "$1" >/dev/null 2>&1; }
-# Both Dependabot file extensions (#102).
-has_dependabot_config() { [ -f .github/dependabot.yml ] || [ -f .github/dependabot.yaml ]; }
-# has_update_automation - true if Renovate or Dependabot is configured: every
-# repository config location Renovate reads (docs.renovatebot.com,
-# configuration-options; checked 2026-11-06), the "renovate" key in
-# package.json, and Dependabot's config.
-has_update_automation() {
-  has_dependabot_config && return 0
-  local f
-  for f in renovate.json renovate.jsonc renovate.json5 \
-    .github/renovate.json .github/renovate.jsonc .github/renovate.json5 \
-    .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 \
-    .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
-    [ -f "$f" ] && return 0
-  done
-  # Bash-only match: deps-audit's Automation check needs no tools (see bare_path in the tests).
-  local re='"renovate"[[:space:]]*:'
-  [ -f package.json ] && [[ $(<package.json) =~ $re ]]
-}
+# Job code in sibling files (token limit of check-file-tokens). They call blocked(), skip()
+# and not_checked() below, which exist by the time a job runs. A missing file is an
+# environment error.
+# shellcheck source=/dev/null
+case "$JOB" in
+  deps-audit) source "$SCRIPT_DIR/maintenance-scan-update-automation.sh" || exit 3 ;;
+  mutation-survivors) source "$SCRIPT_DIR/maintenance-scan-mutation.sh" || exit 3 ;;
+esac
 
 is_r_pkg() { [ -f DESCRIPTION ]; }
 is_python() { [ -f pyproject.toml ] || [ -f requirements.txt ]; }
@@ -419,6 +409,10 @@ NOTE
     hdr "Rule for the fix"
     echo "Replace only the source of nondeterminism (withr::local_seed, fixtures, mocks)."
     echo "Assertions stay unchanged. A test that checks something different afterwards is not a fix."
+    ;;
+
+  mutation-survivors)
+    mutation_survivors
     ;;
 esac
 

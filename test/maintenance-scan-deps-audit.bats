@@ -86,7 +86,7 @@ setup() {
   cd "${BATS_TEST_TMPDIR}/repo"
   printf 'Package: poppler\n' >DESCRIPTION
   mkdir scripts
-  cp "$SCAN" scripts/
+  cp "$SCAN" "$(dirname "$SCAN")/maintenance-scan-update-automation.sh" scripts/
   stub python3
   stub Rscript
   run --separate-stderr scripts/maintenance-scan.sh deps-audit
@@ -95,6 +95,15 @@ setup() {
   assert_stderr --partial "Blocked: 1 check(s) could not run in this environment (exit 6):"
   run cat "$STUB_LOG"
   refute_output --partial "python3"
+}
+
+@test "deps-audit with the scanner vendored without its update-automation sibling exits 3" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir scripts
+  cp "$SCAN" scripts/
+  run --separate-stderr scripts/maintenance-scan.sh deps-audit
+  assert_failure 3
 }
 
 @test "deps-audit with the OSV dump unreachable exits 6 after running the other checks" {
