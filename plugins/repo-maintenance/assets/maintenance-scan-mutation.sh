@@ -84,14 +84,18 @@ mutation_since() {
   printf '%s\n' "${date:-$MUTATION_FIRST_RUN_DAYS days ago}"
 }
 
+# mutation_is_source FILE - a regular file of one of the three languages that is no test.
+mutation_is_source() {
+  [ -f "$1" ] && [ ! -L "$1" ] && [ -n "$(mutation_language "$1")" ] && ! is_test_file "$1"
+}
+
 # mutation_scope SINCE - set MUTATION_PRIORITY to the source files changed since SINCE, the
 # most committed first. Test files and symlinks are no sources.
 mutation_scope() {
   local path
   MUTATION_PRIORITY=()
   while IFS= read -r path; do
-    [ -f "$path" ] && [ ! -L "$path" ] && [ -n "$(mutation_language "$path")" ] || continue
-    is_test_file "$path" || MUTATION_PRIORITY+=("$path")
+    if mutation_is_source "$path"; then MUTATION_PRIORITY+=("$path"); fi
   done < <(git -c core.quotepath=off log --since="$1" --no-merges --diff-filter=AMR --name-only --pretty=format: |
     grep . | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 | sed 's/^ *[0-9]* //')
 }
