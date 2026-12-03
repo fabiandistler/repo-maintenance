@@ -4,11 +4,9 @@
 # maintenance-scan-mutation.sh, which calls this from the repo root; the tests are
 # test/maintenance-mutation-bash.bats.
 #
-# It mutates each FILE with bashtion, pinned to one release and run with --no-coverage
-# --no-cache (#187). The target is never written: bashtion works in temporary copies.
-# bashtion is used from PATH at the pinned version, else downloaded into a temporary
-# directory and checked against the SHA-256 below, which the maintainer approves in the PR
-# that bumps it, not the upstream checksums.txt. A pin bump is a PR, never automatic.
+# bashtion works in temporary copies with --no-coverage --no-cache (#187). It runs from
+# PATH at the pinned version or downloads into a temporary directory. The maintainer
+# approves the SHA-256 below in a PR for each pin bump, independently of checksums.txt.
 #
 # The tests of a FILE are the Bats files under test/ and tests/ whose name, minus test_ or
 # test-, starts with the stem of FILE (the mapping of #186). The baseline suite is those
@@ -27,12 +25,14 @@ BASHTION_SHA256_darwin_amd64="a1acd51a3f12f797b96f2b39897146adec3c3622d05ade77ee
 BASHTION_SHA256_darwin_arm64="44fc1bd6e16c2210ead2ec4224a00a558a10af9dfae9ab521a7e52a5bcbc79d5"
 TIMEOUT_FACTOR=10 # per-mutant timeout = this many times the baseline suite (#187)
 
-WORKDIR=""
 BASHTION="bashtion"
-BATS=""
 
 main() {
-  local budget="${1:-}" file tests n planned=0 filtered=0 ran=() deferred=() jobs
+  local budget="${1:-}" file tests n planned=0 filtered=0 ran=() deferred=() jobs first_deferred_count
+  ((BASH_VERSINFO[0] >= 5)) || {
+    echo "tool missing - bash >= 5"
+    return 6
+  }
   [[ $budget =~ ^[0-9]+$ && $# -ge 2 ]] || {
     echo "usage: maintenance-mutation-bash BUDGET FILE..." >&2
     return 2
@@ -49,9 +49,13 @@ main() {
 
   declare -A tests_of timeout_of
   for file in "$@"; do
-    n="$(count_mutants "$file")" || return 11
+    if ! n="$(count_mutants "$file")" || [[ ! $n =~ ^[0-9]+$ ]]; then
+      echo "bashtion listing failed or malformed: $file"
+      return 11
+    fi
     [ "$n" -gt 0 ] || continue
     if [ $((planned + n)) -gt "$budget" ]; then
+      first_deferred_count="${first_deferred_count:-$n}"
       deferred+=("$file")
       continue
     fi
@@ -65,7 +69,7 @@ main() {
     fi
   done
   if [ "$planned" -eq 0 ] && [ "${#deferred[@]}" -gt 0 ]; then
-    echo "no file fits the budget of $budget mutants: ${deferred[0]} needs $(count_mutants "${deferred[0]}")"
+    echo "no file fits the budget of $budget mutants: ${deferred[0]} needs $first_deferred_count"
     return 11
   fi
   for file in "${ran[@]}"; do
@@ -145,6 +149,7 @@ find_bats() {
 
 # count_mutants FILE - how many mutants bashtion generates for FILE.
 count_mutants() {
+  set -o pipefail
   "$BASHTION" --list --target "$1" | sed -n 's/^Target: .* (generated \([0-9][0-9]*\) AST mutants)$/\1/p'
 }
 
@@ -177,7 +182,8 @@ baseline_timeout() {
     echo "baseline suite red: $1"
     return 1
   }
-  ms=$(((${EPOCHREALTIME/./} - ${started/./}) / 1000))
+  # Strip the locale-dependent decimal separator without changing the Bats suite's locale.
+  ms=$(((${EPOCHREALTIME//[^0-9]/} - ${started//[^0-9]/}) / 1000))
   timeout_of[$1]="$(((ms * TIMEOUT_FACTOR + 999) / 1000))s"
 }
 

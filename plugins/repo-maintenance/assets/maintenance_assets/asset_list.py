@@ -75,7 +75,7 @@ ASSETS = (
         _always,
     ),
     # The Bash backend of mutation-survivors, called by the scanner next to it. The marker is
-    # Bats tests: the job mutates Bash sources only where a Bats suite can kill the mutants.
+    # deliberately shallow to exclude nested vendored Bats suites; mapping can find deeper tests.
     Asset(
         "assets/maintenance-mutation-bash",
         "scripts/maintenance-mutation-bash",

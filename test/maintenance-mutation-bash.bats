@@ -14,6 +14,8 @@ setup() {
   cd "${BATS_TEST_TMPDIR}/repo" || return 1
   stub_bashtion
   stub bats
+  mutants_for src/foo.sh 4
+  report_for src/foo.sh 4 0 0 0
 }
 
 # stub_bashtion - a bashtion on PATH: --version, --list and a run answer from the files
@@ -29,7 +31,7 @@ done
 key="$STUB_DIR/${target//\//_}"
 case " $* " in
   *" --version "*) echo "bashtion version ${STUB_VERSION:-0.2.0}" ;;
-  *" --list "*) echo "Target: $target (generated $(cat "$key.n") AST mutants)" ;;
+  *" --list "*) echo "Target: $target (generated $(cat "$key.n") AST mutants)"; exit "${STUB_LIST_EXIT:-0}" ;;
   *) [ -f "$key.json" ] && cat "$key.json" || { echo "error: mutation run failed" >&2; exit 1; } ;;
 esac
 EOF
@@ -57,9 +59,7 @@ backend() { PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" "$BACKEND" "$@"; }
 
 # archive_with_stub - a release archive holding the stub as `bashtion`; prints its SHA-256.
 archive_with_stub() {
-  mkdir -p "${BATS_TEST_TMPDIR}/pkg"
-  cp "${BATS_TEST_TMPDIR}/bin/bashtion" "${BATS_TEST_TMPDIR}/pkg/bashtion"
-  tar -czf "${BATS_TEST_TMPDIR}/release.tar.gz" -C "${BATS_TEST_TMPDIR}/pkg" bashtion
+  tar -czf "${BATS_TEST_TMPDIR}/release.tar.gz" -C "${BATS_TEST_TMPDIR}/bin" bashtion
   sha256sum "${BATS_TEST_TMPDIR}/release.tar.gz" | cut -d' ' -f1
 }
 
@@ -68,11 +68,8 @@ stub_curl() {
   cat >"${BATS_TEST_TMPDIR}/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "curl $*" >>"$STUB_LOG"
-[ -f "$STUB_DIR/../release.tar.gz" ] || exit 22
-while [ $# -gt 0 ]; do
-  [ "$1" = -o ] && cp "$STUB_DIR/../release.tar.gz" "$2"
-  shift
-done
+[[ $2 == -o && -f "$STUB_DIR/../release.tar.gz" ]] || exit 22
+cp "$STUB_DIR/../release.tar.gz" "$3"
 EOF
   chmod +x "${BATS_TEST_TMPDIR}/bin/curl"
 }
@@ -107,8 +104,6 @@ backend_pinned_to() {
 }
 
 @test "bashtion gets the flags of the toolchain decision (#187), the mapped tests and ten times the baseline as timeout, rounded up" {
-  mutants_for src/foo.sh 4
-  report_for src/foo.sh 4 0 0 0
   printf '#!/usr/bin/env bash\nsleep 0.5\n' >"${BATS_TEST_TMPDIR}/bin/bats"
   run --separate-stderr backend 300 src/foo.sh
   assert_success
@@ -120,8 +115,6 @@ backend_pinned_to() {
   mkdir -p test/bats/bats-core/bin
   printf '#!/usr/bin/env bash\necho "submodule bats $*" >>"$STUB_LOG"\n' >test/bats/bats-core/bin/bats
   chmod +x test/bats/bats-core/bin/bats
-  mutants_for src/foo.sh 4
-  report_for src/foo.sh 4 0 0 0
   run --separate-stderr backend 300 src/foo.sh
   assert_success
   grep -q -e '--bats test/bats/bats-core/bin/bats ' "$STUB_LOG"
@@ -131,15 +124,12 @@ backend_pinned_to() {
 @test "the tests of a source are the Bats files whose name, minus test_ or test-, starts with its stem" {
   mkdir -p test/bats/bats-core/test tests/unit
   touch test/foo-extra.bats test/test_foo.bats tests/unit/test-foo.bats test/bar.bats test/xfoo.bats test/bats/bats-core/test/foo.bats
-  mutants_for src/foo.sh 4
-  report_for src/foo.sh 4 0 0 0
   run --separate-stderr backend 300 src/foo.sh
   assert_success
   grep -q -e '--test test/foo-extra.bats,test/foo.bats,test/test_foo.bats,tests/unit/test-foo.bats --bats ' "$STUB_LOG"
 }
 
 @test "a red baseline suite exits 10 with the source as reason and runs no mutant" {
-  mutants_for src/foo.sh 4
   stub bats 1
   run --separate-stderr backend 300 src/foo.sh
   assert_failure 10
@@ -148,7 +138,6 @@ backend_pinned_to() {
 }
 
 @test "no bats anywhere exits 10" {
-  mutants_for src/foo.sh 4
   rm "${BATS_TEST_TMPDIR}/bin/bats"
   run --separate-stderr env PATH="${BATS_TEST_TMPDIR}/bin:$(dirname "$(command -v jq)"):$(dirname "$(command -v bash)")" "$BACKEND" 300 src/foo.sh
   assert_failure 10
@@ -168,14 +157,14 @@ backend_pinned_to() {
 }
 
 @test "whole files that do not fit the budget are deferred; one that fits is still run" {
-  mkdir -p src
-  touch src/big.sh src/small.sh test/big.bats test/small.bats
+  touch src/big.sh src/small.sh src/zero.sh test/big.bats test/small.bats test/zero.bats
   mutants_for src/foo.sh 6
   mutants_for src/big.sh 20
   mutants_for src/small.sh 3
+  mutants_for src/zero.sh 0
   report_for src/foo.sh 6 0 0 0
   report_for src/small.sh 3 0 0 0
-  run --separate-stderr backend 10 src/foo.sh src/big.sh src/small.sh
+  run --separate-stderr backend 10 src/foo.sh src/big.sh src/zero.sh src/small.sh
   assert_success
   assert_line "count planned 9"
   assert_line "count assertion 9"
@@ -191,10 +180,21 @@ backend_pinned_to() {
 }
 
 @test "a bashtion run that prints no report exits 11" {
-  mutants_for src/foo.sh 4
+  rm "$STUB_DIR/src_foo.sh.json"
   run --separate-stderr backend 300 src/foo.sh
   assert_failure 11
   assert_equal "${lines[0]}" "bashtion run failed: src/foo.sh"
+}
+
+@test "a failed or malformed mutant listing exits 11 and names the source" {
+  STUB_LIST_EXIT=1 run --separate-stderr backend 300 src/foo.sh
+  assert_failure 11
+  assert_output "bashtion listing failed or malformed: src/foo.sh"
+  mutants_for src/foo.sh invalid
+  run --separate-stderr backend 300 src/foo.sh
+  assert_failure 11
+  assert_output "bashtion listing failed or malformed: src/foo.sh"
+  refute grep -q -- '--format json' "$STUB_LOG"
 }
 
 @test "an errored mutant is counted as a tool error, whether bashtion reports a number or a list" {
@@ -210,8 +210,6 @@ backend_pinned_to() {
 
 @test "another bashtion version on PATH is replaced by the pinned download, checked against the SHA-256 in the script" {
   stub_curl
-  mutants_for src/foo.sh 4
-  report_for src/foo.sh 4 0 0 0
   backend_pinned_to "$(archive_with_stub)"
   printf '#!/usr/bin/env bash\necho "bashtion version 0.1.1"\n' >"${BATS_TEST_TMPDIR}/bin/bashtion"
   run --separate-stderr backend 300 src/foo.sh
@@ -225,7 +223,6 @@ backend_pinned_to() {
   stub_curl
   archive_with_stub >/dev/null
   rm "${BATS_TEST_TMPDIR}/bin/bashtion" # the backend has to install it
-  mutants_for src/foo.sh 4
   PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run --separate-stderr "$BACKEND" 300 src/foo.sh
   assert_failure 6
   assert_equal "${lines[0]}" "bashtion 0.2.0 not installable: checksum mismatch"
@@ -235,7 +232,6 @@ backend_pinned_to() {
 @test "a download that fails exits 6" {
   rm "${BATS_TEST_TMPDIR}/bin/bashtion" # the backend has to install it
   stub_curl
-  rm -f "${BATS_TEST_TMPDIR}/release.tar.gz"
   run --separate-stderr backend 300 src/foo.sh
   assert_failure 6
   assert_equal "${lines[0]}" "bashtion 0.2.0 not installable: download failed"
