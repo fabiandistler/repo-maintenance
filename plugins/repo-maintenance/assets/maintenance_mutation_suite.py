@@ -10,6 +10,12 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 
 
+def available_cpus():
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
 def run_suite_with_timeout(seconds, state_path, command):
     """Run inside cosmic-ray's test session, with both timeouts able to stop it."""
     runner_group = os.getpid()

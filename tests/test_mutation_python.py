@@ -105,6 +105,18 @@ class BackendCase(unittest.TestCase):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / name).write_text(text, encoding="utf-8")
 
+    def backend_with(self, before_main):
+        entry_point = self.tmp / "backend-with-fixture.py"
+        entry_point.write_text(
+            "import runpy, sys\n"
+            f"sys.path.insert(0, {str(ASSETS)!r})\n"
+            f"main = runpy.run_path({str(BACKEND)!r})['main']\n"
+            f"{before_main}\n"
+            "raise SystemExit(main(sys.argv[1:]))\n",
+            encoding="utf-8",
+        )
+        return entry_point
+
     def run_backend(
         self, budget: int, *files: str, path: str | None = None, entry_point=BACKEND
     ):
@@ -209,6 +221,28 @@ class Records(BackendCase):
         self.assertIn("count assertion 1", records)
         self.assertIn("count survived 1", records)
 
+    def test_runs_without_cpu_affinity(self):
+        self.mutants["calc.py"] = [mutant("assertion", "core/A")]
+        entry_point = self.backend_with(
+            "import os\n"
+            "if hasattr(os, 'sched_getaffinity'):\n"
+            "    del os.sched_getaffinity"
+        )
+        self.assertIn(
+            "count assertion 1", self.records(300, "calc.py", entry_point=entry_point)
+        )
+
+    def test_unexpected_tool_result_shapes_are_tool_errors(self):
+        self.mutants["calc.py"] = [
+            mutant("non-object-result", "core/List"),
+            mutant("missing-result-keys", "core/MissingKeys"),
+            mutant("wrong-diff-type", "core/WrongDiff"),
+            mutant("assertion", "core/Z"),
+        ]
+        records = self.records(300, "calc.py")
+        self.assertIn("count tool-error 3", records)
+        self.assertIn("count assertion 1", records)
+
     def test_a_submodule_directory_is_copied_with_the_tree(self):
         (self.repo / "vendor/lib").mkdir(parents=True)
         (self.repo / "vendor/lib/data.txt").write_text("x", encoding="utf-8")
@@ -263,15 +297,9 @@ class Records(BackendCase):
                 """),
             encoding="utf-8",
         )
-        entry_point = self.tmp / "short-tool-deadline.py"
-        entry_point.write_text(
-            "import runpy, sys\n"
-            f"sys.path.insert(0, {str(ASSETS)!r})\n"
-            f"main = runpy.run_path({str(BACKEND)!r})['main']\n"
+        entry_point = self.backend_with(
             "main.__globals__['TOOL_SLACK_SECONDS'] = 5\n"
-            "main.__globals__['os'].sched_getaffinity = lambda pid: {0}\n"
-            "raise SystemExit(main(sys.argv[1:]))\n",
-            encoding="utf-8",
+            "main.__globals__['available_cpus'] = lambda: 1"
         )
 
         def process_ids():
@@ -319,6 +347,19 @@ class Records(BackendCase):
 class ExitStatus(BackendCase):
     def first_line(self, done) -> str:
         return done.stdout.splitlines()[0]
+
+    def test_non_posix_platform_is_blocked_before_work(self):
+        entry_point = self.backend_with(
+            "from types import SimpleNamespace\n"
+            "main.__globals__['os'] = SimpleNamespace(name='nt')"
+        )
+        done = self.run_backend(
+            300, "calc.py", path=str(self.tmp), entry_point=entry_point
+        )
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr),
+            (6, "Python mutation testing requires a POSIX platform\n", ""),
+        )
 
     def test_no_uvx_is_blocked(self):
         done = self.run_backend(300, "calc.py", path=str(self.tmp))

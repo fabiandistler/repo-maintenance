@@ -46,6 +46,14 @@ def work_item(module, index, mutant):
 
 def mutate_and_test(module, operator, occurrence, test_command):
     mode, _, _, _, _, diff = mutants_of(module)[int(occurrence)]
+    if mode == "non-object-result":
+        return json.dumps([])
+    if mode == "missing-result-keys":
+        return json.dumps({"diff": diff})
+    if mode == "wrong-diff-type":
+        return json.dumps(
+            {"diff": [], "worker_outcome": "normal", "test_outcome": "survived"}
+        )
     if mode == "incompetent":
         result = {
             "worker_outcome": "exception",

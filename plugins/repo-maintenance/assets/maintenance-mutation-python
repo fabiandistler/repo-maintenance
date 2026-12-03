@@ -32,10 +32,12 @@ import tokenize
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from maintenance_mutation_suite import (
-    locked_runner_state,
-    stop_timed_out_tool,
-)
+if os.name == "posix":
+    from maintenance_mutation_suite import (
+        available_cpus,
+        locked_runner_state,
+        stop_timed_out_tool,
+    )
 
 # The proposed cutoff needs maintainer approval (#238): a week after the 8.9.0 release, so
 # the transitive dependencies resolve to what existed then, as the 7-day cooldown of this repo.
@@ -147,6 +149,8 @@ def main(argv):
 
 def mutate(budget, files):
     """The records for FILES, within BUDGET planned mutants."""
+    if os.name != "posix":
+        raise Stop(6, "Python mutation testing requires a POSIX platform")
     if shutil.which("uvx") is None:
         raise Stop(6, "uvx not on PATH")
     probe = subprocess.run(
@@ -410,7 +414,7 @@ def run_all(mutants, suite, timeout, pristine, scratch):
     """One result per mutant, on as many copies of the tree as the machine has CPUs."""
     if not mutants:
         return []
-    workers = min(len(os.sched_getaffinity(0)), len(mutants))
+    workers = min(available_cpus(), len(mutants))
     trees = queue.Queue()
 
     def new_tree():
@@ -487,15 +491,17 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
                 return "timeout", ""
     try:
         result = json.loads(stdout)
-    except json.JSONDecodeError:
+        diff = result["diff"]
+        worker_outcome = result["worker_outcome"]
+        test_outcome = result["test_outcome"]
+    except (json.JSONDecodeError, KeyError, TypeError):
         return "tool-error", ""
-    diff = result["diff"] or ""
-    if result["worker_outcome"] != "normal" or result["test_outcome"] not in (
-        "killed",
-        "survived",
-    ):
+    if diff is not None and not isinstance(diff, str):
+        return "tool-error", ""
+    diff = diff or ""
+    if worker_outcome != "normal" or test_outcome not in ("killed", "survived"):
         return "tool-error", diff
-    if result["test_outcome"] == "survived":
+    if test_outcome == "survived":
         return "survived", diff
     return ("crash" if crash_log.exists() else "assertion"), diff
 
