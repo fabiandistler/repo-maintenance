@@ -1,10 +1,7 @@
 ---
 name: prek-hooks
-description: >-
-  Sets up prek git hooks in a Python, R, or shell repo from pinned fragments, gitleaks
-  included. Use this skill for "set up git hooks" or "pre-commit hooks", "prek", "add a
-  secret-scanning hook", or "rebuild .pre-commit-config.yaml after drift". Maintenance runs
-  and MAINTENANCE.md are maintenance-run.
+description: Sets up prek git hooks in a Python, R, or shell repo from pinned fragments, gitleaks included.
+disable-model-invocation: true
 ---
 
 # Prek Hooks
@@ -50,10 +47,10 @@ Read `references/decisions.md` when you change a fragment, a pin or `setup-hooks
 - `references/setup-hooks.sh` — detection, assembly, pinning, installation; run with `--help` for flags.
 - `references/fragments/base-compat.yaml` — generic hooks, pre-commit compatible (pinned `v6.0.0`).
 - `references/fragments/base-builtin.yaml` — same hooks as prek builtins, prek-only.
-- `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`, verified 2026-09-26).
-- `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`; jarl verified 2026-10-01).
-- `references/fragments/shell.yaml` — shellcheck `-S warning`, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`, verified 2026-10-04).
-- `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`, verified 2026-10-25).
+- `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`).
+- `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`).
+- `references/fragments/shell.yaml` — shellcheck `-S warning`, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`).
+- `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`).
 - `references/fragments/file-tokens.yaml` — the 5000-token file limit as a local hook over staged text files; runs `scripts/hooks/check-file-tokens.sh`.
-- `references/check-file-tokens.sh` — the token check and its split instructions; setup-hooks.sh copies it into the target repo. Tested by `test/check-file-tokens.bats`.
+- `references/check-file-tokens.sh` — the token check and its split instructions; setup-hooks.sh copies it into the target repo. It has its own Bats test in the plugin repository.
 - `references/fragments/secrets.yaml` — gitleaks, always included; its `rev` comes from `prek update`.

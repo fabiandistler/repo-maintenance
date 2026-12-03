@@ -27,7 +27,7 @@ fragment, a pin or `setup-hooks.sh`, or when a hook behaves in a way `SKILL.md` 
 
 - `repo: builtin` is prek-only. In pure R repos the script selects the builtin base itself; a builtin base config no longer runs under pre-commit. `--builtin` and `--compat` override the auto-selection. Available IDs per prek version: `prek util list-builtins -v`.
 - ty is at 0.0.x. Breaking changes between patch versions are expected. A mypy replacement block is included in `references/fragments/python.yaml`.
-- `lorenzwalthert/precommit` publishes only development tags (`v0.4.3.90xx`). The pin is the newest one as of 2026-09-26; `prek update` during setup moves it forward.
+- `lorenzwalthert/precommit` publishes only development tags (`v0.4.3.90xx`). `prek update` during setup moves the pin in `references/fragments/r.yaml` forward.
 - lintr is the expensive hook. renv restore on the first run, and an R version change invalidates the cache. That is why it runs on `pre-push`; the setup script installs that hook type for R repos (`prek install --hook-type pre-push`), plain `prek install` would skip it.
 - jarl covers a subset of lintr's rules (55+ as of 0.6.0) and deliberately no formatting rules. Its hook is `language: python`: no R needed, but prek creates a small venv on first run. It also checks `.Rmd`/`.qmd`. Rule selection goes in a `jarl.toml` at the repo root.
 - lintr has no hook args: its scope is the repo's committed `.lintr`, the single source of the R lint scope. setup-hooks.sh also writes it — the default (object_usage + unused_import, brace_linter disabled because air allows `{` on its own line after an infix) — only when the repo has none.
