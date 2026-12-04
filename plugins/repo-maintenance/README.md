@@ -204,6 +204,13 @@ plugins/repo-maintenance/
   assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
 ```
 
+The Python backend runs the suite in parallel copies containing tracked and non-ignored
+untracked files. It uses the same interpreter as the backend, confirms narrow-suite
+survivors against the full suite, and chains any existing `sitecustomize` hook. Uncaught
+exceptions other than `AssertionError` are recorded as crash kills. The per-mutant timeout
+is 10 times the serial baseline, so a busy host or a short baseline can turn a slow test
+into a timeout kill.
+
 ## Exit codes
 
 The plugin's scripts share one table, so a code means the same from every script: 4 is a

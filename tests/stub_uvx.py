@@ -6,6 +6,7 @@ from the JSON file named by STUB_MUTANTS: {module: [[mode, operator, line_start,
 col_end, diff], ...]}. `mutate-and-test` applies a mode to the module the way a mutation would
 change its behavior, runs the test command as cosmic-ray does, restores the module and prints
 the JSON result. STUB_MODE=not-installable makes every call fail.
+STUB_DUMP_OUTPUT overrides the dump stdout.
 """
 
 import json
@@ -103,6 +104,8 @@ def main(argv):
                 print("cannot parse the module", file=sys.stderr)
                 return 1
             Path(session).write_text(module)
+        case ["dump", _] if "STUB_DUMP_OUTPUT" in os.environ:
+            print(os.environ["STUB_DUMP_OUTPUT"])
         case ["dump", session]:
             module = Path(session).read_text()
             print(
