@@ -1,19 +1,11 @@
 #!/usr/bin/env python3
-"""maintenance-mutation-python - the Python backend of the mutation-survivors job (#236, #238).
+"""Python backend for mutation-survivors (#236, #238).
 
-Called from the repo root as `maintenance-mutation-python BUDGET FILE...`.
-See maintenance-scan-mutation.sh for stdout records and exit codes. stderr passes through.
+Run maintenance-mutation-python BUDGET FILE... from the repo root. See
+maintenance-scan-mutation.sh for records and exit codes. stderr passes through.
 
-It enumerates the mutants of each FILE with cosmic-ray (pinned below, run through uvx), drops
-those inside an annotation, and runs the rest in `nproc` temporary copies of the tree, each
-with the narrowest test suite that names the file. A survivor of the narrow suite is run
-again against the full suite and is a finding only if that one survives too.
-
-Kills are split by what the tests saw: a crash is an uncaught exception that is not an
-AssertionError, logged by the sitecustomize hook below (it chains to the sitecustomize the
-target or interpreter already has); a timeout is the 10x-baseline limit; any other kill is an
-assertion kill. The suite runs under the interpreter that runs this script. The tests of the
-target must not need anything outside the git-tracked and untracked, non-ignored files.
+The timeout is 10x the serial baseline, with no floor. Short baselines or busy
+hosts can classify slow tests as timeout kills.
 """
 
 import ast
@@ -189,7 +181,7 @@ def mutate(budget, files):
 
 class Mutant:
     def __init__(self, path, operator, occurrence, start, end, annotation):
-        self.path, self.operator, self.occurrence = path, operator, int(occurrence)
+        self.path, self.operator, self.occurrence = path, operator, occurrence
         self.start, self.end, self.annotation = start, end, annotation
 
     @property
@@ -367,13 +359,25 @@ def list_mutants(
     except (SyntaxError, UnicodeDecodeError):
         raise Stop(11, "cannot parse Python source for annotation filtering") from None
     mutants = []
-    for line in done.stdout.splitlines():
-        spec = json.loads(line)[0]["mutations"][0]
-        start, end = tuple(spec["start_pos"]), tuple(spec["end_pos"])
-        inside = any(a <= start and end <= b for a, b in spans)
-        mutants.append(
-            Mutant(path, spec["operator_name"], spec["occurrence"], start, end, inside)
-        )
+    try:
+        for line in done.stdout.splitlines():
+            work_item, _ = json.loads(line)
+            spec = work_item["mutations"][0]
+            operator, occurrence = spec["operator_name"], spec["occurrence"]
+            start, end = tuple(spec["start_pos"]), tuple(spec["end_pos"])
+            if (
+                not isinstance(operator, str)
+                or type(occurrence) is not int
+                or any(
+                    len(pos) != 2 or not all(type(n) is int for n in pos)
+                    for pos in (start, end)
+                )
+            ):
+                raise ValueError
+            inside = any(a <= start and end <= b for a, b in spans)
+            mutants.append(Mutant(path, operator, occurrence, start, end, inside))
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise Stop(11, "malformed cosmic-ray dump output") from None
     return sorted(mutants, key=lambda m: (m.start, m.operator, m.occurrence))
 
 
