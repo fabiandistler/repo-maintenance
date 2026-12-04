@@ -27,8 +27,9 @@
 # MAINTENANCE.md (a stale one prints `[mutation] backlog entry gone: <file>`), the sources
 # changed since the last run, the sources of the changed tests (`[mutation] not mapped:
 # <test>` for a test with none). The scanner only reads the Backlog. The run writes it: after
-# a run it keeps exactly the `[mutation] deferred: <file>` lines as bullets, so deferred
-# files come back even if they never change again.
+# a run it keeps exactly the `[mutation] deferred: <file>` lines as bullets. These cover
+# files that did not fit in the budget and files with no usable backend result, so they
+# come back even if they never change again.
 MUTATION_BUDGET=300
 MUTATION_FIRST_RUN_DAYS=30
 MUTATION_PRIORITY=()
@@ -57,11 +58,10 @@ mutation_survivors() {
       [ "$(mutation_language "$path")" = "$lang" ] && files+=("$path")
     done
     MUTATION_PLANNED=0 # stays 0 unless the backend ran and passed the checks
-    if [ "$budget" -eq 0 ]; then
-      MUTATION_DEFERRED+=("${files[@]}")
-    else
-      mutation_run_backend "$lang" "$budget" "${files[@]}"
+    if [ "$budget" -gt 0 ] && mutation_run_backend "$lang" "$budget" "${files[@]}"; then
       budget=$((budget - MUTATION_PLANNED))
+    else
+      MUTATION_DEFERRED+=("${files[@]}")
     fi
   done
   mutation_report
@@ -132,7 +132,7 @@ mutation_read_backlog() {
   local line path in_backlog=0
   [ -f MAINTENANCE.md ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
-    case $line in
+    case ${line%$'\r'} in
       "## Backlog" | "## Backlog "*) in_backlog=1 ;;
       "## "*) in_backlog=0 ;;
       "- mutation-survivors: "*)
@@ -200,12 +200,16 @@ mutation_run_backend() {
   status=$?
   reason="${out%%$'\n'*}"
   case $status in
-    0) mutation_read_records "$lang" "$budget" "$out" "$((SECONDS - started))" ;;
+    0)
+      mutation_read_records "$lang" "$budget" "$out" "$((SECONDS - started))"
+      return $?
+      ;;
     6) blocked "$lang" "${reason:-backend blocked}" ;;
     10) skip "$lang: ${reason:-baseline suite red or missing}" ;;
     11) not_checked "$lang" "${reason:-backend sanity check failed}" ;;
     *) not_checked "$lang" "backend exited $status" ;;
   esac
+  return 1
 }
 
 # mutation_read_records LANG BUDGET OUTPUT ELAPSED - parse and check the records of
