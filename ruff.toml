@@ -2,6 +2,7 @@
 # The vendored Bats submodules ship their own Python docs scripts; they are not
 # this repository's code (#73).
 extend-exclude = ["test/bats"]
+extend-include = ["plugins/repo-maintenance/assets/maintenance-mutation-python"]
 
 [lint]
 # E501 with a 100-character limit: the formatter wraps code at its default 88

@@ -93,6 +93,18 @@ ASSETS = (
         "scripts/maintenance-mutation-r.R",
         lambda r: r.has("DESCRIPTION"),
     ),
+    # The Python backend of the scanner's mutation-survivors (#238); the scanner runs it from
+    # its own directory. It runs the repo's tests, so it follows the Python markers only.
+    Asset(
+        "assets/maintenance-mutation-python",
+        "scripts/maintenance-mutation-python",
+        lambda r: r.has("pyproject.toml", "requirements.txt"),
+    ),
+    Asset(
+        "assets/maintenance_mutation_suite.py",
+        "scripts/maintenance_mutation_suite.py",
+        lambda r: r.has("pyproject.toml", "requirements.txt"),
+    ),
     # Always with DESCRIPTION: maintenance-r-advisories.py imports it.
     Asset(
         "assets/maintenance-new-deps.py",

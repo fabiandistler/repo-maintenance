@@ -39,11 +39,17 @@ lint_status_and_report() {
   local own_python_files=() own_python_file
   while IFS= read -r own_python_file; do
     own_python_files+=("$own_python_file")
-  done < <(git ls-files -- '*.py' '*.pyi')
+  done < <(git ls-files -- '*.py' '*.pyi' plugins/repo-maintenance/assets/maintenance-mutation-python)
   lint_status_and_report default --isolated --extend-select E501 \
     --config 'lint.pycodestyle.max-line-length = 100' "${own_python_files[@]}"
   cmp "${BATS_TEST_TMPDIR}/clean.status" "${BATS_TEST_TMPDIR}/default.status"
   cmp "${BATS_TEST_TMPDIR}/clean.json" "${BATS_TEST_TMPDIR}/default.json"
+}
+
+@test "Ruff discovers the extensionless Python mutation backend" {
+  run ruff check --show-files .
+  assert_success
+  assert_output --partial "plugins/repo-maintenance/assets/maintenance-mutation-python"
 }
 
 @test "a line over 100 characters fails the repository's lint, one of 100 passes" {

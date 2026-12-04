@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""maintenance-mutation-python - the Python backend of the mutation-survivors job (#236, #238).
+
+Called from the repo root as `maintenance-mutation-python BUDGET FILE...`.
+See maintenance-scan-mutation.sh for stdout records and exit codes. stderr passes through.
+
+It enumerates the mutants of each FILE with cosmic-ray (pinned below, run through uvx), drops
+those inside an annotation, and runs the rest in `nproc` temporary copies of the tree, each
+with the narrowest test suite that names the file. A survivor of the narrow suite is run
+again against the full suite and is a finding only if that one survives too.
+
+Kills are split by what the tests saw: a crash is an uncaught exception that is not an
+AssertionError, logged by the sitecustomize hook below (it chains to the sitecustomize the
+target or interpreter already has); a timeout is the 10x-baseline limit; any other kill is an
+assertion kill. The suite runs under the interpreter that runs this script. The tests of the
+target must not need anything outside the git-tracked and untracked, non-ignored files.
+"""
+
+import ast
+import json
+import os
+import queue
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import tokenize
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+RUNNER = Path(__file__).resolve().with_name("maintenance_mutation_suite.py")
+RUNNER_INSTALLED = os.name == "posix" and RUNNER.is_file()
+if RUNNER_INSTALLED:
+    from maintenance_mutation_suite import (
+        available_cpus,
+        locked_runner_state,
+        stop_timed_out_tool,
+    )
+
+# The proposed cutoff needs maintainer approval (#238): a week after the 8.9.0 release, so
+# the transitive dependencies resolve to what existed then, as the 7-day cooldown of this repo.
+COSMIC_RAY = "cosmic-ray==8.9.0"
+EXCLUDE_NEWER = "2026-11-17T00:00:00Z"
+UVX = ["uvx", "--exclude-newer", EXCLUDE_NEWER, "--from", COSMIC_RAY, "cosmic-ray"]
+TIMEOUT_FACTOR = 10  # per mutant, times the baseline run
+BASELINE_TIMEOUT_SECONDS = 1800
+# uvx start and cosmic-ray bookkeeping around the test run, which the suite timeout bounds.
+TOOL_SLACK_SECONDS = 120
+CRASH_LOG = "MAINTENANCE_MUTATION_CRASH_LOG"
+
+SITECUSTOMIZE = """\
+import importlib
+import os
+import sys
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_path = list(sys.path)
+_own = sys.modules.pop("sitecustomize", None)
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != _here]
+try:
+    importlib.import_module("sitecustomize")
+except ModuleNotFoundError as error:
+    if error.name != "sitecustomize":
+        raise
+    sys.modules["sitecustomize"] = _own
+finally:
+    sys.path[:] = _path
+import maintenance_mutation_crashlog  # noqa: E402,F401
+"""
+
+# Also the pytest plugin (PYTEST_PLUGINS), so pytest never has to be imported here.
+CRASHLOG = """\
+import os
+import sys
+import threading
+import unittest.result
+
+
+class CollectionError(Exception):
+    pass
+
+
+def record(exc_type):
+    path = os.environ.get("MAINTENANCE_MUTATION_CRASH_LOG")
+    if path and issubclass(exc_type, Exception) and not issubclass(exc_type, AssertionError):
+        with open(path, "a", encoding="utf-8") as log:
+            log.write(exc_type.__name__ + "\\n")
+
+
+_excepthook = sys.excepthook
+_thread_excepthook = threading.excepthook
+_add_error = unittest.result.TestResult.addError
+
+
+def _log_and_report(exc_type, exc, tb):
+    record(exc_type)
+    _excepthook(exc_type, exc, tb)
+
+
+def _log_and_report_thread(args):
+    record(args.exc_type)
+    _thread_excepthook(args)
+
+
+def _log_and_add_error(self, test, err):
+    record(err[0])
+    return _add_error(self, test, err)
+
+
+sys.excepthook = _log_and_report
+threading.excepthook = _log_and_report_thread
+unittest.result.TestResult.addError = _log_and_add_error
+
+
+def pytest_runtest_makereport(call):
+    if call.excinfo is not None:
+        record(call.excinfo.type)
+
+
+def pytest_collectreport(report):
+    if report.failed:
+        record(CollectionError)
+"""
+
+
+class Stop(Exception):
+    """The backend ends with a contract exit status: 6, 10 or 11, and its reason."""
+
+    def __init__(self, status, reason):
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
+def main(argv):
+    if len(argv) < 2 or not argv[0].isdigit():
+        print("usage: maintenance-mutation-python BUDGET FILE...", file=sys.stderr)
+        return 2
+    try:
+        records = mutate(int(argv[0]), argv[1:])
+    except Stop as stop:
+        print(stop.reason)
+        return stop.status
+    print("\n".join(records))
+    return 0
+
+
+def mutate(budget, files):
+    """The records for FILES, within BUDGET planned mutants."""
+    if os.name != "posix":
+        raise Stop(6, "Python mutation testing requires a POSIX platform")
+    if not RUNNER_INSTALLED:
+        raise Stop(6, f"{RUNNER.name} missing beside backend")
+    if shutil.which("uvx") is None:
+        raise Stop(6, "uvx not on PATH")
+    probe = subprocess.run(
+        [*UVX, "--version"], capture_output=True, text=True, check=False
+    )
+    if probe.returncode != 0 or COSMIC_RAY.split("==")[1] not in probe.stdout:
+        print(probe.stderr, file=sys.stderr)
+        raise Stop(6, f"{COSMIC_RAY} not installable with uvx")
+    suite = find_suite(Path.cwd())
+    with tempfile.TemporaryDirectory(prefix="maintenance-mutation-") as scratch:
+        scratch = Path(scratch)
+        (scratch / "hook").mkdir()
+        write_hook(scratch / "hook")
+        pristine = copy_tracked_files(Path.cwd(), scratch / "copy-0")
+        timeout = TIMEOUT_FACTOR * run_baseline(suite.full(), pristine, scratch)
+        planned, deferred = [], []
+        for number, path in enumerate(files):
+            if deferred or len(planned) >= budget:
+                deferred.append(
+                    path
+                )  # in churn order: a later file does not jump the queue
+                continue
+            mutants = list_mutants(path, pristine, scratch / f"enumerate-{number}")
+            if len(mutants) > budget - len(planned) and planned:
+                deferred.append(path)
+                continue
+            planned += spread(mutants, budget) if len(mutants) > budget else mutants
+        kept = [m for m in planned if not m.annotation]
+        filtered = len(planned) - len(kept)
+        results = run_all(kept, suite, timeout, pristine, scratch)
+        return report(planned, filtered, results, deferred, suite)
+
+
+class Mutant:
+    def __init__(self, path, operator, occurrence, start, end, annotation):
+        self.path, self.operator, self.occurrence = path, operator, int(occurrence)
+        self.start, self.end, self.annotation = start, end, annotation
+
+    @property
+    def line(self):
+        return self.start[0]
+
+
+def find_suite(root):
+    """The test directory and the command that runs it, or Stop(10) without tests."""
+    directory = next((d for d in ("tests", "test") if (root / d).is_dir()), None)
+    if directory is None:
+        raise Stop(10, "no tests/ or test/ directory")
+    return Suite(root, directory)
+
+
+class Suite:
+    """Narrow and full test commands: pytest if the repo configures it, else unittest."""
+
+    def __init__(self, root, directory):
+        self.root, self.directory = root, directory
+        configs = {
+            "pyproject.toml": "[tool.pytest",
+            "setup.cfg": "pytest]",
+            "tox.ini": "pytest]",
+        }
+        self.pytest = any(
+            (root / name).is_file()
+            and marker in (root / name).read_text(encoding="utf-8")
+            for name, marker in configs.items()
+        ) or any(
+            (root / f).is_file()
+            for f in ("pytest.ini", f"{directory}/conftest.py", "conftest.py")
+        )
+
+    def full(self):
+        if self.pytest:
+            return [sys.executable, "-m", "pytest", "-q", "-x", self.directory]
+        return [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-f",
+            "-s",
+            self.directory,
+        ]
+
+    def narrow(self, path):
+        """The tests named test_<module>*.py, else the full suite."""
+        pattern = f"test_{Path(path).stem.replace('-', '_')}*.py"
+        found = sorted(
+            str(p.relative_to(self.root))
+            for p in (self.root / self.directory).rglob(pattern)
+        )
+        if not found:
+            return self.full()
+        if self.pytest:
+            return [sys.executable, "-m", "pytest", "-q", "-x", *found]
+        return [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-f",
+            "-s",
+            self.directory,
+            "-p",
+            pattern,
+        ]
+
+
+def write_hook(directory):
+    """sitecustomize.py and its crash log module, to put first on PYTHONPATH."""
+    (directory / "sitecustomize.py").write_text(SITECUSTOMIZE, encoding="utf-8")
+    (directory / "maintenance_mutation_crashlog.py").write_text(
+        CRASHLOG, encoding="utf-8"
+    )
+
+
+def suite_env(hook_dir, crash_log):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env[CRASH_LOG] = str(crash_log)
+    env["PYTEST_PLUGINS"] = ",".join(
+        filter(None, [env.get("PYTEST_PLUGINS"), "maintenance_mutation_crashlog"])
+    )
+    env["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [str(hook_dir), env.get("PYTHONPATH")])
+    )
+    return env
+
+
+def copy_tracked_files(source, target):
+    """A copy of the files git knows or would add (submodules whole), without .git."""
+    try:
+        listing = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(source),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            capture_output=True,
+            check=True,
+        )
+    except FileNotFoundError:
+        raise Stop(6, "git not on PATH") from None
+    except subprocess.CalledProcessError:
+        raise Stop(10, "git could not list files for the working copy") from None
+    names = listing.stdout.decode("utf-8").split("\0")
+    for name in filter(None, names):
+        if os.path.lexists(source / name):
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            if (source / name).is_dir() and not (source / name).is_symlink():
+                # A submodule: git lists the directory, not its files.
+                shutil.copytree(source / name, target / name, symlinks=True)
+            else:
+                shutil.copy2(source / name, target / name, follow_symlinks=False)
+    target.mkdir(exist_ok=True)
+    return target
+
+
+def run_baseline(command, tree, scratch):
+    """Seconds of the unmutated full suite in a copy, or Stop(10) if it is not green."""
+    log = scratch / "baseline-crashes"
+    started = time.monotonic()
+    try:
+        done = subprocess.run(
+            command,
+            cwd=tree,
+            env=suite_env(scratch / "hook", log),
+            capture_output=True,
+            text=True,
+            timeout=BASELINE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise Stop(10, f"baseline suite over {BASELINE_TIMEOUT_SECONDS}s") from None
+    if done.returncode != 0:
+        print(done.stdout[-2000:] + done.stderr[-2000:], file=sys.stderr)
+        raise Stop(10, "baseline suite red in a clean copy of the tree")
+    if log.exists():
+        print(
+            "note: the baseline suite itself logged uncaught exceptions; crash kills "
+            "may include expected ones",
+            file=sys.stderr,
+        )
+    return time.monotonic() - started
+
+
+def list_mutants(
+    path, tree, scratch
+):  # scratch: the path stem of its config and session
+    """The mutants cosmic-ray enumerates for PATH, in source order, annotation ones marked."""
+    config, session = Path(f"{scratch}.toml"), Path(f"{scratch}.sqlite")
+    config.write_text(
+        f"[cosmic-ray]\nmodule-path = {json.dumps(path)}\ntimeout = 10.0\nexcluded-modules = []\n"
+        'test-command = "true"\n\n[cosmic-ray.distributor]\nname = "local"\n',
+        encoding="utf-8",
+    )
+    for step in (["init", str(config), str(session)], ["dump", str(session)]):
+        done = subprocess.run(
+            [*UVX, *step], cwd=tree, capture_output=True, text=True, check=False
+        )
+        if done.returncode != 0:
+            print(done.stderr, file=sys.stderr)
+            raise Stop(11, f"cosmic-ray cannot enumerate the mutants of {path}")
+    try:
+        # Match Python and cosmic-ray's decoding of source files.
+        with tokenize.open(tree / path) as source:
+            spans = annotation_spans(source.read())
+    except (SyntaxError, UnicodeDecodeError):
+        raise Stop(11, "cannot parse Python source for annotation filtering") from None
+    mutants = []
+    for line in done.stdout.splitlines():
+        spec = json.loads(line)[0]["mutations"][0]
+        start, end = tuple(spec["start_pos"]), tuple(spec["end_pos"])
+        inside = any(a <= start and end <= b for a, b in spans)
+        mutants.append(
+            Mutant(path, spec["operator_name"], spec["occurrence"], start, end, inside)
+        )
+    return sorted(mutants, key=lambda m: (m.start, m.operator, m.occurrence))
+
+
+def annotation_spans(source):
+    """(start, end) of every annotation node, as (line, character) like cosmic-ray's positions.
+
+    A structural check: a default value or a `|` outside the annotation, on the same line, is
+    not inside any span. ast columns count UTF-8 bytes, cosmic-ray's count characters.
+    """
+    lines = re.split(r"\r\n|\r|\n", source)
+
+    def position(line, byte_column):
+        return line, len(lines[line - 1].encode("utf-8")[:byte_column].decode("utf-8"))
+
+    spans = []
+    for node in ast.walk(ast.parse(source)):
+        for annotation in (
+            getattr(node, "annotation", None)
+            if isinstance(node, (ast.arg, ast.AnnAssign))
+            else None,
+            getattr(node, "returns", None)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            else None,
+        ):
+            if annotation is not None:
+                spans.append(
+                    (
+                        position(annotation.lineno, annotation.col_offset),
+                        position(annotation.end_lineno, annotation.end_col_offset),
+                    )
+                )
+    return spans
+
+
+def spread(mutants, count):
+    """COUNT mutants evenly spread over the list, for a first file larger than the budget."""
+    return [mutants[i * len(mutants) // count] for i in range(count)]
+
+
+def run_all(mutants, suite, timeout, pristine, scratch):
+    """One result per mutant, on as many copies of the tree as the machine has CPUs."""
+    if not mutants:
+        return []
+    workers = min(available_cpus(), len(mutants))
+    trees = queue.Queue()
+
+    def new_tree():
+        directory = Path(tempfile.mkdtemp(dir=scratch, prefix="worker-"))
+        return shutil.copytree(pristine, directory, symlinks=True, dirs_exist_ok=True)
+
+    for _ in range(workers):
+        trees.put(new_tree())
+
+    def one(mutant):
+        tree = trees.get()
+        reusable = False
+        try:
+            if tree is None:
+                tree = new_tree()
+            outcome = run_mutant(mutant, suite, timeout, tree, scratch / "hook")
+            # An interrupted tool may have died before undoing the mutation.
+            reusable = outcome[0] not in ("timeout", "tool-error")
+            return outcome
+        finally:
+            trees.put(tree if reusable else None)
+            if tree is not None and not reusable:
+                shutil.rmtree(tree)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(one, mutants))
+
+
+def run_mutant(mutant, suite, timeout, tree, hook_dir):
+    """('assertion'|'crash'|'timeout'|'tool-error'|'survived', diff) for one mutant."""
+    narrow = suite.narrow(mutant.path)
+    full = suite.full()
+    first = mutate_and_test(mutant, narrow, timeout, tree, hook_dir)
+    if first[0] == "survived" and narrow != full:
+        return mutate_and_test(mutant, full, timeout, tree, hook_dir)
+    return first
+
+
+def mutate_and_test(mutant, command, timeout, tree, hook_dir):
+    crash_log = tree / ".maintenance-mutation-crashes"
+    crash_log.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(dir=tree.parent, prefix="suite-") as runner_state:
+        runner = [
+            sys.executable,
+            str(RUNNER),
+            "--run-suite",
+            str(timeout),
+            runner_state.name,
+            "--",
+            *command,
+        ]
+        with subprocess.Popen(
+            [
+                *UVX,
+                "mutate-and-test",
+                mutant.path,
+                mutant.operator,
+                str(mutant.occurrence),
+                shlex.join(runner),
+            ],
+            cwd=tree,
+            env=suite_env(hook_dir, crash_log),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        ) as tool:
+            try:
+                stdout, _ = tool.communicate(timeout=timeout + TOOL_SLACK_SECONDS)
+            except subprocess.TimeoutExpired:
+                return stop_timed_out_tool(tool, runner_state.name), ""
+        with locked_runner_state(runner_state.name) as state:
+            if state.read() == "timeout":
+                return "timeout", ""
+    try:
+        result = json.loads(stdout)
+        diff = result["diff"]
+        worker_outcome = result["worker_outcome"]
+        test_outcome = result["test_outcome"]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return "tool-error", ""
+    if diff is not None and not isinstance(diff, str):
+        return "tool-error", ""
+    diff = diff or ""
+    if worker_outcome != "normal" or test_outcome not in ("killed", "survived"):
+        return "tool-error", diff
+    if test_outcome == "survived":
+        return "survived", diff
+    return ("crash" if crash_log.exists() else "assertion"), diff
+
+
+def report(planned, filtered, results, deferred, suite):
+    """The stdout records of the contract."""
+    kinds = [kind for kind, _ in results]
+    records = [f"count planned {len(planned)}", f"count filtered {filtered}"]
+    records += [
+        f"count {name} {kinds.count(name)}"
+        for name in ("assertion", "crash", "timeout", "tool-error", "survived")
+    ]
+    if filtered:
+        records.append(f"filtered annotation {filtered}")
+    kept = [m for m in planned if not m.annotation]
+    for mutant, (kind, diff) in zip(kept, results):
+        if kind == "survived":
+            records.append(
+                "finding "
+                + "\t".join(
+                    [
+                        mutant.path,
+                        str(mutant.line),
+                        mutant.operator,
+                        change_of(diff),
+                        reproduce(mutant, suite),
+                    ]
+                )
+            )
+    return records + [f"deferred {path}" for path in deferred]
+
+
+def change_of(diff):
+    """The changed source lines of a cosmic-ray diff as `old` -> `new`, on one line."""
+    lines = diff.replace("\t", " ").splitlines()
+    old = " ".join(
+        x[1:].strip() for x in lines if x.startswith("-") and not x.startswith("---")
+    )
+    new = " ".join(
+        x[1:].strip() for x in lines if x.startswith("+") and not x.startswith("+++")
+    )
+    return f"`{old}` → `{new}`" if old or new else "(no diff from cosmic-ray)"
+
+
+def reproduce(mutant, suite):
+    """The command that applies the mutant, runs the full suite and restores the file."""
+    return shlex.join(
+        [
+            *UVX,
+            "mutate-and-test",
+            mutant.path,
+            mutant.operator,
+            str(mutant.occurrence),
+            shlex.join(suite.full()),
+        ]
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
