@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """maintenance-mutation-python - the Python backend of the mutation-survivors job (#236, #238).
 
-maintenance-scan.sh calls it from the repo root as `maintenance-mutation-python BUDGET FILE...`.
-The records on stdout and the exit codes 0/6/10/11 are the contract in the header of
-maintenance-scan-mutation.sh; this file does not repeat it. stderr passes through.
+Called from the repo root as `maintenance-mutation-python BUDGET FILE...`.
+See maintenance-scan-mutation.sh for stdout records and exit codes. stderr passes through.
 
 It enumerates the mutants of each FILE with cosmic-ray (pinned below, run through uvx), drops
 those inside an annotation, and runs the rest in `nproc` temporary copies of the tree, each
@@ -32,7 +31,9 @@ import tokenize
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-if os.name == "posix":
+RUNNER = Path(__file__).resolve().with_name("maintenance_mutation_suite.py")
+RUNNER_INSTALLED = os.name == "posix" and RUNNER.is_file()
+if RUNNER_INSTALLED:
     from maintenance_mutation_suite import (
         available_cpus,
         locked_runner_state,
@@ -151,6 +152,8 @@ def mutate(budget, files):
     """The records for FILES, within BUDGET planned mutants."""
     if os.name != "posix":
         raise Stop(6, "Python mutation testing requires a POSIX platform")
+    if not RUNNER_INSTALLED:
+        raise Stop(6, f"{RUNNER.name} missing beside backend")
     if shutil.which("uvx") is None:
         raise Stop(6, "uvx not on PATH")
     probe = subprocess.run(
@@ -459,7 +462,7 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
     with tempfile.NamedTemporaryFile(dir=tree.parent, prefix="suite-") as runner_state:
         runner = [
             sys.executable,
-            str(Path(__file__).resolve().with_name("maintenance_mutation_suite.py")),
+            str(RUNNER),
             "--run-suite",
             str(timeout),
             runner_state.name,

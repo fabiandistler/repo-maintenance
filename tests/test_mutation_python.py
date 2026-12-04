@@ -361,6 +361,14 @@ class ExitStatus(BackendCase):
             (6, "Python mutation testing requires a POSIX platform\n", ""),
         )
 
+    def test_a_partial_install_is_blocked(self):
+        backend = shutil.copy2(BACKEND, self.bin / BACKEND.name)
+        done = self.run_backend(300, "calc.py", entry_point=backend)
+        self.assertEqual(
+            (done.returncode, done.stdout, done.stderr),
+            (6, "maintenance_mutation_suite.py missing beside backend\n", ""),
+        )
+
     def test_no_uvx_is_blocked(self):
         done = self.run_backend(300, "calc.py", path=str(self.tmp))
         self.assertEqual(
