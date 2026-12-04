@@ -98,3 +98,15 @@ counts() { grep '^count' <<<"$output" | sort | paste -sd' ' | sed 's/count //g';
   assert_equal "$(budget '20, 4, 30')" "1500000"
   assert_equal "$(budget '21, 4, 30')" "1800000"
 }
+
+@test "an unapplied canary mutation stops the run before measuring target mutants" {
+  export MUTTEST_STUB_LOG="${BATS_TEST_TMPDIR}/calls"
+  snapshot() { find . -type f -print0 | sort -z | xargs -0 sha256sum; }
+  before="$(snapshot)"
+  MUTTEST_STUB_SKIP_CANARY=1 run --separate-stderr "$BACKEND" 300 R/x.R
+  assert_failure 11
+  assert_line "muttest canary was not killed by its assertion"
+  refute_output --partial "count assertion"
+  assert_equal "$(wc -l <"$MUTTEST_STUB_LOG")" "1"
+  assert_equal "$(snapshot)" "$before"
+}

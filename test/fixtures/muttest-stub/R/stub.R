@@ -2,7 +2,8 @@
 # outcome rules, "Timed out"), minus mirai, treesitter and testthat. A test file is plain R run
 # in a project copy with R/*.R sourced; expect(FALSE) fails it, any other error is an error.
 # MUTTEST_STUB_TIMEOUT=1 times out all but the first mutant, MUTTEST_STUB_LOG=FILE gets the
-# timeout and workers of each muttest() call.
+# timeout and workers of each muttest() call. MUTTEST_STUB_SKIP_CANARY=1 tests
+# the original canary source in place of its mutant.
 
 Mutator <- R6Class("Mutator", public = list(
   from = NULL, to = NULL, mutate_fn = NULL,
@@ -48,6 +49,8 @@ default_copy_strategy <- function() PackageCopyStrategy$new()
 run_tests <- function(path, files) {
   env <- new.env()
   env$expect <- function(ok) if (!ok) stop(structure(class = c("stub_failure", "error", "condition"), list(message = "failed", call = NULL)))
+  env$test_that <- function(description, code) force(code)
+  env$expect_identical <- function(actual, expected) env$expect(identical(actual, expected))
   for (r in list.files("R", full.names = TRUE)) sys.source(r, env)
   outcome <- function(f) tryCatch({ sys.source(file.path(path, f), env); c(0, 0) }, stub_failure = function(e) c(1, 0), error = function(e) c(0, 1))
   results <- vapply(files, outcome, c(0, 0))
@@ -71,7 +74,12 @@ muttest <- function(plan, path, reporter, test_strategy, copy_strategy, workers,
       simpleError("Timed out")
     } else {
       dir <- copy_strategy$execute(getwd(), row)
-      writeLines(row$mutated_code[[1]], file.path(dir, row$filename))
+      code <- if (identical(row$filename, "R/mutation-canary.R") && nzchar(Sys.getenv("MUTTEST_STUB_SKIP_CANARY"))) {
+        row$original_code[[1]]
+      } else {
+        row$mutated_code[[1]]
+      }
+      writeLines(code, file.path(dir, row$filename))
       old <- setwd(dir)
       tryCatch(test_strategy$execute(path, row, "silent"), error = function(e) e, finally = setwd(old))
     }
