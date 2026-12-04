@@ -9,8 +9,8 @@
 #   - a muttest error is a crash kill, its "Timed out" error a timeout
 #   - muttest counts its timeout from submission, so it is the budget of the whole call:
 #     (mutants / workers) x 10 x baseline seconds. Exhausted: exit 11, no kill count is trusted
-#   - no canary yet (#237 follow-up): the scanner's K > 0 check is the only guard against a
-#     run that never executes the mutated code
+#   - an isolated canary must be killed by its assertion through muttest before measuring
+#     target mutants. It does not contribute to the target counts or budget.
 # Mutants are planned per file in churn order until BUDGET; a file that does not fit and every
 # later one is deferred, except that a first file over BUDGET is cut to it.
 
@@ -39,6 +39,9 @@ main <- function(args) {
   planned <- plan_files(files, as.integer(args[[3]]))
   if (nrow(planned$rows) == 0) stop_with(11, "no mutants planned: the files have no comparison or arithmetic operator")
 
+  canary_problem <- check_canary()
+  if (!is.null(canary_problem)) stop_with(11, canary_problem)
+
   narrowed <- run_mutants(planned$rows, muttest::FileTestStrategy$new(), workers, baseline)
   if (!is.null(narrowed$problem)) stop_with(11, narrowed$problem)
   status <- narrowed$status
@@ -51,6 +54,54 @@ main <- function(args) {
   status[status == "no_coverage"] <- "survived"
   write_records(records, planned, status)
   return(invisible(NULL))
+}
+
+# A self-contained package detects a broken copy, mutation or test path without relying on
+# the target tests to kill a particular mutant. A crash is insufficient proof.
+check_canary <- function() {
+  canary_dir <- tempfile("maintenance-canary-")
+  dir.create(canary_dir)
+  old_dir <- setwd(canary_dir)
+  on.exit({
+    setwd(old_dir)
+    unlink(canary_dir, recursive = TRUE)
+  }, add = TRUE)
+  dir.create("R")
+  dir.create(TEST_DIR, recursive = TRUE)
+  writeLines(c(
+    "Package: maintenancemutationcanary",
+    "Title: Mutation Testing Canary",
+    "Version: 0.0.0",
+    "Description: Verify that the mutation backend runs an assertion against mutated source.",
+    "License: MIT"
+  ), "DESCRIPTION")
+  writeLines(character(), "NAMESPACE")
+  canary_source <- "R/mutation-canary.R"
+  writeLines("mutation_canary <- function() TRUE", canary_source)
+  writeLines(
+    'test_that("the canary is true", expect_identical(mutation_canary(), TRUE))',
+    file.path(TEST_DIR, "test-mutation-canary.R")
+  )
+
+  baseline <- run_baseline(canary_source)
+  if (is.na(baseline)) return("muttest canary baseline failed")
+  canary_mutator <- muttest::Mutator$new(
+    from = "TRUE", to = "FALSE", query = "",
+    mutate_fn = function(code) {
+      column <- regexpr("TRUE", code, fixed = TRUE)[[1]]
+      return(list(list(
+        code = sub("TRUE", "FALSE", code, fixed = TRUE),
+        location = list(start = list(line = 1L, column = column), end = list(line = 1L, column = column + 4L)),
+        replacement = "FALSE"
+      )))
+    }
+  )
+  plan <- muttest::muttest_plan(list(canary_mutator), source_files = canary_source)
+  if (nrow(plan) != 1L) return("muttest canary did not plan exactly one mutation")
+  outcome <- run_mutants(plan, muttest::FullTestStrategy$new(), workers = 1L, baseline_seconds = baseline)
+  if (!is.null(outcome$problem)) return(paste("muttest canary:", outcome$problem))
+  if (!identical(outcome$status, "assertion")) return("muttest canary was not killed by its assertion")
+  return(NULL)
 }
 
 # run_baseline - seconds the unmutated suite takes, NA if it is red or does not run. It runs
