@@ -28,7 +28,7 @@ TIMEOUT_FACTOR=10 # per-mutant timeout = this many times the baseline suite (#18
 BASHTION="bashtion"
 
 main() {
-  local budget="${1:-}" file tests n planned=0 filtered=0 ran=() deferred=() jobs first_deferred_count
+  local budget="${1:-}" file bats_files tests n planned=0 filtered=0 ran=() deferred=() jobs first_deferred_count
   ((BASH_VERSINFO[0] >= 5)) || {
     echo "tool missing - bash >= 5"
     return 6
@@ -46,6 +46,10 @@ main() {
   trap 'rm -rf "$WORKDIR"' EXIT
   ensure_bashtion || return 6
   find_bats || return 10
+  bats_files="$(discover_bats_files)" || {
+    echo "Bats test discovery failed"
+    return 11
+  }
 
   declare -A tests_of timeout_of
   for file in "$@"; do
@@ -60,7 +64,7 @@ main() {
       continue
     fi
     planned=$((planned + n))
-    tests="$(mapped_tests "$file")"
+    tests="$(mapped_tests "$file" "$bats_files")"
     if [ -z "$tests" ]; then
       filtered=$((filtered + n))
     else
@@ -152,7 +156,19 @@ count_mutants() {
   "$BASHTION" --list --target "$1" | sed -n 's/^Target: .* (generated \([0-9][0-9]*\) AST mutants)$/\1/p'
 }
 
-# mapped_tests FILE - the Bats files of FILE, comma-separated, vendored Bats libraries aside.
+# Walk existing test roots only. A partial find result must not stand in for the suite.
+discover_bats_files() {
+  set -o pipefail
+  local root roots=()
+  for root in test tests; do
+    [ ! -d "$root" ] || roots+=("$root")
+  done
+  [ "${#roots[@]}" -ne 0 ] || return 0
+  find "${roots[@]}" -type f -name '*.bats' -not -path '*/bats-core/*' -not -path '*/bats-assert/*' \
+    -not -path '*/bats-support/*' | LC_ALL=C sort
+}
+
+# mapped_tests FILE BATS_FILES - the Bats files of FILE, comma-separated.
 mapped_tests() {
   local stem="${1##*/}" test_file name found=()
   stem="${stem%.*}"
@@ -162,8 +178,7 @@ mapped_tests() {
     name="${name#test_}"
     name="${name#test-}"
     [[ $name == "$stem"* ]] && found+=("$test_file")
-  done < <(find test tests -type f -name '*.bats' -not -path '*/bats-core/*' -not -path '*/bats-assert/*' \
-    -not -path '*/bats-support/*' 2>/dev/null | LC_ALL=C sort)
+  done <<<"$2"
   (
     IFS=,
     echo "${found[*]-}"

@@ -259,3 +259,18 @@ backend_pinned_to() {
   assert_line "[finding] bash src/foo.sh:10 TEST_BIN_OP"
   assert_line --partial "mutant key key0"
 }
+
+@test "an incomplete Bats file listing is not treated as a valid test suite" {
+  cat >"${BATS_TEST_TMPDIR}/bin/find" <<'STUB'
+#!/usr/bin/env bash
+printf 'test/foo.bats\n'
+echo "find: could not read test directory" >&2
+exit 1
+STUB
+  chmod +x "${BATS_TEST_TMPDIR}/bin/find"
+  run --separate-stderr backend 300 src/foo.sh
+  assert_failure 11
+  assert_output "Bats test discovery failed"
+  assert_stderr --partial "could not read test directory"
+  refute grep -q -- '--format json' "$STUB_LOG"
+}
