@@ -290,3 +290,40 @@ deferred R/next.R"
   assert_success
   refute_output --partial "backlog"
 }
+
+@test "an incomplete language keeps its scoped files while the other languages still run" {
+  commit "90 days ago" R/queued.R
+  commit "2 days ago" R/changed.R tool.py
+  backlog R/queued.R
+  ran_ok python
+  for status in 6 10 11 1; do
+    backend r "$status" <<<"could not measure"
+    run --separate-stderr scan
+    assert_line "[mutation] deferred: R/queued.R"
+    assert_line "[mutation] deferred: R/changed.R"
+    assert_line --partial "[mutation] python: planned 10"
+    refute_output --partial "[mutation] deferred: tool.py"
+  done
+}
+
+@test "invalid backend records or a missing backend preserve scoped files" {
+  commit "90 days ago" R/queued.R
+  backlog R/queued.R
+  run --separate-stderr scan
+  assert_failure 6
+  assert_line "[mutation] deferred: R/queued.R"
+  backend r 0 <<<"invalid record"
+  run --separate-stderr scan
+  assert_line "[not checked] r: backend output malformed"
+  assert_line "[mutation] deferred: R/queued.R"
+}
+
+@test "a Backlog with CRLF line endings keeps its source files queued" {
+  commit "90 days ago" R/queued.R not/under/runs.sh
+  backlog R/queued.R
+  sed -i 's/$/\r/' MAINTENANCE.md
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/queued.R"
+}
