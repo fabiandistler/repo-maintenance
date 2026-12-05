@@ -108,14 +108,18 @@ bootstrap keeps an existing hook config.
 
 ## The dividing line: CI gate, scanner, or agent
 
-A job belongs in the catalog only if a question is still open after the tools have run.
+A linter answers on every pull request, in seconds; an agent run answers once per cooldown and
+takes a whole run. A check given to the agent that a tool settles burns run slots, and a
+question of judgment given to a tool can only pass or fail. So each check sits in one of four
+layers, and a job belongs in the catalog only if a question is still open after the tools
+have run.
 
 | Layer | Decides | Examples |
 |---|---|---|
 | CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
-| Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
+| Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift, error edges |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
 `dead-exports`, the part no linter can judge across the package boundary.
@@ -154,6 +158,10 @@ passes while the repo stays unchanged. If endoflife.date is unreachable, the blo
 fails instead of passing a gate that checked nothing.
 
 ## How a job is chosen
+
+Every run executes one job, but the catalog holds several, with cooldowns from 7 to 30 days.
+The run needs a rule that picks the most overdue one and lets no short-cooldown job starve the
+others:
 
 ```
 score = (today - last_run) / cooldown_days
