@@ -184,7 +184,7 @@ plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
-  skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh
+  skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh, decisions.md (why each tool and pin, maintainer-only known issues)
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-assets.py               asset list, bootstrap copy, lock, asset-drift scanner; runs from the plugin, never copied
   assets/maintenance-runs.py                 run records: next due job, check report references, record a run, migrate old catalogs; runs from the plugin, never copied
