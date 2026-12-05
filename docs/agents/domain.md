@@ -7,7 +7,7 @@ one `docs/adr/` at the root.
 ## Before exploring, read these
 
 - **`GLOSSARY.md`** at the repo root. It holds the vocabulary this repo uses for
-  its own machinery, such as instruction file and invisible character, and says
+  the plugin and its own machinery, such as job, run record and instruction file, and says
   which words to avoid for each.
 - **`docs/adr/`**: read the ADRs that touch the area you are about to work in.
 

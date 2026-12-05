@@ -11,6 +11,9 @@ exports, test infrastructure, and the copies it vendored itself (listed in
 `maintenance/assets.lock`), keeps every diff under 300 lines, and never commits to the
 default branch.
 
+The terms these docs use for the plugin's parts (job, catalog, cooldown, run record,
+asset lock, ...) are defined in [`GLOSSARY.md`](../../GLOSSARY.md).
+
 ## Quick start
 
 The plugin has two modes, one per skill. Both start from the plugin installed as in the
