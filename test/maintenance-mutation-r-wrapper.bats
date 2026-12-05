@@ -56,7 +56,7 @@ backend() { "$BACKEND" "$@"; }
 # backend_pinned_to_stub - a copy of the wrapper whose pin is the SHA-256 of the stand-in tarball.
 backend_pinned_to_stub() {
   local sha
-  sha="$(sha256sum "${BATS_TEST_TMPDIR}/tarball.tar.gz" | cut -d' ' -f1)"
+  sha="$({ sha256sum "${BATS_TEST_TMPDIR}/tarball.tar.gz" 2>/dev/null || shasum -a 256 "${BATS_TEST_TMPDIR}/tarball.tar.gz"; } | cut -d' ' -f1)"
   BACKEND="${BATS_TEST_TMPDIR}/maintenance-mutation-r"
   sed -E "s/^MUTTEST_SHA256=.*/MUTTEST_SHA256=\"$sha\"/" "${ASSETS}/maintenance-mutation-r" >"$BACKEND"
   chmod +x "$BACKEND"

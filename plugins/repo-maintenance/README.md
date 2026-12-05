@@ -29,7 +29,8 @@ Requirements:
   where GitHub's GraphQL endpoint is blocked. A run that cannot list open maintenance PRs
   aborts without a PR.
 - R projects: `python3` (3.11+) for the OSV CRAN advisory check; `renv` and `curl` for
-  `renv::vulns()` (projects with `renv.lock`); optionally `lintr`.
+  `renv::vulns()` (projects with `renv.lock`); `curl` and CRAN access to install a missing
+  muttest 0.3.0 for `mutation-survivors`; optionally `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.11.22+, the first release with SARIF output), `pip-audit` (projects without
   `uv.lock`), `ruff` and `bandit`; `python3` for the `__all__` check of `dead-exports`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.

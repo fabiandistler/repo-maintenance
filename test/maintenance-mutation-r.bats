@@ -120,7 +120,7 @@ counts() { grep '^count' <<<"$output" | sort | paste -sd' ' | sed 's/count //g';
   mkdir -p "${BATS_TEST_TMPDIR}/cran" "${BATS_TEST_TMPDIR}/assets" "${BATS_TEST_TMPDIR}/bin"
   cp -r "${BATS_TEST_DIRNAME}/fixtures/muttest-stub" "${BATS_TEST_TMPDIR}/cran/muttest"
   tar -czf "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" -C "${BATS_TEST_TMPDIR}/cran" muttest
-  sha="$(sha256sum "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" | cut -d' ' -f1)"
+  sha="$({ sha256sum "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" 2>/dev/null || shasum -a 256 "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz"; } | cut -d' ' -f1)"
   sed -E "s/^MUTTEST_SHA256=.*/MUTTEST_SHA256=\"$sha\"/" "$BACKEND" >"${BATS_TEST_TMPDIR}/assets/maintenance-mutation-r"
   cp "${BACKEND}.R" "${BATS_TEST_TMPDIR}/assets/"
   chmod +x "${BATS_TEST_TMPDIR}/assets/maintenance-mutation-r"
