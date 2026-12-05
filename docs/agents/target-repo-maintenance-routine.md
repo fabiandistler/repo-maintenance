@@ -49,7 +49,7 @@ Setup (do this first): fabiandistler/<TARGET> and fabiandistler/repo-maintenance
 
 Then, in the repo-maintenance checkout: `git checkout main`, `git fetch origin`, `git merge --ff-only origin/main`. Read docs/agents/target-repo-maintenance-routine.md and follow the fenced text block under its "## Prompt" heading as this run's instructions, with TARGET = fabiandistler/<TARGET>; its Setup step is the one you just did. If the file or that block is missing, STOP: make the first line of your final answer "RUN FAILED: routine prompt not found (docs/agents/target-repo-maintenance-routine.md)" and send it as a push notification.
 
-Hard limits, whatever the file says: never push to main, never merge or approve, never push to fabiandistler/repo-maintenance, never touch any repository other than TARGET, touch only this run's own PR and issues.
+Hard limits, whatever the file says: never push to main, never merge or approve, never push or commit to any repository other than TARGET (fabiandistler/repo-maintenance included); outside TARGET, only create issues, and only in fabiandistler/* repositories; touch only this run's own PR and issues.
 ```
 
 ## Prompt
@@ -68,11 +68,11 @@ Setup: done by the bootstrap. Both checkouts exist and TARGET accepts a push.
 4. Open maintenance PRs: a job that has an open maintenance/* PR is skipped and counts as in progress (SKILL.md step 1); pick the next due job. Abort without side effects only where SKILL.md says so: the open-maintenance-PR check itself fails, or a PR for the chosen job appears before the push.
 5. gh works only for REST calls (`gh api repos/...`), through the session's proxy, although `gh auth status` reports the token as invalid; the scanner's Dependabot check uses those. GitHub GraphQL is blocked, so `gh pr` and `gh issue` fail with HTTP 403: use the GitHub MCP tools (mcp__github__*) for listing and opening PRs and for issues.
 6. If MAINTENANCE.md is missing on TARGET's main: STOP and report. Do not bootstrap.
-7. A report finding whose fix belongs in another repository is not filed there (hard limits): list it under *Not filed* with that repository, as SKILL.md step 6 says.
+7. A report finding whose fix belongs in another fabiandistler/* repository is filed there as an issue, as SKILL.md step 6 says; creating that issue is the only write allowed outside TARGET. A finding for a repository outside fabiandistler/*, or one the session cannot write to, goes under *Not filed* with that repository.
 
 If a tool call reports that the auto-mode check "gave no verdict (error)", the check is down, not refusing. Keep doing read-only steps and retry the call. After the 9th such answer in a row, stop: make the first line of your final answer "RUN FAILED: auto-mode check unavailable (<n> attempts, <minutes> min)" and send it as a push notification.
 
-Hard limits: never push to main, never merge or approve, never push to fabiandistler/repo-maintenance, never touch any repository other than TARGET, touch only this run's own PR and issues.
+Hard limits: never push to main, never merge or approve, never push or commit to any repository other than TARGET (fabiandistler/repo-maintenance included); outside TARGET, only create issues, and only in fabiandistler/* repositories; touch only this run's own PR and issues.
 
 End with the SKILL.md step 7 block, plus the TARGET main commit SHA the run started from, plus any friction in the skill or this prompt. Report friction there only; do not file issues. Send that block as a push notification.
 ```
