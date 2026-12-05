@@ -11,21 +11,22 @@ a tool leaves open, such as "will this dependency update break me?"
 
 ## Quick start
 
-Requires the Claude Code CLI, plus `git` and either the GitHub MCP tools or an authenticated
-`gh` for the target repo.
+Install the plugin once with the Claude Code CLI:
 
 ```bash
 claude plugin marketplace add fabiandistler/repo-maintenance
 claude plugin install repo-maintenance@repo-maintenance
 ```
 
-Then, in a clean checkout of the target repo, run `/maintenance-run` in Claude Code; it
-switches to the default branch itself. The first run only opens a setup PR on
-`maintenance/init-<YYYY-MM-DD>` that adds `MAINTENANCE.md`, `scripts/maintenance-scan.sh`,
-any missing CI gates, and `maintenance/assets.lock`, which records what was copied. Merge
-it, then every later run executes one job.
+Then pick a mode. Each has its own quick start, with its requirements, in the plugin README:
 
-Details, the job catalog, and requirements: [plugin README](plugins/repo-maintenance/README.md).
+| Mode | You run | You get | Quick start |
+|---|---|---|---|
+| Maintenance runs | `/maintenance-run` | a setup PR on the first run, then one due job per run as a small PR | [Maintenance runs](plugins/repo-maintenance/README.md#maintenance-runs) |
+| Git hooks only | `/prek-hooks` | a pinned `.pre-commit-config.yaml` with gitleaks and the repo's formatters and linters | [Git hooks only](plugins/repo-maintenance/README.md#git-hooks-only) |
+
+The job catalog, how a job is chosen, and the CI gates are in the
+[plugin README](plugins/repo-maintenance/README.md).
 
 ### Updates
 

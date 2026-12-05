@@ -13,6 +13,11 @@ default branch.
 
 ## Quick start
 
+The plugin has two modes, one per skill. Both start from the plugin installed as in the
+[repository README](../../README.md#quick-start).
+
+### Maintenance runs
+
 Requirements:
 
 - `git`, plus the GitHub MCP tools or `gh` authenticated for the target repo. They open PRs
@@ -25,16 +30,8 @@ Requirements:
   `uv.lock`), `ruff` and `bandit`; `python3` for the `__all__` check of `dead-exports`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
-The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
-blocked checks with exit 6 ([Exit codes](#exit-codes)) instead of silently skipping them; the
-run then delivers a report PR and files one issue per blocked source. A check that fails
-with an error of its own prints `[not checked]` and does not change the exit code; the run
-reports it as not covered and files the error as a finding.
-
-```bash
-claude plugin marketplace add fabiandistler/repo-maintenance
-claude plugin install repo-maintenance@repo-maintenance
-```
+A missing tool does not stop a run; it turns the checks that need it into
+[blocked checks](#blocked-checks).
 
 In the target repo, start from a clean working tree, then run `/maintenance-run` in Claude
 Code. A run started on another branch switches to the default branch and fast-forwards it
@@ -85,6 +82,26 @@ Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
+
+### Git hooks only
+
+Requirements: `git`, and `prek` (`uv tool install prek`). R repos also need `Rscript` for the
+`lintr` hook. Shell repos need network access, because the setup clones the Bats submodules.
+
+In the target repo, run `/prek-hooks` in Claude Code. It detects Python, R and shell, writes
+`.pre-commit-config.yaml` from the plugin's pinned fragments (gitleaks and a 5000-token file
+limit in every repo), and installs the hooks. It stops if the repo already has a hook
+config.
+
+Then commit the config, and format the whole repo once, in a commit of its own:
+
+```bash
+prek run --all-files
+```
+
+The skill walks through that commit, lint findings, and a CI formatter the hooks would
+fight: [`skills/prek-hooks/SKILL.md`](skills/prek-hooks/SKILL.md). A later `/maintenance-run`
+bootstrap keeps an existing hook config.
 
 ## How a job is chosen
 
@@ -210,6 +227,14 @@ survivors against the full suite, and chains any existing `sitecustomize` hook. 
 exceptions other than `AssertionError` are recorded as crash kills. The per-mutant timeout
 is 10 times the serial baseline, so a busy host or a short baseline can turn a slow test
 into a timeout kill.
+
+## Blocked checks
+
+The scanner reports missing tools and unreachable sources (HTTP 403/5xx, DNS, proxy) as
+blocked checks with exit 6 ([Exit codes](#exit-codes)) instead of silently skipping them; the
+run then delivers a report PR and files one issue per blocked source. A check that fails
+with an error of its own prints `[not checked]` and does not change the exit code; the run
+reports it as not covered and files the error as a finding.
 
 ## Exit codes
 
