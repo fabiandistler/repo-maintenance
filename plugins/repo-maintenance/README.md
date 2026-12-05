@@ -106,29 +106,6 @@ The skill walks through that commit, lint findings, and a CI formatter the hooks
 fight: [`skills/prek-hooks/SKILL.md`](skills/prek-hooks/SKILL.md). A later `/maintenance-run`
 bootstrap keeps an existing hook config.
 
-## How a job is chosen
-
-```
-score = (today - last_run) / cooldown_days
-```
-
-`last_run` is the date of the job's newest run record. Every run writes one,
-`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
-maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
-(format and migration: `skills/maintenance-run/references/run-records.md`).
-
-The highest score wins. A job that has never run scores infinity. Ties go to catalog
-order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
-as in progress. When nothing is due, the run reports that and ends. That counts as a
-successful run.
-
-Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
-take every slot.
-
-The cooldown starts when the PR is merged: the run record reaches the default branch with
-it. Until then, the skip rule keeps an unmerged PR from being duplicated, and a PR closed
-unmerged leaves its job due.
-
 ## The dividing line: CI gate, scanner, or agent
 
 A job belongs in the catalog only if a question is still open after the tools have run.
@@ -175,6 +152,29 @@ job triages that weekly report.
 a PR that touches either file; the weekly scheduled run only reports, because the EOL date
 passes while the repo stays unchanged. If endoflife.date is unreachable, the blocking mode
 fails instead of passing a gate that checked nothing.
+
+## How a job is chosen
+
+```
+score = (today - last_run) / cooldown_days
+```
+
+`last_run` is the date of the job's newest run record. Every run writes one,
+`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
+maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
+(format and migration: `skills/maintenance-run/references/run-records.md`).
+
+The highest score wins. A job that has never run scores infinity. Ties go to catalog
+order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
+as in progress. When nothing is due, the run reports that and ends. That counts as a
+successful run.
+
+Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
+take every slot.
+
+The cooldown starts when the PR is merged: the run record reaches the default branch with
+it. Until then, the skip rule keeps an unmerged PR from being duplicated, and a PR closed
+unmerged leaves its job due.
 
 ## Job catalog
 
