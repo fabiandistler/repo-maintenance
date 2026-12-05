@@ -50,7 +50,7 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
     "G07 setup-uv SHA -> tag": (
         GATE,
         "uses: astral-sh/setup-uv@",
-        "uses: astral-sh/setup-uv@v10.4.0 #",
+        "uses: astral-sh/setup-uv@v10.4.2 #",
     ),
     "G08 zizmor: drop version": (GATE, "          version: ", "          # version: "),
     "G13 drop job instruction-unicode": (

@@ -143,12 +143,12 @@ class InstructionUnicodeInBothGates(unittest.TestCase):
 class SetupUvPin(unittest.TestCase):
     """setup-uv (#177): Dependabot does not read assets/ci/, so the shipped templates
     are bumped by hand. Both GitHub templates pin the same full commit SHA, and that is
-    v10.4.0 (tag v10.4.0 -> 1db35dd8eee11c5894872e0b383ae6c406cf738d).
+    v10.4.2 (tag v10.4.2 -> 36300bab3f61b84e19f32b6bd26b7897f3c7e951).
     """
 
-    PIN = "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0"
+    PIN = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
-    def test_both_github_templates_pin_setup_uv_v10_4_0(self):
+    def test_both_github_templates_pin_setup_uv_v10_4_2(self):
         for workflow in (GATE, DEPS_AUDIT):
             with self.subTest(workflow=workflow.name):
                 uses = re.findall(
