@@ -1,3 +1,7 @@
+## Checks
+
+Run the checks before every push: [README *Run the checks*](README.md#run-the-checks).
+
 ## Agent skills
 
 ### Issue tracker
