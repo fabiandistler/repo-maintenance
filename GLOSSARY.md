@@ -1,9 +1,69 @@
 # Repo maintenance
 
-The plugin keeps target repos healthy: a catalogue of recurring maintenance jobs,
+The plugin keeps target repos healthy: a catalog of recurring maintenance jobs,
 and a CI gate that blocks what a tool can decide on its own.
 
 ## Language
+
+**catalog**:
+The `MAINTENANCE.md` of a target repo: its rules, a table of jobs with their cooldowns, each job's open question, and the backlog.
+_Avoid_: catalogue, job list
+
+**job**:
+A recurring maintenance task in the catalog, defined by an open question.
+_Avoid_: task, check
+
+**open question**:
+What a job answers that no tool decides on its own, such as "will this update break me?". A question a tool decides belongs in a gate.
+_Avoid_: goal, purpose
+
+**scanner**:
+The script that runs first in a job and lists candidates without judging them: `maintenance-scan.sh`, or `maintenance-assets.py check` for `asset-drift`.
+_Avoid_: pre-stage, linter
+
+**blocked check**:
+A scanner check that ran on nothing because a tool is missing or a source is unreachable. The scanner exits 6, and the run delivers a report.
+_Avoid_: skipped check (a skipped check does not apply to the repo)
+
+**cooldown**:
+The days a job waits after its newest run record before it is due again.
+_Avoid_: interval, frequency
+
+**score**:
+Days since a job's newest run record divided by its cooldown. A job is due at a score of 1 or more; the highest score wins.
+_Avoid_: priority
+
+**retired job**:
+A job whose cooldown is `off`: never due, with its row kept so `asset-drift` does not append it again.
+_Avoid_: deleted job, disabled job
+
+**run**:
+One execution of the `maintenance-run` skill: at most one due job, delivered as one maintenance PR.
+_Avoid_: maintenance cycle
+
+**maintenance PR**:
+The one pull request a run opens, on `maintenance/<job>-<YYYY-MM-DD>`, holding a change, a report, or both, and the run record.
+_Avoid_: maintenance branch (names only its head)
+
+**report**:
+The findings a run writes to `maintenance/reports/<YYYY-MM-DD>-<job>.md` instead of fixing them. Each actionable finding is filed as one issue.
+_Avoid_: audit, log
+
+**run record**:
+The file `maintenance/runs/<YYYY-MM-DD>-<job>.md` a run adds. It reaches the default branch only with its merged maintenance PR, and only merged records count for the score.
+_Avoid_: run log, history entry
+
+**bootstrap**:
+The first `/maintenance-run` in a repo without `MAINTENANCE.md`. It opens one setup PR on `maintenance/init-<YYYY-MM-DD>` and runs no job.
+_Avoid_: install, init run
+
+**asset**:
+A plugin file the bootstrap copies into a target repo, such as the scanner, a helper script or a CI gate.
+_Avoid_: template (names only the catalog's source)
+
+**asset lock**:
+`maintenance/assets.lock`: one row per copied asset with its source, plugin commit and SHA-256. `asset-drift` compares the copies against later plugin versions through it.
+_Avoid_: lockfile (names a package manager's file)
 
 **instruction file**:
 A file a coding agent loads as trusted guidance without a human approving it each time.

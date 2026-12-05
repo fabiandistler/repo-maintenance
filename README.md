@@ -59,7 +59,7 @@ They are maintainer documentation; you do not need them to use the plugin.
   [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md): how issues are tracked and
   triaged, and what each label starts.
 - [`docs/agents/domain.md`](docs/agents/domain.md) and [`GLOSSARY.md`](GLOSSARY.md): the
-  vocabulary the repo uses for its own machinery.
+  vocabulary of the plugin (job, catalog, run record, ...) and of the repo's own machinery.
 - [`AGENTS.md`](AGENTS.md): the entry point for coding agents working on this repo.
 
 The plugin declares no `version` in `plugin.json` or in the marketplace entry, on purpose:
