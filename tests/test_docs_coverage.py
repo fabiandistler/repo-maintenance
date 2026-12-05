@@ -4,7 +4,9 @@ The README "Job catalog" table must name the template's jobs, and references/job
 have one heading per job, in catalog order. The "Plugin layout" block must name only paths
 that exist, cover every tracked plugin file, and, for a references/ directory, name each
 file in it. The scanner's job list in the layout must match the scanner's usage line.
-A rename or a new file then fails here instead of leaving the README behind.
+The quick start's first-run list must name each asset the bootstrap copies, and name no
+scripts/ file the asset list does not ship. A rename or a new file then fails here instead
+of leaving the README behind.
 
 Run: python3 -m unittest tests/test_docs_coverage.py
 """
@@ -15,7 +17,7 @@ import re
 import subprocess
 import unittest
 
-from tests.asset_support import PLUGIN, ROOT, TEMPLATE
+from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list
 
 README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
@@ -37,6 +39,24 @@ def section(text: str, heading: str) -> str:
 
 def table_jobs(text: str, heading: str) -> list[str]:
     return JOB_CELL.findall(section(text, heading))
+
+
+def bootstrap_list() -> str:
+    match = re.search(
+        r"^\*\*First run \(bootstrap\)\.\*\*(.*?)^\*\*Every later run\*\*",
+        README.read_text(encoding="utf-8"),
+        re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError("no first-run list in the README quick start")
+    return match[1]
+
+
+def readme_name(target: str) -> str:
+    """The name the first-run list uses for an asset: a workflow by its name, as the
+    README's other sections do, anything else by its target path."""
+    workflow = re.fullmatch(r"\.github/workflows/([\w-]+)\.yml", target)
+    return workflow[1] if workflow else target
 
 
 def layout_rows() -> list[tuple[str, str]]:
@@ -84,6 +104,28 @@ class JobCatalog(unittest.TestCase):
             headings,
             [(str(n), job) for n, job in enumerate(self.template, start=1)],
         )
+
+
+class BootstrapList(unittest.TestCase):
+    def setUp(self):
+        self.text = bootstrap_list()
+        self.assets = (asset_list.CATALOG, *asset_list.ASSETS)
+
+    def test_every_asset_is_named(self):
+        for asset in self.assets:
+            name = readme_name(asset.target)
+            with self.subTest(target=asset.target):
+                self.assertTrue(
+                    f"`{name}`" in self.text, f"the first-run list does not name {name}"
+                )
+
+    def test_every_named_script_is_an_asset(self):
+        targets = {asset.target for asset in self.assets}
+        for script in re.findall(r"`(scripts/[^`]+)`", self.text):
+            with self.subTest(script=script):
+                self.assertTrue(
+                    script in targets, f"{script} is not a target in the asset list"
+                )
 
 
 class PluginLayout(unittest.TestCase):

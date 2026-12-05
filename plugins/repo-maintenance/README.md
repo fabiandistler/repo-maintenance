@@ -41,7 +41,8 @@ Code. A run started on another branch switches to the default branch and fast-fo
 first; uncommitted changes or untracked files stop it.
 
 **First run (bootstrap).** If `MAINTENANCE.md` does not exist, the run opens one PR on
-`maintenance/init-<YYYY-MM-DD>` and stops. The PR adds:
+`maintenance/init-<YYYY-MM-DD>` and stops. The PR adds the following; the asset list in
+`assets/maintenance_assets/asset_list.py` decides which files apply to a repo:
 
 - `MAINTENANCE.md`, the catalog, copied from
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
@@ -53,8 +54,8 @@ first; uncommitted changes or untracked files stop it.
   the scanner calls (cosmic-ray through `uvx`), with `scripts/maintenance_mutation_suite.py`
   for test process supervision
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
-  Both the GitHub and the Azure gate run `scripts/maintenance-instruction-unicode.py`, which
-  the PR adds with them.
+  Both the GitHub and the Azure gate (`azure-maintenance-gate.yml`) run
+  `scripts/maintenance-instruction-unicode.py`, which the PR adds with them.
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
@@ -68,7 +69,7 @@ first; uncommitted changes or untracked files stop it.
   pins belong to the repo and its Dependabot. The `asset-drift` job compares the copies
   against later plugin versions through it.
 - `.pre-commit-config.yaml` from the `prek-hooks` skill (gitleaks, a 5000-token file limit with
-  its script in `scripts/hooks/`, plus formatters and linters
+  its script `scripts/hooks/check-file-tokens.sh`, plus formatters and linters
   for the detected languages; in shell repos a Bats pre-push hook with the Bats submodules under
   `test/bats/` and a first `test/smoke.bats` when there is none), unless the repo already has a
   hook config.
