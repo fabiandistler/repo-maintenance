@@ -108,8 +108,9 @@ fixes for the other findings (`excessive-permissions`, `template-injection`, ...
 the workflow does; they are for the repo owner, not for the bootstrap PR.
 
 The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
-`--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
-and `uvx bandit -r . -q` before opening the PR and list the findings in the PR description.
+`--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run the gate's
+`uvx ruff@<version> check .` and `uvx bandit@<version> -r . -q` lines, with the versions the
+gate pins, before opening the PR and list the findings in the PR description.
 Fixing them is not part of the bootstrap PR.
 
 In an R package (the repo has a `DESCRIPTION`), read `bootstrap-r.md` and do

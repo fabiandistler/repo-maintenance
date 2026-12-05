@@ -38,8 +38,9 @@ steps:
         curl -LsSf https://astral.sh/uv/install.sh | sh
         export PATH="$HOME/.local/bin:$PATH"
         # No --select: see github-maintenance-gate.yml (keeps ruff defaults + project ignores)
-        uvx ruff check .
-        uvx bandit -r . -q
+        # Versions pinned as in github-maintenance-gate.yml (#263).
+        uvx ruff@0.16.9 check .
+        uvx bandit@1.9.4 -r . -q
       else
         echo "not a Python project - skipped"
       fi

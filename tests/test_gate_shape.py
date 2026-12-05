@@ -5,10 +5,11 @@ what makes a gate block, per template in plugins/repo-maintenance/assets/ci/ and
 .github/workflows/maintenance-gate.yml (an adapted copy with its own job set): the job
 set, the triggers with their branch and paths filters, no continue-on-error and no
 swallowed exit code, the blocking steps line by line with their flags, and scopes no
-wider than today. Action refs and the zizmor `version` are not pinned here
-(test_assets_pins.py, tests/test_gate_template.py and the baseline's zizmor cover them),
-so a pin bump never needs an edit below. tests/test_gate_mutations.py breaks each
-property on purpose and checks that this file notices.
+wider than today. Action refs, the zizmor `version` and the `uvx <tool>@<version>` pins
+of ruff and bandit are not pinned here (test_assets_pins.py, tests/test_gate_template.py
+and the baseline's zizmor cover them), so a pin bump never needs an edit below.
+tests/test_gate_mutations.py breaks each property on purpose and checks that this file
+notices.
 
 A deliberate change to a gate's triggers, jobs, scopes or blocking steps updates the
 tables below in the same pull request.
@@ -45,6 +46,11 @@ def code_lines(text: str) -> list[str]:
 
 def without_comment(line: str) -> str:
     return re.sub(r"\s+#.*$", "", line)
+
+
+def without_tool_pin(line: str) -> str:
+    """LINE with `uvx TOOL@VERSION` as `uvx TOOL` (pins, guarded elsewhere)."""
+    return re.sub(r"(\buvx [\w.-]+)@\S+", r"\1", line)
 
 
 def children(lines: list[str], indent: int) -> dict[str, list[str]]:
@@ -90,7 +96,11 @@ def github_step(workflow: str, name: str) -> list[str]:
                 if len(below) - len(below.lstrip(" ")) <= indent:
                     break
                 step.append(below[indent:])
-            return [s for s in step if not re.match(r"\s*(?:- )?(?:uses|version):", s)]
+            return [
+                without_tool_pin(s)
+                for s in step
+                if not re.match(r"\s*(?:- )?(?:uses|version):", s)
+            ]
     raise AssertionError(f"no step {name!r}")
 
 
@@ -107,7 +117,7 @@ def azure_steps(pipeline: str) -> list[list[str]]:
 def azure_step(pipeline: str, display_name: str) -> list[str]:
     for step in azure_steps(pipeline):
         if f'  displayName: "{display_name}"' in step:
-            return step
+            return [without_tool_pin(line) for line in step]
     raise AssertionError(f"no Azure step {display_name!r}")
 
 
