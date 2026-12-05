@@ -62,7 +62,8 @@ first; uncommitted changes or untracked files stop it.
   and, for uv projects, `maintenance-deps-audit`.
 - `.github/dependabot.yml` on GitHub, so the SHA-pinned actions stay current: weekly, with a
   7-day cooldown, for the actions and each package ecosystem Dependabot supports in the repo
-  (R has none). An existing config gets only the missing entries; a Renovate repo gets none.
+  (R has none), and for the hook revs in `.pre-commit-config.yaml`. An existing config gets
+  only the missing entries; a Renovate repo gets none.
 - `maintenance/assets.lock`, one row per copied scanner, helper and gate: path, source,
   plugin commit, and SHA-256 of the copy. For the CI workflows the hash is pin-normalized
   (the ref and `# vX` comment of each `uses:` replaced by a placeholder), because the action
@@ -107,39 +108,20 @@ The skill walks through that commit, lint findings, and a CI formatter the hooks
 fight: [`skills/prek-hooks/SKILL.md`](skills/prek-hooks/SKILL.md). A later `/maintenance-run`
 bootstrap keeps an existing hook config.
 
-## How a job is chosen
-
-```
-score = (today - last_run) / cooldown_days
-```
-
-`last_run` is the date of the job's newest run record. Every run writes one,
-`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
-maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
-(format and migration: `skills/maintenance-run/references/run-records.md`).
-
-The highest score wins. A job that has never run scores infinity. Ties go to catalog
-order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
-as in progress. When nothing is due, the run reports that and ends. That counts as a
-successful run.
-
-Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
-take every slot.
-
-The cooldown starts when the PR is merged: the run record reaches the default branch with
-it. Until then, the skip rule keeps an unmerged PR from being duplicated, and a PR closed
-unmerged leaves its job due.
-
 ## The dividing line: CI gate, scanner, or agent
 
-A job belongs in the catalog only if a question is still open after the tools have run.
+A linter answers on every pull request, in seconds; an agent run answers once per cooldown and
+takes a whole run. A check given to the agent that a tool settles burns run slots, and a
+question of judgment given to a tool can only pass or fail. So each check sits in one of four
+layers, and a job belongs in the catalog only if a question is still open after the tools
+have run.
 
 | Layer | Decides | Examples |
 |---|---|---|
 | CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
-| Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift |
+| Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift, error edges |
 
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
 `dead-exports`, the part no linter can judge across the package boundary.
@@ -176,6 +158,33 @@ job triages that weekly report.
 a PR that touches either file; the weekly scheduled run only reports, because the EOL date
 passes while the repo stays unchanged. If endoflife.date is unreachable, the blocking mode
 fails instead of passing a gate that checked nothing.
+
+## How a job is chosen
+
+Every run executes one job, but the catalog holds several, with cooldowns from 7 to 30 days.
+The run needs a rule that picks the most overdue one and lets no short-cooldown job starve the
+others:
+
+```
+score = (today - last_run) / cooldown_days
+```
+
+`last_run` is the date of the job's newest run record. Every run writes one,
+`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
+maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
+(format and migration: `skills/maintenance-run/references/run-records.md`).
+
+The highest score wins. A job that has never run scores infinity. Ties go to catalog
+order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
+as in progress. When nothing is due, the run reports that and ends. That counts as a
+successful run.
+
+Scoring is relative on purpose. If jobs were picked by absolute date, the 7-day job would
+take every slot.
+
+The cooldown starts when the PR is merged: the run record reaches the default branch with
+it. Until then, the skip rule keeps an unmerged PR from being duplicated, and a PR closed
+unmerged leaves its job due.
 
 ## Job catalog
 

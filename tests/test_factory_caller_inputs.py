@@ -253,15 +253,15 @@ class Rework(unittest.TestCase):
                 self.assertEqual(self.inputs[key], self.implementer[key])
 
     def test_maintenance_prs_get_no_rework_round(self):
-        # The called gate serves only the implementer's agent/issue-<n> heads (its
-        # default branch_prefix, which implementer.yml keeps), and maintenance PRs,
-        # reviewed by maintenance-pr-review.yml, start with another prefix.
+        # The called gate serves only agent/<name> heads (agents ADR-0026), and
+        # maintenance PRs, reviewed by maintenance-pr-review.yml, start with
+        # another prefix.
         self.assertNotIn("branch_prefix", self.implementer)
         (prefix,) = re.findall(
             r"startsWith\(github\.head_ref, '([^']+)'\)",
             read("maintenance-pr-review.yml"),
         )
-        self.assertFalse("agent/issue-".startswith(prefix))
+        self.assertFalse("agent/".startswith(prefix))
 
 
 class Retro(unittest.TestCase):

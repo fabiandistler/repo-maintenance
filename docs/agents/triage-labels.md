@@ -30,6 +30,6 @@ Adding `ready-for-agent` to an open issue starts `.github/workflows/implementer.
 
 `.github/workflows/retro.yml` runs daily and, once ten agent PRs (`agent/issue-<n>`) have merged since the last retro, looks at the one with the most non-pass review rounds. It opens at most one PR from `agent/retro-<n>` that changes only `instructions/`, `docs/agents/` or `AGENTS.md`; the PR goes through the normal review and your merge. The commit that added the file is its floor: PRs merged earlier are never counted. Repository variables `RETRO_EVERY` and `RETRO_MODEL` are optional. Details: [Retro](https://github.com/fabiandistler/agents/blob/main/docs/agents/retro.md).
 
-`.github/workflows/pr-issue-links.yml` fails a PR whose body names no issue with a closing keyword and does not say `No issue: <reason>`. Dependabot and `maintenance/` PRs are skipped. It is not a required check here.
+`.github/workflows/pr-issue-links.yml` fails a PR whose body names no issue with a closing keyword, does not say `Part of #n` and does not say `No issue: <reason>`. Dependabot and `maintenance/` PRs are skipped. It is not a required check here.
 
 `.github/workflows/hand-part-follow-up.yml` files one `ready-for-human` issue for each top-level `##` section ending in "to add by hand" of a merged implementer PR, because a run cannot write `.github/workflows/`, `.claude/` or `.pre-commit-config.yaml`.

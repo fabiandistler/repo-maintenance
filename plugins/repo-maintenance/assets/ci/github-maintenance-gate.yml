@@ -10,6 +10,9 @@
 # silently moves zizmor and its new audits can turn the gate red. Dependabot
 # does not see that input; bump it on purpose, to the release the pinned action
 # lists as `zizmor-latest` in its support/pyproject.toml.
+# ruff and bandit are pinned for the same reason (#263): ruff to the rev of the
+# ruff-pre-commit hook in prek-hooks' python fragment, so gate and hook agree;
+# bandit to one release, kept equal in azure-maintenance-gate.yml.
 #
 # Location: .github/workflows/maintenance-gate.yml
 name: maintenance-gate
@@ -37,9 +40,9 @@ jobs:
         with:
           persist-credentials: false
       - name: zizmor
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          version: 1.32.0
+          version: 1.33.1
           persona: regular
           min-severity: medium
           # Without GitHub Advanced Security: fail the job and annotate the PR.
@@ -85,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
       # No --select: it would replace the project's rule set and ruff's defaults
       # (BLE001 blind except, ASYNC blocking calls, ...). A CLI --extend-select S
@@ -93,10 +96,10 @@ jobs:
       # stay with bandit, which ruff's S set is a port of.
       - name: ruff (default rules + project config)
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx ruff check .
+        run: uvx ruff@0.16.9 check .
       - name: bandit
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx bandit -r . -q
+        run: uvx bandit@1.9.4 -r . -q
 
   r-lint:
     runs-on: ubuntu-latest
