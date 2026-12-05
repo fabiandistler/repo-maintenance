@@ -24,12 +24,9 @@ agent run - a job that finds nothing when CI is green only burns rotation slots.
 a job in the repo's `MAINTENANCE.md` with the cooldown `off`; deleting its row makes
 `asset-drift` append it again.
 
-| Layer | Who | Examples |
-|---|---|---|
-| CI gate (blocks) | Tool | gitleaks, ruff (default rules), bandit, lintr (via the repo's .lintr), zizmor, invisible characters in instruction files, uv audit, Python EOL |
-| CI report (flags) | Tool | `maintenance-new-deps`: new dependencies not in or brand-new on PyPI/CRAN |
-| Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | renv::vulns, OSV CRAN advisories vs. DESCRIPTION, pip-audit (no uv.lock), `__all__` and grep candidates, copies that drifted from the installed plugin |
-| Catalog (judges) | this skill | Breaking-change risk, export really dead, doc drift, error edges |
+The four layers (CI gate, CI report, scanner, catalog) and what each decides, with examples,
+are in `${CLAUDE_PLUGIN_ROOT}/README.md`, section "The dividing line"; this skill is the
+catalog layer.
 
 If someone asks to add a job that a tool answers conclusively: decline and propose the
 CI rule instead.
