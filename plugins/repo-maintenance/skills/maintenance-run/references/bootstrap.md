@@ -45,8 +45,8 @@ Git hooks and the Dependabot config are not in that list; their own scripts writ
   `"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/setup-dependabot.sh"`. The gate's
   actions are SHA-pinned, and Dependabot is what moves those pins. The script writes
   `.github/dependabot.yml` for the actions and the package ecosystems it finds at the repo root,
-  or appends the missing entries to an existing config. Branch on the exit code from its
-  `--help`: on exit 4 it wrote nothing and printed the entries; put them in the PR description
+  the hook revs of the `.pre-commit-config.yaml` from the step above included, or appends the
+  missing entries to an existing config. Branch on the exit code from its `--help`: on exit 4 it wrote nothing and printed the entries; put them in the PR description
   for the owner to add.
 
 List in the PR description which gates already existed and were therefore left untouched.
@@ -108,8 +108,9 @@ fixes for the other findings (`excessive-permissions`, `template-injection`, ...
 the workflow does; they are for the repo owner, not for the bootstrap PR.
 
 The same applies to ruff: the gate runs `ruff check .` with ruff's default rule set (no
-`--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run `uvx ruff check .`
-and `uvx bandit -r . -q` before opening the PR and list the findings in the PR description.
+`--select`, so the repo's own `[tool.ruff]` config and ignores apply). Run the gate's
+`uvx ruff@<version> check .` and `uvx bandit@<version> -r . -q` lines, with the versions the
+gate pins, before opening the PR and list the findings in the PR description.
 Fixing them is not part of the bootstrap PR.
 
 In an R package (the repo has a `DESCRIPTION`), read `bootstrap-r.md` and do

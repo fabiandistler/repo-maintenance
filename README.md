@@ -84,3 +84,24 @@ a pinned version that is not bumped keeps every user on their cached copy.
 
 Issues are tracked on GitHub. See [`AGENTS.md`](AGENTS.md) for triage labels and
 conventions. Licensed under [MIT](LICENSE).
+
+### Run the checks
+
+CI runs the same checks on every pull request, so run them before you push. Once per clone,
+check out the vendored Bats submodules and install the git hooks:
+
+```bash
+git submodule update --init
+prek install
+```
+
+Then, from the repository root:
+
+```bash
+scripts/maintenance-baseline.sh
+prek run --all-files
+```
+
+The baseline script prints one `PASS`/`FAIL` line per check and exits non-zero if one fails.
+Which checks it runs, the tools it needs on `PATH`, and why it refuses jq older than 1.7 are
+in [`MAINTENANCE.md` *Baseline*](MAINTENANCE.md#baseline).

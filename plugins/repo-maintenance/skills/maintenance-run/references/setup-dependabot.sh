@@ -5,7 +5,8 @@
 # The gate pins its actions to commit SHAs (zizmor's unpinned-uses audit), and
 # without Dependabot nothing moves those pins. The gate's zizmor also audits
 # this file: its dependabot-cooldown audit fails an entry with no cooldown or
-# one under 7 days.
+# one under 7 days. The hook revs in .pre-commit-config.yaml (gitleaks among
+# them) get an entry too: a stale gitleaks rev weakens the secret scan unseen.
 # Tests: test/setup-dependabot.bats.
 #
 # Invocation and exit codes: usage() below, or --help.
@@ -19,7 +20,8 @@ Writes .github/dependabot.yml with one entry per Dependabot ecosystem found at
 the repo root: github-actions always; uv (uv.lock), else pip (pyproject.toml
 or requirements.txt); npm (package.json); cargo (Cargo.toml); docker
 (Dockerfile); devcontainers (.devcontainer.json or
-.devcontainer/devcontainer.json). R has no Dependabot ecosystem.
+.devcontainer/devcontainer.json); pre-commit (.pre-commit-config.yaml).
+R has no Dependabot ecosystem.
 Each entry checks weekly with a 7-day cooldown and groups its updates into one
 PR. For the package ecosystems the group takes minor and patch updates only,
 so a major update arrives as a PR of its own.
@@ -69,6 +71,7 @@ fi
 [[ -f Cargo.toml ]] && ecosystems+=(cargo)
 [[ -f Dockerfile ]] && ecosystems+=(docker)
 [[ -f .devcontainer.json || -f .devcontainer/devcontainer.json ]] && ecosystems+=(devcontainers)
+[[ -f .pre-commit-config.yaml ]] && ecosystems+=(pre-commit)
 
 # updates_item ECOSYSTEM INDENT - one item of the updates: list, its dash INDENT spaces in.
 updates_item() {
