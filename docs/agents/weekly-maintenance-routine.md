@@ -62,6 +62,7 @@ Setup (do this first): fabiandistler/repo-maintenance is attached to this routin
 3. Open maintenance PRs: a job that has an open maintenance/* PR is skipped and counts as in progress (SKILL.md step 1); pick the next due job. Abort without side effects only where SKILL.md says so: the open-maintenance-PR check itself fails, or a PR for the chosen job appears before the push.
 4. gh works only for REST calls (`gh api repos/...`), through the session's proxy, although `gh auth status` reports the token as invalid; the scanner's Dependabot check uses those. GitHub GraphQL is blocked, so `gh pr` and `gh issue` fail with HTTP 403: use the GitHub MCP tools (mcp__github__*) for listing and opening PRs and for issues.
 5. If MAINTENANCE.md is missing on main: STOP and report. Do not bootstrap.
+6. A report finding whose fix belongs in another repository is not filed there (hard limits): list it under *Not filed* with that repository, as SKILL.md step 6 says.
 
 If a tool call reports that the auto-mode check "gave no verdict (error)", the check is down, not refusing. Keep doing read-only steps and retry the call. After the 9th such answer in a row, stop: make the first line of your final answer "RUN FAILED: auto-mode check unavailable (<n> attempts, <minutes> min)" and send it as a push notification.
 
