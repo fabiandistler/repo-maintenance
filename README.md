@@ -75,7 +75,7 @@ a pinned version that is not bumped keeps every user on their cached copy.
 | `plugins/repo-maintenance/` | The plugin: skills, scanner, catalog template, CI gates |
 | `docs/agents/` | Maintainer documentation, see above |
 | `MAINTENANCE.md`, `maintenance/` | This repo's own catalog, run records and reports |
-| `scripts/` | The scanner (a symlink to the plugin's) and this repo's baseline checks |
+| `scripts/` | The scanner, its sourced modules and the Bash and Python mutation backends (symlinks to the plugin's), and this repo's baseline checks |
 | `tests/`, `test/` | Python unittests and the Bats suite; Bats is vendored as submodules under `test/bats/` |
 | `.github/` | CI: the maintenance gate and baseline, automated reviews, Dependabot, and the callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) |
 | `instructions/` | Instruction files of the automated reviews |
