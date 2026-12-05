@@ -14,6 +14,11 @@ an empty SARIF reads as "no findings".
 instruction-unicode (#127): both maintenance gates run the shipped script, so the character
 set lives in that script only, and the GitHub job adds no third-party action.
 
+ruff and bandit (#263): both gates run them through `uvx`, which takes the newest release
+unless the call names one, so a ruff or bandit release could turn every installed gate red
+with no change in the target repo. Both gates pin the same exact version; ruff's is the rev
+of the ruff-pre-commit hook in the prek-hooks python fragment, so gate and hook agree.
+
 What makes a gate block (its jobs, triggers, scopes and blocking steps) is pinned in
 tests/test_gate_shape.py (#200).
 
@@ -36,6 +41,9 @@ BOOTSTRAP = (
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
 DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
 AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
+PYTHON_HOOKS = (
+    ROOT / "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
+)
 UNICODE_RUN = "python3 scripts/maintenance-instruction-unicode.py"
 
 
@@ -157,6 +165,39 @@ class SetupUvPin(unittest.TestCase):
                     flags=re.MULTILINE,
                 )
                 self.assertEqual(uses, [self.PIN])
+
+
+def uvx_versions(gate: Path, tool: str) -> list[str]:
+    """The version of each `uvx TOOL[@VERSION]` call in GATE; "" for an unpinned call."""
+    return re.findall(
+        rf"\buvx {re.escape(tool)}(?:@(\S+))?\s", gate.read_text(encoding="utf-8")
+    )
+
+
+class RuffAndBanditPinned(unittest.TestCase):
+    def test_each_gate_pins_one_exact_version_per_tool(self):
+        for gate in (GATE, AZURE_GATE):
+            for tool in ("ruff", "bandit"):
+                with self.subTest(gate=gate.name, tool=tool):
+                    versions = uvx_versions(gate, tool)
+                    self.assertEqual(len(versions), 1, f"one uvx {tool} call")
+                    self.assertRegex(versions[0], r"^\d+\.\d+\.\d+$")
+
+    def test_both_gates_pin_the_same_versions(self):
+        for tool in ("ruff", "bandit"):
+            with self.subTest(tool=tool):
+                self.assertEqual(
+                    uvx_versions(GATE, tool), uvx_versions(AZURE_GATE, tool)
+                )
+
+    def test_ruff_is_the_python_fragment_hook_rev(self):
+        match = re.search(
+            r"repo: https://github\.com/astral-sh/ruff-pre-commit\n\s+rev: v(\S+)",
+            PYTHON_HOOKS.read_text(encoding="utf-8"),
+        )
+        if match is None:
+            raise AssertionError(f"no ruff-pre-commit rev in {PYTHON_HOOKS.name}")
+        self.assertEqual(uvx_versions(GATE, "ruff"), [match.group(1)])
 
 
 if __name__ == "__main__":

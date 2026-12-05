@@ -10,6 +10,9 @@
 # silently moves zizmor and its new audits can turn the gate red. Dependabot
 # does not see that input; bump it on purpose, to the release the pinned action
 # lists as `zizmor-latest` in its support/pyproject.toml.
+# ruff and bandit are pinned for the same reason (#263): ruff to the rev of the
+# ruff-pre-commit hook in prek-hooks' python fragment, so gate and hook agree;
+# bandit to one release, kept equal in azure-maintenance-gate.yml.
 #
 # Location: .github/workflows/maintenance-gate.yml
 name: maintenance-gate
@@ -93,10 +96,10 @@ jobs:
       # stay with bandit, which ruff's S set is a port of.
       - name: ruff (default rules + project config)
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx ruff check .
+        run: uvx ruff@0.16.9 check .
       - name: bandit
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx bandit -r . -q
+        run: uvx bandit@1.9.4 -r . -q
 
   r-lint:
     runs-on: ubuntu-latest
