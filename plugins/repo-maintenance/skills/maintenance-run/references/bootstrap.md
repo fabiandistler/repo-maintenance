@@ -45,8 +45,8 @@ Git hooks and the Dependabot config are not in that list; their own scripts writ
   `"${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/setup-dependabot.sh"`. The gate's
   actions are SHA-pinned, and Dependabot is what moves those pins. The script writes
   `.github/dependabot.yml` for the actions and the package ecosystems it finds at the repo root,
-  or appends the missing entries to an existing config. Branch on the exit code from its
-  `--help`: on exit 4 it wrote nothing and printed the entries; put them in the PR description
+  the hook revs of the `.pre-commit-config.yaml` from the step above included, or appends the
+  missing entries to an existing config. Branch on the exit code from its `--help`: on exit 4 it wrote nothing and printed the entries; put them in the PR description
   for the owner to add.
 
 List in the PR description which gates already existed and were therefore left untouched.
