@@ -5,8 +5,8 @@ this repo's own gate (O..). It is applied to a temporary copy of the gate files 
 their guards (tests/test_gate_template.py, tests/test_gate_shape.py), the copied guards
 run against it, and at least one of their tests must fail. An `old` that no longer
 occurs exactly once fails here instead of being skipped: rewrite the mutation together
-with the gate. No `old` holds an action ref or the zizmor version, so a pin bump never
-breaks this file.
+with the gate. No `old` holds an action ref, the zizmor version or a ruff or bandit
+version, so a pin bump never breaks this file.
 
 Run: python3 -m unittest tests/test_gate_mutations.py
 """
@@ -30,6 +30,9 @@ EOL = f"{CI}/github-python-eol.yml"
 NEW_DEPS = f"{CI}/github-new-deps.yml"
 AZURE = f"{CI}/azure-maintenance-gate.yml"
 OWN = ".github/workflows/maintenance-gate.yml"
+PYTHON_HOOKS = (
+    "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
+)
 # What the guard reads.
 FILES = [
     *GUARDS,
@@ -40,6 +43,7 @@ FILES = [
     NEW_DEPS,
     AZURE,
     OWN,
+    PYTHON_HOOKS,
 ]
 
 UNICODE = "python3 scripts/maintenance-instruction-unicode.py"
@@ -50,7 +54,7 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
     "G07 setup-uv SHA -> tag": (
         GATE,
         "uses: astral-sh/setup-uv@",
-        "uses: astral-sh/setup-uv@v10.4.0 #",
+        "uses: astral-sh/setup-uv@v10.4.2 #",
     ),
     "G08 zizmor: drop version": (GATE, "          version: ", "          # version: "),
     "G13 drop job instruction-unicode": (
@@ -92,12 +96,8 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         "      - name: gitleaks\n        continue-on-error: true\n",
     ),
     "G12 unicode: || true": (GATE, f"run: {UNICODE}", f"run: {UNICODE} || true"),
-    "G14 ruff: || true": (
-        GATE,
-        "run: uvx ruff check .",
-        "run: uvx ruff check . || true",
-    ),
-    "G15 bandit -> echo": (GATE, "run: uvx bandit -r . -q", "run: echo bandit"),
+    "G14 ruff: || true": (GATE, " check .\n", " check . || true\n"),
+    "G15 bandit -> echo": (GATE, "run: uvx bandit@", "run: echo bandit # "),
     "G16 r-lint quit(status = 0)": (GATE, "quit(status = 1)", "quit(status = 0)"),
     "G17 security-events: write": (
         GATE,
@@ -205,6 +205,14 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         OWN,
         "--show-diff-on-failure",
         "--show-diff-on-failure || true",
+    ),
+    # #263: ruff and bandit pins.
+    "P01 ruff: unpinned": (GATE, "uvx ruff@", "uvx ruff "),
+    "P02 bandit: Azure differs": (AZURE, "uvx bandit@", "uvx bandit@9"),
+    "P03 ruff hook rev differs": (
+        PYTHON_HOOKS,
+        "ruff-pre-commit\n    rev: v",
+        "ruff-pre-commit\n    rev: v9",
     ),
 }
 

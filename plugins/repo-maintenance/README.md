@@ -61,7 +61,8 @@ first; uncommitted changes or untracked files stop it.
   and, for uv projects, `maintenance-deps-audit`.
 - `.github/dependabot.yml` on GitHub, so the SHA-pinned actions stay current: weekly, with a
   7-day cooldown, for the actions and each package ecosystem Dependabot supports in the repo
-  (R has none). An existing config gets only the missing entries; a Renovate repo gets none.
+  (R has none), and for the hook revs in `.pre-commit-config.yaml`. An existing config gets
+  only the missing entries; a Renovate repo gets none.
 - `maintenance/assets.lock`, one row per copied scanner, helper and gate: path, source,
   plugin commit, and SHA-256 of the copy. For the CI workflows the hash is pin-normalized
   (the ref and `# vX` comment of each `uses:` replaced by a placeholder), because the action

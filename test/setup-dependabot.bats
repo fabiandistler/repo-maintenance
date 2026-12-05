@@ -48,13 +48,13 @@ EOF
 }
 
 @test "every root manifest gets its ecosystem; package groups leave majors out" {
-  new_repo "$REPO" pyproject.toml uv.lock package.json Cargo.toml Dockerfile .devcontainer/devcontainer.json
+  new_repo "$REPO" pyproject.toml uv.lock package.json Cargo.toml Dockerfile .devcontainer/devcontainer.json .pre-commit-config.yaml
   cd "$REPO"
   run --separate-stderr "$SETUP_DEPENDABOT"
   assert_success
-  assert_equal "$(ecosystems .github/dependabot.yml)" "github-actions uv npm cargo docker devcontainers"
+  assert_equal "$(ecosystems .github/dependabot.yml)" "github-actions uv npm cargo docker devcontainers pre-commit"
   # One update-types line per package ecosystem, none for the actions group.
-  assert_equal "$(grep -c '^        update-types: \[minor, patch\]$' .github/dependabot.yml)" 5
+  assert_equal "$(grep -c '^        update-types: \[minor, patch\]$' .github/dependabot.yml)" 6
   run grep -A1 '^      actions:$' .github/dependabot.yml
   assert_output $'      actions:\n        patterns: ["*"]'
 }
@@ -103,6 +103,17 @@ EOF
 - package-ecosystem: uv
   directory: /
 EOF
+}
+
+@test "existing config without pre-commit: the hook config gets its entry appended, not exit 5" {
+  new_repo "$REPO" .pre-commit-config.yaml
+  cd "$REPO"
+  mkdir .github
+  printf 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n' >.github/dependabot.yml
+  run --separate-stderr "$SETUP_DEPENDABOT"
+  assert_success
+  assert_output "Extended: .github/dependabot.yml (added pre-commit)"
+  assert_equal "$(ecosystems .github/dependabot.yml)" "github-actions pre-commit"
 }
 
 @test "existing config with an entry for every ecosystem found: exit 5, file untouched" {
