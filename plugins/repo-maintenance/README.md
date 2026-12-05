@@ -224,7 +224,7 @@ plugins/repo-maintenance/
   assets/maintenance-scan-update-automation.sh  Renovate/Dependabot config detection of deps-audit, sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
   assets/maintenance-mutation-bash           Bash backend of mutation-survivors: bashtion at a pinned version and SHA-256, run against the Bats tests of each source
-  assets/maintenance-mutation-r              R backend of mutation-survivors: requires muttest 0.3.0 (blocked if missing), runs the driver (R projects)
+  assets/maintenance-mutation-r              R backend of mutation-survivors: muttest 0.3.0, else the CRAN tarball at a pinned SHA-256 in a temporary library; runs the driver (R projects)
   assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-mutation-python         Python backend of mutation-survivors: cosmic-ray 8.9.0 via uvx, annotation filter, crash/assertion kill split, full-suite recheck
   assets/maintenance_mutation_suite.py       Process-group supervision for the Python mutation backend

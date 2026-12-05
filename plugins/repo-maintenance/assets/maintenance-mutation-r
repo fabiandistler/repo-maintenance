@@ -5,11 +5,17 @@
 #
 # This wrapper checks for R and for muttest at the pinned version, then runs
 # maintenance-mutation-r.R next to it. Records go to stdout; everything the driver prints
-# otherwise goes to stderr. Installing a missing muttest into a temporary library, from the
-# CRAN tarball checked against a SHA-256 pin (#187), is the next slice of #237.
+# otherwise goes to stderr. A missing muttest is installed into a temporary library (#187):
+# the CRAN source tarball from src/contrib/, else src/contrib/Archive/, checked against the
+# SHA-256 below before R sees it. Its dependencies come from CRAN unpinned, an accepted risk
+# of #187. The maintainer approves the SHA-256 in a PR for each pin bump. It pins the CRAN
+# tarball only: Posit Package Manager repacks it, with another hash. Needs curl.
 set -uo pipefail
 
 MUTTEST_VERSION=0.3.0
+# SHA-256 of CRAN's muttest_0.3.0.tar.gz, approved on 2026-12-05 (#237).
+MUTTEST_SHA256="e64fcd9d55aad317931076d1af241086bcdd6b0341287e0ff1bb6a984c963c77"
+CRAN="https://cran.r-project.org"
 
 [ $# -ge 2 ] || {
   echo "Usage: maintenance-mutation-r BUDGET FILE..." >&2
@@ -22,14 +28,71 @@ blocked() {
   exit 6
 }
 
-command -v Rscript >/dev/null || blocked "R not installed (Rscript not on PATH)"
-Rscript -e "quit(status = !(requireNamespace('muttest', quietly = TRUE) &&
-  as.character(packageVersion('muttest')) == '$MUTTEST_VERSION'))" >/dev/null 2>&1 ||
-  blocked "muttest $MUTTEST_VERSION not installed"
+# has_muttest - muttest loads at the pinned version from the current library paths.
+has_muttest() {
+  Rscript -e "quit(status = !(requireNamespace('muttest', quietly = TRUE) &&
+    as.character(packageVersion('muttest')) == '$MUTTEST_VERSION'))" >/dev/null 2>&1
+}
 
-records="$(mktemp)"
-trap 'rm -f "$records"' EXIT
-Rscript "$(dirname "${BASH_SOURCE[0]}")/maintenance-mutation-r.R" "$records" "$(nproc 2>/dev/null || echo 1)" "$@" >&2
+# install_muttest - download, check and install muttest into $WORKDIR/lib and put that library
+# first on R_LIBS. Exit 6 with the reason if any step fails.
+install_muttest() {
+  local tarball="$WORKDIR/muttest_${MUTTEST_VERSION}.tar.gz" lib="$WORKDIR/lib" actual
+  # The current release is in src/contrib/; once superseded, CRAN moves it to Archive/.
+  curl -fsSL -o "$tarball" "$CRAN/src/contrib/muttest_${MUTTEST_VERSION}.tar.gz" ||
+    curl -fsSL -o "$tarball" "$CRAN/src/contrib/Archive/muttest/muttest_${MUTTEST_VERSION}.tar.gz" ||
+    blocked "muttest not installable (download failed)"
+  actual="$(sha256sum "$tarball" 2>/dev/null || shasum -a 256 "$tarball")"
+  [ "${actual%% *}" = "$MUTTEST_SHA256" ] || blocked "muttest not installable (checksum mismatch)"
+  mkdir -p "$lib"
+  # install.packages() only warns when a package fails, so has_muttest decides, not the status.
+  Rscript -e "$(install_code)" "$tarball" "$lib" "$CRAN" >"$WORKDIR/install.log" 2>&1
+  export R_LIBS="$lib${R_LIBS:+:$R_LIBS}"
+  has_muttest || {
+    cat "$WORKDIR/install.log" >&2
+    blocked "muttest not installable ($(install_failure "$WORKDIR/install.log"))"
+  }
+}
+
+# install_code - R code for `Rscript -e CODE TARBALL LIB REPO`: the dependencies muttest
+# declares that no library has yet, from REPO, then the checked tarball, all into LIB.
+install_code() {
+  cat <<'R'
+args <- commandArgs(TRUE)
+tarball <- args[[1]]
+lib <- args[[2]]
+.libPaths(c(lib, .libPaths()))
+description_dir <- tempfile()
+utils::untar(tarball, files = "muttest/DESCRIPTION", exdir = description_dir)
+fields <- read.dcf(file.path(description_dir, "muttest", "DESCRIPTION"), fields = c("Depends", "Imports", "LinkingTo"))
+declared <- trimws(sub("\\(.*", "", unlist(strsplit(fields[!is.na(fields)], ","))))
+declared <- setdiff(declared, c("", "R", rownames(installed.packages(priority = "base"))))
+absent <- declared[!vapply(declared, function(pkg) nzchar(system.file(package = pkg)), logical(1))]
+if (length(absent)) install.packages(absent, lib = lib, repos = args[[3]])
+install.packages(tarball, lib = lib, repos = NULL, type = "source")
+R
+}
+
+# install_failure LOG - the missing system library a failed install names, else the R
+# package that failed to install, else a pointer to the log.
+install_failure() {
+  local missing
+  missing="$(sed -n -E \
+    -e 's/.*fatal error: ([^:]+): No such file or directory.*/\1/p' \
+    -e 's/.*cannot find -l([^ ]+).*/lib\1/p' \
+    -e 's/.*Configuration failed to find (the )?([^ ]+) (system )?librar.*/\2/p' "$1" | head -n 1)"
+  [ -n "$missing" ] || missing="$(sed -n -E \
+    's/.*installation of package [^[:alnum:]]*([[:alnum:].]+)[^[:alnum:]]* had non-zero exit status.*/package \1/p' "$1" | head -n 1)"
+  echo "${missing:-install log on stderr}"
+}
+
+command -v Rscript >/dev/null || blocked "R not installed (Rscript not on PATH)"
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+has_muttest || install_muttest
+
+: >"$WORKDIR/records"
+Rscript "$(dirname "${BASH_SOURCE[0]}")/maintenance-mutation-r.R" "$WORKDIR/records" "$(nproc 2>/dev/null || echo 1)" "$@" >&2
 status=$?
-cat "$records"
+cat "$WORKDIR/records"
 exit "$status"
