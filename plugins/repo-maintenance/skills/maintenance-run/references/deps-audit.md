@@ -34,7 +34,8 @@ job. Add per finding:
   Cite the source.
 - Affected call sites in the repo (`git grep`) and rough migration effort.
 - Decision: `upgrade now` / `pin` / `--ignore-until-fixed <ID>` with a review date /
-  `leave open` with a reason.
+  `leave open` with a reason, the condition that would change it, and a re-check date.
+  SKILL.md step 6 files a `leave open` finding as a re-check issue.
 
 If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
 the plain update work belongs there, not in an agent run.

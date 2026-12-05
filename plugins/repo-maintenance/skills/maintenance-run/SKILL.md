@@ -175,12 +175,23 @@ does not starve; its output is `report (blocked)`.
 ## Step 6 - One issue per actionable report finding
 
 A report nobody acts on is noise. After the PR is open, file each report finding whose
-proposal changes code, config or a gate as its own issue. Findings that conclude "leave as
-is" or "no fix needed" get none.
+proposal changes code, config or a gate as its own issue, and each finding left open as a
+re-check issue. Findings that conclude "leave as is" or "no fix needed" get none.
 
 - Title: the finding's heading. Body: where, evidence, proposal, and a link to the report in
   the PR (`maintenance/reports/<YYYY-MM-DD>-<job>.md`).
-- Label `needs-triage` if the repo has it. Fixing the finding is not part of this run.
+- Label `needs-triage` if the repo has it. If it does not, file with no triage label, do not
+  create one, and say so in the finding's line of the PR description. Fixing the finding is
+  not part of this run.
+- A finding whose fix belongs in another repository is filed there, not in the maintained
+  repo: same title, body and duplicate check, and the body links the PR and the report path
+  in the source repo (`<owner>/<repo>#<PR>`, `maintenance/reports/<YYYY-MM-DD>-<job>.md`).
+  If the session cannot write there, or the run's instructions forbid touching that
+  repository, list the finding under *Not filed* with the target repository.
+- A finding left open with a reason (deps-audit's `leave open`) becomes a re-check issue: the
+  body names the condition that would change the decision and the date from which to
+  re-check it. "Re-check on the next run" without an issue is not an outcome: no run reads
+  earlier reports, so nothing would trigger the re-check.
 - Duplicate check immediately before each create, not once at the start: search open issues
   for the finding's file and heading. A match gets no new issue; name it in the PR instead.
 - A blocked scan (exit 6) files one issue per missing tool or unreachable source, not per
@@ -189,8 +200,9 @@ is" or "no fix needed" get none.
   or host name, so the environment gap is fixed once instead of worked around every run.
 - If the search or the create fails, stop filing, keep the issues already created, and list
   the remaining findings under *Not filed* in the PR description. The run still counts.
-- Then update the PR description: one line per finding with its issue number, the matching
-  existing issue, or *Not filed*.
+- Then update the PR description: one line per finding with its issue number
+  (`<owner>/<repo>#<n>` for one filed in another repository), the matching existing issue,
+  or *Not filed*.
 
 Change jobs file no issue for what their diff fixes. A finding a change job may not fix in
 its PR, because the fix would change behavior, goes into
