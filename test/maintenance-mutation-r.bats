@@ -110,3 +110,23 @@ counts() { grep '^count' <<<"$output" | sort | paste -sd' ' | sed 's/count //g';
   assert_equal "$(wc -l <"$MUTTEST_STUB_LOG")" "1"
   assert_equal "$(snapshot)" "$before"
 }
+
+@test "a muttest no library has is installed from the pinned tarball into a temporary library" {
+  unset R_LIBS
+  Rscript -e 'quit(status = requireNamespace("muttest", quietly = TRUE))' 2>/dev/null ||
+    skip "muttest is installed outside the test library"
+  # The stand-in as CRAN's tarball, a wrapper copy pinned to its SHA-256, and a curl that
+  # serves it, so the install code runs in real R without the network.
+  mkdir -p "${BATS_TEST_TMPDIR}/cran" "${BATS_TEST_TMPDIR}/assets" "${BATS_TEST_TMPDIR}/bin"
+  cp -r "${BATS_TEST_DIRNAME}/fixtures/muttest-stub" "${BATS_TEST_TMPDIR}/cran/muttest"
+  tar -czf "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" -C "${BATS_TEST_TMPDIR}/cran" muttest
+  sha="$(sha256sum "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" | cut -d' ' -f1)"
+  sed -E "s/^MUTTEST_SHA256=.*/MUTTEST_SHA256=\"$sha\"/" "$BACKEND" >"${BATS_TEST_TMPDIR}/assets/maintenance-mutation-r"
+  cp "${BACKEND}.R" "${BATS_TEST_TMPDIR}/assets/"
+  chmod +x "${BATS_TEST_TMPDIR}/assets/maintenance-mutation-r"
+  printf '#!/usr/bin/env bash\ncp "%s" "$3"\n' "${BATS_TEST_TMPDIR}/cran/muttest_0.3.0.tar.gz" >"${BATS_TEST_TMPDIR}/bin/curl"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/curl"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run --separate-stderr "${BATS_TEST_TMPDIR}/assets/maintenance-mutation-r" 300 R/x.R
+  assert_success
+  assert_equal "$(counts)" "assertion 2 crash 1 filtered 0 planned 4 survived 1 timeout 0 tool-error 0"
+}
