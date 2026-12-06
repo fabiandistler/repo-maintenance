@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Process-group supervision for the Python mutation backend."""
+"""Process-group supervision and the git work tree for the Python mutation backend."""
 
 import fcntl
 import os
@@ -67,6 +67,21 @@ def stop_timed_out_tool(tool, state_path):
                 os.killpg(int(suite_state), signal.SIGKILL)
     tool.wait()
     return "timeout" if suite_state == "timeout" else "tool-error"
+
+
+def make_work_tree(tree):
+    """Index TREE in a new repository, so tests that run git ls-files work in it (#280).
+
+    No commit, no hooks, no global or system config. Submodules are copied whole, and git
+    add -A indexes their files as plain files, not as a gitlink, unless the copied .git file
+    of one still resolves (it is relative to the checkout). Raises like subprocess.run.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    for step in (["init", "-q", "--template="], ["add", "-A"]):
+        subprocess.run(
+            ["git", "-C", str(tree), *step], env=env, capture_output=True, check=True
+        )
 
 
 def main(argv):
