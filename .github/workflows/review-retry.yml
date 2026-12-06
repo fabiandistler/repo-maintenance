@@ -1,0 +1,53 @@
+# review-retry - the software factory's review retry (agents ADR-0029 and
+# ADR-0018): re-runs, once per head, a review that the provider's usage limit
+# left `review:unavailable`, after the limit's reset. Model-free, GITHUB_TOKEN
+# only, no secret. Each retry dispatches pr-review.yml with its `pr` and
+# `dry_run` inputs, so that file keeps its name and both inputs.
+#
+# Triggers: a completed pr-review run, so a review that just hit the limit
+# starts a waiter for its reset and a retry already due runs at once; an
+# hourly schedule, a fallback that GitHub starts late or skips (agents #864);
+# a manual run, dry by default. A review the sweep dispatched itself starts no
+# workflow_run (agents #858). Add or move the cron line with Squash and merge:
+# a cron line written by the Claude account never fired (agents #864).
+#
+# A thin caller: the rules, the waiter, the timeouts and the one-at-a-time
+# groups live in fabiandistler/agents. The pin is shared by the eleven factory
+# callers (header of triage-label.yml); tests/test_factory_callers.py guards
+# it and tests/test_factory_caller_inputs.py the dispatched inputs.
+# workflow_run and schedule fire only from this file on the default branch.
+name: review-retry
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] model-free; it reads no payload of the run, only the API, and checks out no code of it
+    workflows: [pr-review]
+    types: [completed]
+  schedule:
+    # Hourly, off the hour and off the other schedules. Scheduled runs start
+    # on the default branch only.
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        # A manual run plans only unless this is set to false.
+        description: Print the planned retries instead of applying them
+        required: false
+        type: boolean
+        default: true
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  review-retry:
+    # Both sweeps ask for exactly these: actions: write to dispatch
+    # pr-review.yml, pull-requests: write for the retry marker. The waiter
+    # asks for none.
+    permissions:
+      actions: write
+      pull-requests: write
+    uses: fabiandistler/agents/.github/workflows/factory-review-retry.yml@8999235911e89c21e7e8f0f9bf447105c52c4680 # agents main, 2026-12-06
+    with:
+      # The clock and a completed review write; a manual run only with
+      # dry_run false.
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}

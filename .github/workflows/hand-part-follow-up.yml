@@ -5,7 +5,7 @@
 # caller of the software factory's reusable workflow (agents ADR-0018): the
 # called job holds the filter on the merged agent/issue-<n> PR by the Claude
 # GitHub App. Model-free, GITHUB_TOKEN only, no secret. The pin is shared by
-# the ten factory callers (header of triage-label.yml);
+# the eleven factory callers (header of triage-label.yml);
 # tests/test_factory_callers.py guards it.
 name: hand-part-follow-up
 

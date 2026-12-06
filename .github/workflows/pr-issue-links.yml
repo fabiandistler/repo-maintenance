@@ -3,7 +3,7 @@
 # `No issue: <reason>` (agents docs/agents/ rule
 # "A PR body names its issue"). A thin caller of the software factory's
 # reusable workflow (agents ADR-0018): the check lives in fabiandistler/agents.
-# Model-free, read-only, no secret. The pin is shared by the ten factory
+# Model-free, read-only, no secret. The pin is shared by the eleven factory
 # callers (header of triage-label.yml); tests/test_factory_callers.py guards it.
 name: pr-issue-links
 

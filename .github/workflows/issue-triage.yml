@@ -6,7 +6,7 @@
 #
 # A thin caller: the jobs, their filter, the per-issue concurrency and each
 # job's permissions live in fabiandistler/agents. This file holds the
-# triggers, the scope cap and the pin, which the ten factory callers share
+# triggers, the scope cap and the pin, which the eleven factory callers share
 # (header of triage-label.yml). tests/test_factory_callers.py guards it.
 name: issue-triage
 

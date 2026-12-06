@@ -6,8 +6,9 @@
 # A thin caller: the gate, the selection, the model prompt and the report live
 # in fabiandistler/agents. The check and the setup are the implementer's, so
 # the model runs the same checks on the same tree; the pin is shared by the
-# ten factory callers (header of triage-label.yml). tests/test_factory_callers.py
-# guards the pin, tests/test_factory_caller_inputs.py the shared inputs.
+# eleven factory callers (header of triage-label.yml).
+# tests/test_factory_callers.py guards the pin, tests/test_factory_caller_inputs.py
+# the shared inputs.
 #
 # The commit that added this file is the gate's eligibility floor: agent pull
 # requests merged before it are never counted. Add or move the cron line with

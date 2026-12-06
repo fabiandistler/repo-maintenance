@@ -2,9 +2,10 @@
 
 The PR review leaves maintenance PRs to maintenance-pr-review.yml, the implementer's check
 and setup run what maintenance-gate runs, the implementer names the queue that starts its
-waiting issues (#205), Rework runs the implementer's checks and Fix watches exactly this
-repository's factory callers. What every caller must satisfy, its events, scopes, pin and
-secret, is guarded in tests/test_factory_callers.py.
+waiting issues (#205), Rework runs the implementer's checks, the review retry follows and
+dispatches the PR review and Fix watches exactly this repository's factory callers. What
+every caller must satisfy, its events, scopes, pin and secret, is guarded in
+tests/test_factory_callers.py.
 
 Run: python3 -m unittest tests/test_factory_caller_inputs.py
 """
@@ -301,6 +302,58 @@ class Retro(unittest.TestCase):
         self.assertTrue((WORKFLOWS / "retro.yml").is_file())
 
 
+def cron_minutes(workflow: str) -> list[str]:
+    """The minute field of each `cron:` line of the workflow."""
+    return [
+        cron.split()[0] for cron in re.findall(r'(?m)^    - cron: "([^"]+)"$', workflow)
+    ]
+
+
+class ReviewRetry(unittest.TestCase):
+    # agents scripts/review_retry.py dispatches pr-review.yml with `pr` and `dry_run`
+    # (ADR-0029); a review it dispatched itself starts no workflow_run (agents #858).
+    def setUp(self):
+        self.workflow = read("review-retry.yml")
+        self.inputs = job_block(github_job(self.workflow, "review-retry"), "with")
+
+    def test_it_follows_the_pr_review_by_its_name(self):
+        self.assertEqual(
+            workflow_run_sources(self.workflow), [name(read("pr-review.yml"))]
+        )
+        self.assertEqual(name(self.workflow), "review-retry")
+
+    def test_the_pr_review_it_dispatches_takes_pr_and_dry_run(self):
+        (dispatch,) = re.findall(
+            r"(?m)^  workflow_dispatch:\n((?:    .*\n)*)",
+            top_level(read("pr-review.yml"), "on"),
+        )
+        inputs = re.findall(r"(?m)^      (\w+):$", dispatch)
+        self.assertEqual(inputs, ["pr", "dry_run"])
+
+    def test_only_a_manual_run_is_dry_and_by_default(self):
+        # `inputs.dry_run != false` would make every workflow_run and scheduled sweep
+        # dry, so no review would be re-run.
+        self.assertEqual(
+            self.inputs["dry_run"],
+            "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}",
+        )
+        self.assertRegex(self.workflow, r"(?m)^        default: true$")
+
+    def test_it_runs_hourly_off_the_hour_and_off_the_other_crons(self):
+        (cron,) = re.findall(r'(?m)^    - cron: "([^"]+)"$', self.workflow)
+        minute, *rest = cron.split()
+        self.assertTrue(minute.isdigit() and minute != "0")
+        self.assertEqual(rest, ["*", "*", "*", "*"])
+        others = [
+            other
+            for file in sorted(WORKFLOWS.glob("*.yml"))
+            if file.name != "review-retry.yml"
+            for other in cron_minutes(file.read_text(encoding="utf-8"))
+        ]
+        self.assertIn("17", others, "the implementer queue runs at :17")
+        self.assertNotIn(minute, others)
+
+
 class PrIssueLinks(unittest.TestCase):
     def test_bot_written_prs_are_skipped(self):
         job = github_job(read("pr-issue-links.yml"), "issue-links")
@@ -322,6 +375,7 @@ class FixTask(unittest.TestCase):
         "rework.yml",
         "retro.yml",
         "implementer-queue.yml",
+        "review-retry.yml",
     )
 
     def setUp(self):
