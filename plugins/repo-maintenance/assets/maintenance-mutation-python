@@ -296,7 +296,7 @@ def copy_tracked_files(source, target):
                 shutil.copy2(source / name, target / name, follow_symlinks=False)
     target.mkdir(exist_ok=True)
     try:
-        make_work_tree(target)
+        make_work_tree(target, names)
     except FileNotFoundError:
         raise Stop(6, "git not on PATH") from None
     except subprocess.CalledProcessError:

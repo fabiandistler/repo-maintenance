@@ -69,18 +69,28 @@ def stop_timed_out_tool(tool, state_path):
     return "timeout" if suite_state == "timeout" else "tool-error"
 
 
-def make_work_tree(tree):
-    """Index TREE in a new repository, so tests that run git ls-files work in it (#280).
+def make_work_tree(tree, names):
+    """Index the listed NAMES copied to TREE in a new repository there (#280).
 
-    No commit, no hooks, no global or system config. Submodules are copied whole, and git
-    add -A indexes their files as plain files, not as a gitlink, unless the copied .git file
-    of one still resolves (it is relative to the checkout). Raises like subprocess.run.
+    Tests that run git ls-files then see the checkout's files, tracked ignored ones too.
+    No commit, no hooks, no global or system config. A submodule copied whole is indexed as
+    plain files, not as a gitlink, unless its copied .git file still resolves (it is
+    relative to the checkout). Raises like subprocess.run.
     """
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-    for step in (["init", "-q", "--template="], ["add", "-A"]):
+    copied = [name for name in names if name and os.path.lexists(Path(tree, name))]
+    listing = "\0".join(copied).encode("utf-8")
+    for step, stdin in (
+        (["init", "-q", "--template="], b""),
+        (["add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], listing),
+    ):
         subprocess.run(
-            ["git", "-C", str(tree), *step], env=env, capture_output=True, check=True
+            ["git", "-C", str(tree), "--literal-pathspecs", *step],
+            input=stdin,
+            env=env,
+            capture_output=True,
+            check=True,
         )
 
 

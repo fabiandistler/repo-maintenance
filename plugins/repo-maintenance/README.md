@@ -54,7 +54,7 @@ first; uncommitted changes or untracked files stop it.
   and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
 - for Python projects, `scripts/maintenance-mutation-python`, the mutation backend
   the scanner calls (cosmic-ray through `uvx`), with `scripts/maintenance_mutation_suite.py`
-  for test process supervision
+  for test process supervision and the copy's git work tree
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate (`azure-maintenance-gate.yml`) run
   `scripts/maintenance-instruction-unicode.py`, which the PR adds with them.
