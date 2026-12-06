@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Process-group supervision for the Python mutation backend."""
+"""Process-group supervision and the git work tree for the Python mutation backend."""
 
 import fcntl
 import os
@@ -67,6 +67,31 @@ def stop_timed_out_tool(tool, state_path):
                 os.killpg(int(suite_state), signal.SIGKILL)
     tool.wait()
     return "timeout" if suite_state == "timeout" else "tool-error"
+
+
+def make_work_tree(tree, names):
+    """Index the listed NAMES copied to TREE in a new repository there (#280).
+
+    Tests that run git ls-files then see the checkout's files, tracked ignored ones too.
+    No commit, no hooks, no global or system config. A submodule copied whole is indexed as
+    plain files, not as a gitlink, unless its copied .git file still resolves (it is
+    relative to the checkout). Raises like subprocess.run.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    copied = [name for name in names if name and os.path.lexists(Path(tree, name))]
+    listing = "\0".join(copied).encode("utf-8")
+    for step, stdin in (
+        (["init", "-q", "--template="], b""),
+        (["add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], listing),
+    ):
+        subprocess.run(
+            ["git", "-C", str(tree), "--literal-pathspecs", *step],
+            input=stdin,
+            env=env,
+            capture_output=True,
+            check=True,
+        )
 
 
 def main(argv):

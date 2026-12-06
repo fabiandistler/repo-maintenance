@@ -54,7 +54,7 @@ first; uncommitted changes or untracked files stop it.
   and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
 - for Python projects, `scripts/maintenance-mutation-python`, the mutation backend
   the scanner calls (cosmic-ray through `uvx`), with `scripts/maintenance_mutation_suite.py`
-  for test process supervision
+  for test process supervision and the copy's git work tree
 - the CI gates the repo is missing. Existing gates are left alone and listed in the PR.
   Both the GitHub and the Azure gate (`azure-maintenance-gate.yml`) run
   `scripts/maintenance-instruction-unicode.py`, which the PR adds with them.
@@ -228,7 +228,7 @@ plugins/repo-maintenance/
   assets/maintenance-mutation-r              R backend of mutation-survivors: muttest 0.3.0, else the CRAN tarball at a pinned SHA-256 in a temporary library; runs the driver (R projects)
   assets/maintenance-mutation-r.R            its driver: plan, narrowed run, full-suite confirmation, records
   assets/maintenance-mutation-python         Python backend of mutation-survivors: cosmic-ray 8.9.0 via uvx, annotation filter, crash/assertion kill split, full-suite recheck
-  assets/maintenance_mutation_suite.py       Process-group supervision for the Python mutation backend
+  assets/maintenance_mutation_suite.py       Process-group supervision and the git work tree for the Python mutation backend
   assets/maintenance-new-deps.py             new-dependency check (PyPI/CRAN), run by maintenance-new-deps
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates

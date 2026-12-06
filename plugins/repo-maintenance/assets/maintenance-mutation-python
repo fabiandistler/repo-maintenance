@@ -29,6 +29,7 @@ if RUNNER_INSTALLED:
     from maintenance_mutation_suite import (
         available_cpus,
         locked_runner_state,
+        make_work_tree,
         stop_timed_out_tool,
     )
 
@@ -274,21 +275,11 @@ def suite_env(hook_dir, crash_log):
 
 
 def copy_tracked_files(source, target):
-    """A copy of the files git knows or would add (submodules whole), without .git."""
+    """A copy of the files git knows or would add (submodules whole), in a new work tree."""
+    args = ("ls-files", "-z", "--cached", "--others", "--exclude-standard")
     try:
         listing = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(source),
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-            ],
-            capture_output=True,
-            check=True,
+            ["git", "-C", str(source), *args], capture_output=True, check=True
         )
     except FileNotFoundError:
         raise Stop(6, "git not on PATH") from None
@@ -304,6 +295,12 @@ def copy_tracked_files(source, target):
             else:
                 shutil.copy2(source / name, target / name, follow_symlinks=False)
     target.mkdir(exist_ok=True)
+    try:
+        make_work_tree(target, names)
+    except FileNotFoundError:
+        raise Stop(6, "git not on PATH") from None
+    except subprocess.CalledProcessError:
+        raise Stop(10, "git could not index the copy of the tree") from None
     return target
 
 
