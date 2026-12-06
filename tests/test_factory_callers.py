@@ -107,7 +107,9 @@ CALLERS = {
         {"workflow_run": ["completed"], "workflow_dispatch": None},
         {
             "contents": "read",
-            "actions": "read",
+            # write for the model-free next job, which dispatches rework.yml for a
+            # queued review (agents ADR-0031); the gate reads with it.
+            "actions": "write",
             "pull-requests": "write",
             "issues": "write",
             "id-token": "write",
