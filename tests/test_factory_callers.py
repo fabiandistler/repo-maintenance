@@ -1,6 +1,6 @@
-"""Guards the ten callers of the software factory's reusable workflows (#153, #162, #205).
+"""Guards the eleven callers of the software factory's reusable workflows (#153, #162, #205).
 
-Each caller runs a workflow of fabiandistler/agents in this repository, four of them with
+Each caller runs a workflow of fabiandistler/agents in this repository, five of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
 events that start a caller, the scopes it grants, the agents commit it pins and how it
 passes the secret. The inputs that tie the callers to this repository are checked in
@@ -157,6 +157,16 @@ CALLERS = {
         {"pull_request": ["closed"]},
         {"contents": "read", "issues": "write"},
         takes_secret=False,
+    ),
+    "review-retry.yml": Caller(
+        "factory-review-retry.yml",
+        "review-retry",
+        {"workflow_run": ["completed"], "schedule": None, "workflow_dispatch": None},
+        # actions: write dispatches pr-review.yml, pull-requests: write posts the
+        # retry marker (agents ADR-0029).
+        {"actions": "write", "pull-requests": "write"},
+        takes_secret=False,
+        dangerous_trigger="workflow_run",
     ),
 }
 

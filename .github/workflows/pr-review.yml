@@ -10,7 +10,7 @@
 #
 # A thin caller: the jobs, their credentials and the security model live in
 # fabiandistler/agents; the run never checks out or executes the PR head. The
-# pin is shared by the ten factory callers (header of triage-label.yml).
+# pin is shared by the eleven factory callers (header of triage-label.yml).
 # tests/test_factory_callers.py guards it.
 name: pr-review
 

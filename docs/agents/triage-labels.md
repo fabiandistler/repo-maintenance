@@ -26,10 +26,12 @@ Adding `ready-for-agent` to an open issue starts `.github/workflows/implementer.
 
 `.github/workflows/implementer-queue.yml` starts the waiting issues, lowest number first, each once no implementer run works and its blockers are closed as completed. It runs after an implementer run completes, when an issue closes, hourly, once when a push to `main` changes the queue file (its merge or a pin bump), and by hand (a dry run unless its `dry_run` box is cleared). The hourly run is a slow fallback: GitHub starts scheduled runs late or skips them. Re-adding the label to an issue that still carries it starts nothing; to take an issue out of the queue, remove `ready-for-agent`. Details: [Implementer queue](https://github.com/fabiandistler/agents/blob/main/docs/agents/implementer-queue.md#implementer-queue).
 
-## Retro, issue links and hand-applied follow-ups
+## Retro, issue links, hand-applied follow-ups and review retry
 
 `.github/workflows/retro.yml` runs daily and, once ten agent PRs (`agent/issue-<n>`) have merged since the last retro, looks at the one with the most non-pass review rounds. It opens at most one PR from `agent/retro-<n>` that changes only `instructions/`, `docs/agents/` or `AGENTS.md`; the PR goes through the normal review and your merge. The commit that added the file is its floor: PRs merged earlier are never counted. Repository variables `RETRO_EVERY` and `RETRO_MODEL` are optional. Details: [Retro](https://github.com/fabiandistler/agents/blob/main/docs/agents/retro.md).
 
 `.github/workflows/pr-issue-links.yml` fails a PR whose body names no issue with a closing keyword, does not say `Part of #n` and does not say `No issue: <reason>`. Dependabot and `maintenance/` PRs are skipped. It is not a required check here.
 
 `.github/workflows/hand-part-follow-up.yml` files one `ready-for-human` issue for each top-level `##` section ending in "to add by hand" of a merged implementer PR, because a run cannot write `.github/workflows/`, `.claude/` or `.pre-commit-config.yaml`.
+
+`.github/workflows/review-retry.yml` re-runs, once per head, a review that the usage limit left `review:unavailable`, after the limit's reset, by dispatching `pr-review.yml`. It runs after each `pr-review` run and hourly, and a reset due within 5h40m gets a waiter that sweeps then; a manual run is a dry run unless its `dry_run` box is cleared. It is model-free, but each retry is one more review run. Details: [ADR-0029](https://github.com/fabiandistler/agents/blob/main/docs/adr/0029-review-retry-after-usage-limit.md).
