@@ -1,10 +1,11 @@
 # Run records
 
 Each maintenance run leaves one file, `maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits
-no file that other runs edit too. MAINTENANCE.md holds only the catalog: rules, the job
-table with cooldowns, the open questions, and the backlog. Before #90, every run rewrote the
-status block, its job's `Last run` cell and the run history, so two open maintenance PRs
-always conflicted, and the second one needed a manual rebase.
+nothing else that runs share except *Backlog* (see *Runs* in MAINTENANCE.md). MAINTENANCE.md
+holds only the catalog: rules, the job table with cooldowns, the open questions, and the
+backlog. Before #90, every run rewrote the status block, its job's `Last run` cell and the
+run history, so two open maintenance PRs always conflicted, and the second one needed a
+manual rebase.
 
 ## Format
 

@@ -198,6 +198,8 @@ re-check issue. Findings that conclude "leave as is" or "no fix needed" get none
   check, change jobs included: title `Maintenance scan blocked: <tool or source>`, body the
   job, the checks it blocked and the error class. The duplicate check searches for the tool
   or host name, so the environment gap is fixed once instead of worked around every run.
+  One exception: a `mutation-survivors` backend the bootstrap did not copy, because the
+  repo lacks its language marker, gets no issue (job 9 in `references/jobs.md`).
 - If the search or the create fails, stop filing, keep the issues already created, and list
   the remaining findings under *Not filed* in the PR description. The run still counts.
 - Then update the PR description: one line per finding with its issue number

@@ -109,6 +109,7 @@ class Due(RunsRepo):
             "perf-quickwins",
             "semantic-duplication",
             "asset-drift",
+            "mutation-survivors",
         ):
             self.record("2026-11-07", job)
         self.record("2026-10-11", "deps-audit")  # 28 / 7 = 4.00
@@ -123,6 +124,7 @@ class Due(RunsRepo):
             "perf-quickwins",
             "semantic-duplication",
             "asset-drift",
+            "mutation-survivors",
         ):
             self.record("2026-11-07", job)
         for job in ("dead-exports", "doc-drift", "error-edges"):  # 14 / 14 each
@@ -143,6 +145,7 @@ class Due(RunsRepo):
             "perf-quickwins",
             "semantic-duplication",
             "asset-drift",
+            "mutation-survivors",
         ):
             self.record("2026-11-07", job)
         self.assertEqual(
@@ -190,7 +193,12 @@ class Retired(RunsRepo):
         self.record("2026-01-01", "dead-exports")
         for job in ("deps-audit", "doc-drift", "error-edges", "test-flakiness"):
             self.record("2026-11-07", job)
-        for job in ("perf-quickwins", "semantic-duplication", "asset-drift"):
+        for job in (
+            "perf-quickwins",
+            "semantic-duplication",
+            "asset-drift",
+            "mutation-survivors",
+        ):
             self.record("2026-11-07", job)
         self.retire("dead-exports")
         table = self.due()
@@ -442,6 +450,7 @@ class Ordering(RunsRepo):
             "perf-quickwins",
             "semantic-duplication",
             "asset-drift",
+            "mutation-survivors",
         ):
             self.record("2026-11-07", job)
         self.record("2026-10-25", "deps-audit")  # 14 / 7 = 2.00, first in catalog order
@@ -462,6 +471,7 @@ class Ordering(RunsRepo):
             "perf-quickwins",
             "semantic-duplication",
             "asset-drift",
+            "mutation-survivors",
         ):
             self.record("2026-11-07", job)
         self.record("2026-10-26", "doc-drift")  # due from 2026-11-09

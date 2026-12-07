@@ -113,8 +113,9 @@ Open question per job (details in the skill under `references/jobs.md`):
    compares each copy with `maintenance/assets.lock` and the installed plugin; only copies
    unchanged since their lock row are updated, adapted ones are reported with their diff.
 9. **mutation-survivors** - Is this survivor a real test gap or an equivalent mutant?
-   A pilot in this repo only (#236): the job is not yet in the shipped template or in
-   `references/jobs.md`, so its reference is the row in the table below.
+   The scanner mutates Backlog files, changed sources and the sources of changed tests, up
+   to 300 mutants a run, and lists only survivors of the full suite. Report, no PR: the run
+   writes no tests.
 
 ## Retired jobs
 
@@ -136,11 +137,12 @@ none of them. So the pre-stages cover only part of each job here:
   working, so the pin bumps in `.github/workflows/` it should do are not covered and the run
   reports them that way.
 - `test-flakiness` greps `test/` and `tests/` as in any repo.
-- `mutation-survivors` does not key off the package files: it takes the Bash and Python
-  sources changed since its last run. The only R source is `maintenance-mutation-r.R`, the
-  driver of the R backend, and `scripts/` links no R backend, so a run with it in scope
-  prints `[blocked] r: tool missing - ...`. That is no coverage by design: report it, do not
-  file it as an environment problem.
+- `mutation-survivors` does not key off the package files: it takes the `mutation-survivors`
+  Backlog files, the sources changed since its last run (30 days on the first run) and the
+  sources of changed tests. The only R source is `maintenance-mutation-r.R`, the driver of
+  the R backend, and `scripts/` links no R backend, so a run with it in scope prints
+  `[blocked] r: tool missing - ...`. That is no coverage by design: report it, do not file it
+  as an environment problem.
 
 A run must treat exit 3 and `[skipped]` as "no tooling coverage", not as "nothing found", and
 say so in the report instead of inventing findings by hand.
@@ -156,7 +158,7 @@ The catalog-relevant analogues in this repository are:
 | `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`, `tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py` and `tests/test_docs_*.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
-| `mutation-survivors` | pilot (#236), and this row is the job reference until `references/jobs.md` has one. Run `scripts/maintenance-scan.sh mutation-survivors`; Bash sources run against `test/*.bats` (bashtion), Python sources against the unittests under `tests/` (cosmic-ray via `scripts/maintenance-mutation-python`). Most of those tests run the assets as subprocesses, so expect `[mutation] not mapped` lines. Judge only the `[finding]` lines: each is a test gap or an equivalent mutant (see `GLOSSARY.md`); list equivalent mutants in the report with the reason. Group the test gaps by test theme, one finding per theme, for step 5b; the run writes no tests. A `[skipped]`, `[blocked]` or `[not checked]` language is no coverage, not zero survivors. A `[mutation] deferred (baseline suite red): <path>` line is a source whose own Bats suite is red, in the tree or in bashtion's sandbox: report it as no coverage for that file, not as a budget deferral. After the run, `## Backlog` holds exactly one `- mutation-survivors: <path>` bullet per `[mutation] deferred: <path>` line, and no other `mutation-survivors` bullet |
+| `mutation-survivors` | Bash sources against `test/*.bats` (bashtion through `scripts/maintenance-mutation-bash`), Python sources against the unittests under `tests/` (cosmic-ray through `scripts/maintenance-mutation-python`), R not at all (see the pre-stage note above). Most of those tests run the assets as subprocesses, so expect `[mutation] not mapped` lines |
 | `asset-drift` | the one scanner job whose scanner is `maintenance-assets.py check`, not `maintenance-scan.sh`. Report only: run the in-tree scanner `python3 plugins/repo-maintenance/assets/maintenance-assets.py check --ci github`. This repo has no `maintenance/assets.lock` and gets none (its scanner is a symlink, skipped; its gate is adapted, so `unknown`), so there is nothing to `update`. What remains is this catalog against `assets/MAINTENANCE.template.md`: a `missing-job` is appended in a PR, a `changed-job` or `changed-question` is reported |
 
 ## Backlog
@@ -192,8 +194,10 @@ The catalog-relevant analogues in this repository are:
 ## Runs
 
 Every run adds one record, `maintenance/runs/<YYYY-MM-DD>-<job>.md` (date, job, output,
-baseline, PR branch, report), and edits nothing else that runs share, so open maintenance
-PRs never conflict. Last run, score and the next due job are derived from these records by
+baseline, PR branch, report), and edits nothing else that runs share except *Backlog*: work
+the diff budget left (rule 5), and the bullets `mutation-survivors` rewrites on every run. So
+open maintenance PRs can conflict only in *Backlog*. Last run, score and the next due job are
+derived from these records by
 `python3 plugins/repo-maintenance/assets/maintenance-runs.py due`; this file holds only the
 catalog. Only merged runs count: a record reaches `main` with its PR. The records up to
 2026-11-06 were migrated from the former run history (#90); their `baseline` is `-`.

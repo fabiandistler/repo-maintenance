@@ -66,6 +66,7 @@ and the triage half of `deps-audit`.
 | 6 | `perf-quickwins` | no | Report | 30d |
 | 7 | `semantic-duplication` | no | Report | 30d |
 | 8 | `asset-drift` | yes | PR or report | 30d |
+| 9 | `mutation-survivors` | yes | Report | 30d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -86,6 +87,10 @@ Open question per job (details in the skill under `references/jobs.md`):
 8. **asset-drift** - Is the adapted copy a change to keep, or drift to resolve? The scanner
    compares each copy with `maintenance/assets.lock` and the installed plugin; only copies
    unchanged since their lock row are updated, adapted ones are reported with their diff.
+9. **mutation-survivors** - Is this survivor a real test gap or an equivalent mutant?
+   The scanner mutates Backlog files, changed sources and the sources of changed tests, up
+   to 300 mutants a run, and lists only survivors of the full suite. Report, no PR: the run
+   writes no tests.
 
 ## Backlog
 
@@ -94,10 +99,11 @@ Open question per job (details in the skill under `references/jobs.md`):
 ## Runs
 
 Every run adds one record, `maintenance/runs/<YYYY-MM-DD>-<job>.md` (date, job, output,
-baseline, PR branch, report), and edits nothing else that runs share, so open maintenance
-PRs never conflict. Last run, score and the next due job are derived from these records by
-`maintenance-runs.py due`; this file holds only the catalog. Only merged runs count: a
-record reaches the default branch with its PR.
+baseline, PR branch, report), and edits nothing else that runs share except *Backlog*: work
+the diff budget left (rule 5), and the bullets `mutation-survivors` rewrites on every run. So
+open maintenance PRs can conflict only in *Backlog*. Last run, score and the next due job are
+derived from these records by `maintenance-runs.py due`; this file holds only the catalog.
+Only merged runs count: a record reaches the default branch with its PR.
 
 ## Sunset condition
 

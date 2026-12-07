@@ -1,6 +1,6 @@
 # Job details
 
-Eight jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+Nine jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
 For every job: a finding without evidence is not reported.
 
 ---
@@ -233,6 +233,11 @@ catalog not yet migrated to run records still has) and its open question; existi
 local edits stay byte-identical. List the
 re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
 
+The mutation scanner `scripts/maintenance-scan-mutation.sh` and its backends
+`scripts/maintenance-mutation-<lang>` are one contract (job 9): `update` a backend only
+together with the scanner, or when the scanner already matches the plugin. While the scanner
+is `adapted` or `unknown`, report the backends with it instead.
+
 **Report** everything else in `maintenance/reports/<date>-asset-drift.md`: per `adapted` or
 `unknown` copy the `diff -u` of the copy against `${CLAUDE_PLUGIN_ROOT}/<source>`, and a
 recommendation - keep the adaptation (then say what the plugin should learn from it), or
@@ -269,3 +274,53 @@ overwrites the copy, not even for these hunks.
 **Known limit (v1):** the lock knows only the hash of the copy it wrote, not the plugin's
 history. A copy from before the lock therefore reads as `unknown` unless it equals the
 current plugin (pins aside), and ends in the report, never in an overwrite.
+
+---
+
+## 9 - mutation-survivors  (scanner: yes, output: report, cooldown 30d)
+
+**Open question:** Is this survivor a real test gap or an equivalent mutant?
+
+A survivor is a mutant the full test suite does not detect. It shows a test gap, a behavior
+no test pins, unless it is an equivalent mutant, which no test could tell from the original.
+A mutation score cannot tell the two apart, so this is a job and not a gate.
+
+`scripts/maintenance-scan.sh mutation-survivors` takes no flags. Its scope, in this order:
+the `- mutation-survivors: <path>` bullets under *Backlog*, the R, Python and Bash sources
+changed since the job's newest run record (30 days on the first run; most commits first),
+and the sources of changed tests. A test maps to each source whose file stem is a prefix of
+the test's stem without `test_` or `test-`; a test with none prints `[mutation] not mapped`.
+One backend per language, `scripts/maintenance-mutation-<lang>`, checks the unmutated suite,
+mutates temporary copies within what is left of 300 mutants and prints a count line. Only
+survivors of the full suite become `[finding]` lines, with the change and, where the tool
+gives one, a reproduction.
+
+- `[finding]` - judge each: test gap or equivalent mutant. List the equivalent mutants in
+  the report with the reason. Group the test gaps by test theme, one finding per theme;
+  SKILL.md step 6 files each. The run writes no tests.
+- `[skipped]`, `[blocked]` or `[not checked]` for a language - no coverage, not zero
+  survivors.
+- `[blocked] <lang>: tool missing - maintenance-mutation-<lang> next to the scanner` - the
+  bootstrap copies a backend only with its marker (Bash: Bats tests; R: `DESCRIPTION`;
+  Python: `pyproject.toml` or `requirements.txt`). Without it, this is no coverage by
+  design: report it, file no issue for it. With it, `asset-drift` lists the backend as
+  `absent`.
+- `[mutation] deferred (baseline suite red): <path>` - a source whose own tests are red, in
+  the tree or in the backend's sandbox: report it as no coverage for that file, not as a
+  budget deferral.
+
+**Backlog:** after the run, `## Backlog` holds exactly one `- mutation-survivors: <path>`
+bullet per `[mutation] deferred: <path>` line, and no other `mutation-survivors` bullet, so
+a deferred file comes back even if it never changes again. This rewrite is an edit to a
+section all runs share: an open PR of another job that adds to *Backlog* can conflict with it.
+
+**Scanner and backends are one contract**, the records and exit codes at the top of
+`scripts/maintenance-scan-mutation.sh`: update them together (job 8). A scanner copy older
+than its backend reads a record it does not know as malformed. An adapted scanner next to an
+updated Bash backend, for one, reports the backend's `deferred-red` record as
+`[not checked] bash: backend output malformed`. A `scripts/maintenance-scan.sh` copied
+before this job existed exits 2 with `Unknown job: mutation-survivors`: report the job as
+not run; `asset-drift` updates or reports that copy.
+
+**No PR** - a test that kills a survivor is a new test, not maintenance. If no language of
+the repo has a backend, every run is no coverage: retire the job with the cooldown `off`.
