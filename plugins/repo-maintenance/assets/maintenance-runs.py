@@ -2,11 +2,10 @@
 """maintenance-runs - which job is due, from one record file per run (#90).
 
 Every maintenance run writes one record, maintenance/runs/<YYYY-MM-DD>-<job>.md, and edits
-nothing else that runs share except the Backlog in MAINTENANCE.md, so open maintenance PRs
-can conflict only there. What the catalog used to carry per run is derived here: each job's
-last run is its newest record, its score is (today - last run) / cooldown with the cooldown
-from the job table in MAINTENANCE.md, and the next job is the highest score >= 1, ties to
-catalog order, a job never run first.
+nothing else that runs share except Backlog (see Runs in MAINTENANCE.md). What the catalog
+used to carry per run is derived here: each job's last run is its newest record, its score
+is (today - last run) / cooldown with the cooldown from the job table in MAINTENANCE.md, and
+the next job is the highest score >= 1, ties to catalog order, a job never run first.
 A job whose cooldown is `off` is retired (#147): listed, never selected.
 
   due      step 1 and 7 of the run: last run, due date and score per job, then the next job
