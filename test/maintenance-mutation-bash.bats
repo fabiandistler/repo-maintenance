@@ -130,12 +130,37 @@ backend_pinned_to() {
   grep -q -e '--test test/foo-extra.bats,test/foo.bats,test/test_foo.bats,tests/unit/test-foo.bats --bats ' "$STUB_LOG"
 }
 
-@test "a red baseline suite exits 10 with the source as reason and runs no mutant" {
+@test "red baseline suites for every source with tests exit 10 with the first as reason and run no mutant" {
+  touch src/bar.sh test/bar.bats src/untested.sh
+  mutants_for src/bar.sh 3
+  mutants_for src/untested.sh 2
   stub bats 1
-  run --separate-stderr backend 300 src/foo.sh
+  run --separate-stderr backend 300 src/foo.sh src/untested.sh src/bar.sh
   assert_failure 10
   assert_equal "${lines[0]}" "baseline suite red: src/foo.sh"
   refute grep -q -- '--format json' "$STUB_LOG"
+}
+
+@test "a source whose tests are red is deferred with the reason on stderr; the others run in the budget it leaves (#289)" {
+  touch src/red.sh test/red.bats
+  mutants_for src/red.sh 8
+  mutants_for src/foo.sh 6
+  report_for src/foo.sh 6 0 0 0
+  cat >"${BATS_TEST_TMPDIR}/bin/bats" <<'EOF'
+#!/usr/bin/env bash
+echo "bats $*" >>"$STUB_LOG"
+[[ " $* " != *" test/red.bats "* ]] || { echo "not ok 1 prek not on PATH"; exit 1; }
+EOF
+  run --separate-stderr backend 10 src/red.sh src/foo.sh
+  assert_success
+  assert_line "count planned 6"
+  assert_line "count assertion 6"
+  assert_line "deferred src/red.sh"
+  refute_output --partial "baseline suite red"
+  assert_stderr --partial "baseline suite red: src/red.sh"
+  assert_stderr --partial "prek not on PATH"
+  grep -q '^bashtion --target src/foo.sh ' "$STUB_LOG"
+  refute grep -q '^bashtion --target src/red.sh ' "$STUB_LOG"
 }
 
 @test "no bats anywhere exits 10" {

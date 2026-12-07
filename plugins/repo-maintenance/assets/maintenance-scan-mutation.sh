@@ -16,7 +16,8 @@
 #   filtered REASON N       per reason; the N add up to `count filtered`
 #   finding FILE LINE MUTATOR CHANGE REPRODUCE
 #                           tab-separated, one survivor of the full suite; REPRODUCE may be empty
-#   deferred FILE           a FILE it could not fit into BUDGET (whole files only)
+#   deferred FILE           a FILE it could not fit into BUDGET (whole files only), or one
+#                           whose own tests are red where the backend runs them per file
 #
 # Exit 0 = ran. 6 = the tool is not installable ([blocked]); 10 = the baseline suite is red
 # or missing ([skipped]); 11 = a sanity check of its own failed, such as the canary
@@ -28,8 +29,8 @@
 # changed since the last run, the sources of the changed tests (`[mutation] not mapped:
 # <test>` for a test with none). The scanner only reads the Backlog. The run writes it: after
 # a run it keeps exactly the `[mutation] deferred: <file>` lines as bullets. These cover
-# files that did not fit in the budget and files with no usable backend result, so they
-# come back even if they never change again.
+# files that did not fit in the budget, files whose own tests were red and files with no
+# usable backend result, so they come back even if they never change again.
 MUTATION_BUDGET=300
 MUTATION_FIRST_RUN_DAYS=30
 MUTATION_PRIORITY=()
