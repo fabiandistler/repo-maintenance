@@ -94,6 +94,19 @@ python 100 tool.py"
   assert_line "[mutation] deferred: x.sh"
 }
 
+@test "a deferred-red file is deferred and printed as a red suite after the summary line; a plain deferral is not (#289)" {
+  commit "2 days ago" a.sh b.sh c.sh
+  backend bash 0 <<<"$(counts 10 0 5 3 0 0 2)
+deferred b.sh
+deferred-red c.sh"
+  run --separate-stderr scan
+  assert_success
+  assert_line "[mutation] deferred (baseline suite red): c.sh"
+  refute_line "[mutation] deferred (baseline suite red): b.sh"
+  assert_line "[mutation] deferred: b.sh"
+  assert_line "[mutation] deferred: c.sh"
+}
+
 @test "a red baseline is skipped, an install failure blocked (exit 6), and the other language still runs" {
   commit "2 days ago" R/a.R tool.py x.sh
   backend python 10 <<<"baseline suite red"
