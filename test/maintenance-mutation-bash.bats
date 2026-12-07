@@ -100,12 +100,12 @@ backend_pinned_to() {
   assert_line "$(printf 'finding\tsrc/foo.sh\t10\tTEST_BIN_OP\treplace -gt with -ge in [: -[ "$1" -gt 0 ] +[ "$1" -ge 0 ]\tmutant key key0 of bashtion 0.2.0; apply the change in a copy of the tree: bats test/foo.bats must fail')"
 }
 
-@test "bashtion gets the flags of the toolchain decision (#187), the mapped tests and ten times the baseline as timeout, rounded up" {
+@test "bashtion gets the flags of the toolchain decision (#187), .github in its sandboxes, the mapped tests and ten times the baseline as timeout, rounded up" {
   printf '#!/usr/bin/env bash\nsleep 0.5\n' >"${BATS_TEST_TMPDIR}/bin/bats"
   run --separate-stderr backend 300 src/foo.sh
   assert_success
   run grep -E '^bashtion --target' "$STUB_LOG"
-  assert_output --regexp '^bashtion --target src/foo\.sh --test test/foo\.bats --bats bats --no-coverage --no-cache --jobs [0-9]+ --timeout (5|6)s --format json -q$'
+  assert_output --regexp '^bashtion --target src/foo\.sh --test test/foo\.bats --bats bats --no-coverage --no-cache --workspace-include \.github --jobs [0-9]+ --timeout (5|6)s --format json -q$'
   printf 'unset EPOCHREALTIME\nEPOCHREALTIME=1.000000\n' >"$STUB_DIR/fixed-clock"
   BASH_ENV="$STUB_DIR/fixed-clock" run --separate-stderr backend 300 src/foo.sh
   assert_success

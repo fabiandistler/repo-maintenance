@@ -4,9 +4,11 @@
 # maintenance-scan-mutation.sh, which calls this from the repo root; the tests are
 # test/maintenance-mutation-bash.bats.
 #
-# bashtion works in temporary copies with --no-coverage --no-cache (#187). It runs from
-# PATH at the pinned version or downloads into a temporary directory. The maintainer
-# approves the SHA-256 below in a PR for each pin bump, independently of checksums.txt.
+# bashtion works in temporary copies with --no-coverage --no-cache (#187). The copies skip
+# hidden directories, so --workspace-include .github keeps the CI config that a test may
+# read, as it can in the tree the baseline runs in (#289). bashtion runs from PATH at the
+# pinned version or downloads into a temporary directory. The maintainer approves the
+# SHA-256 below in a PR for each pin bump, independently of checksums.txt.
 #
 # The tests of a FILE are the Bats files under test/ and tests/ whose name, minus test_ or
 # test-, starts with the stem of FILE (the mapping of #186). The baseline suite is those
@@ -212,7 +214,7 @@ baseline_timeout() {
 # $WORKDIR/report.json. Return 1 if bashtion left no report.
 run_bashtion() {
   "$BASHTION" --target "$1" --test "$2" --bats "$BATS" --no-coverage --no-cache \
-    --jobs "$3" --timeout "$4" --format json -q >"$WORKDIR/report.json" &&
+    --workspace-include .github --jobs "$3" --timeout "$4" --format json -q >"$WORKDIR/report.json" &&
     jq -e '.total_mutants' "$WORKDIR/report.json" >/dev/null
 }
 
