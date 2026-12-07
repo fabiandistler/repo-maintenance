@@ -94,6 +94,10 @@ class Copy(TempRepo):
             scanner.read_bytes(), (PLUGIN / "assets/maintenance-scan.sh").read_bytes()
         )
         self.assertEqual(scanner.stat().st_mode & 0o777, 0o755)
+        # Only scripts get the execute bit; a workflow or MAINTENANCE.md never does (#288).
+        for name in (GATE, "MAINTENANCE.md"):
+            with self.subTest(asset=name):
+                self.assertEqual((self.repo / name).stat().st_mode & 0o111, 0)
         self.assertIn(f"copied  {GATE}", out)
         # One lock row per copied asset, the catalog excluded, sorted by path.
         lock = (
