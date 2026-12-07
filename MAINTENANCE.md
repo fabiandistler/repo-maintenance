@@ -163,7 +163,6 @@ The catalog-relevant analogues in this repository are:
 
 ## Backlog
 
-- mutation-survivors: plugins/repo-maintenance/assets/maintenance-assets.py
 - mutation-survivors: plugins/repo-maintenance/assets/maintenance-runs.py
 - mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/runs.py
 - mutation-survivors: plugins/repo-maintenance/assets/maintenance_mutation_suite.py
