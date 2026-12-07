@@ -13,9 +13,10 @@
 # The tests of a FILE are the Bats files under test/ and tests/ whose name, minus test_ or
 # test-, starts with the stem of FILE (the mapping of #186). The baseline suite is those
 # tests; the repo's own suite is not run, as its host needs are not the mutation job's.
-# A FILE whose suite is red is deferred, with the reason on stderr, and takes no budget, so
-# one suite that needs a tool the host lacks costs only its own files (#289). Exit 10 only
-# when no FILE with tests has a green suite.
+# A FILE whose suite is red, in the tree or in bashtion's sandbox, gets `deferred-red` with
+# the reason on stderr and takes no budget, so one suite that needs a tool the host lacks,
+# or .git, costs only its own files (#289). Exit 10 only when no FILE with tests has a green
+# suite.
 # Bash has no crash split: bashtion counts every failing run as a kill, so all kills are
 # `assertion`. A FILE with no such test is filtered (`no-test`): its mutants could only
 # survive. Needs jq, bash >= 5 (EPOCHREALTIME), curl and tar for the install.
@@ -33,7 +34,7 @@ TIMEOUT_FACTOR=10 # per-mutant timeout = this many times the baseline suite (#18
 BASHTION="bashtion"
 
 main() {
-  local budget="${1:-}" file bats_files tests n planned=0 filtered=0 ran=() deferred=() jobs first_deferred_count first_red=""
+  local budget="${1:-}" file bats_files tests n planned=0 filtered=0 ran=() deferred=() red=() jobs first_deferred_count first_red="" mutated=0
   ((BASH_VERSINFO[0] >= 5)) || {
     echo "tool missing - bash >= 5"
     return 6
@@ -56,7 +57,7 @@ main() {
     return 11
   }
 
-  declare -A tests_of timeout_of
+  declare -A tests_of timeout_of mutants_of
   for file in "$@"; do
     if ! n="$(count_mutants "$file")" || [[ ! $n =~ ^[0-9]+$ ]]; then
       echo "bashtion listing failed or malformed: $file"
@@ -73,10 +74,11 @@ main() {
       filtered=$((filtered + n))
     elif baseline_timeout "$file" "$tests"; then
       tests_of[$file]="$tests"
+      mutants_of[$file]="$n"
       ran+=("$file")
     else
       first_red="${first_red:-$file}"
-      deferred+=("$file")
+      red+=("$file")
       continue
     fi
     planned=$((planned + n))
@@ -94,10 +96,20 @@ main() {
   local killed=0 timeouts=0 survived=0 tool_errors=0
   : >"$WORKDIR/findings"
   for file in "${ran[@]}"; do
-    run_bashtion "$file" "${tests_of[$file]}" "$jobs" "${timeout_of[$file]}" || {
+    if ! run_bashtion "$file" "${tests_of[$file]}" "$jobs" "${timeout_of[$file]}"; then
+      # The sandbox lacks what the tree has (.git, a default-excluded directory): only this
+      # FILE's suite is red there, so defer it as red and give back its mutants.
+      if grep -q 'baseline test suite failed before mutation testing' "$WORKDIR/bashtion.err"; then
+        echo "baseline suite red in bashtion's sandbox: $file (deferred)" >&2
+        first_red="${first_red:-$file}"
+        red+=("$file")
+        planned=$((planned - mutants_of[$file]))
+        continue
+      fi
       echo "bashtion run failed: $file"
       return 11
-    }
+    fi
+    mutated=$((mutated + 1))
     read -r k t s e <<<"$(jq -r '[.killed, .timeout, .survived, ((.errors // 0) | if type == "array" then length else . end)] | @tsv' "$WORKDIR/report.json")"
     killed=$((killed + k))
     timeouts=$((timeouts + t))
@@ -105,6 +117,10 @@ main() {
     tool_errors=$((tool_errors + e))
     write_findings "$file" "${tests_of[$file]}" >>"$WORKDIR/findings"
   done
+  if [ "$mutated" -eq 0 ] && [ -n "$first_red" ]; then
+    echo "baseline suite red: $first_red"
+    return 10
+  fi
 
   printf 'count %s %s\n' planned "$planned" filtered "$filtered" assertion "$killed" crash 0 \
     timeout "$timeouts" tool-error "$tool_errors" survived "$survived"
@@ -112,6 +128,9 @@ main() {
   cat "$WORKDIR/findings"
   for file in "${deferred[@]}"; do
     echo "deferred $file"
+  done
+  for file in "${red[@]}"; do
+    echo "deferred-red $file"
   done
 }
 
@@ -211,11 +230,15 @@ baseline_timeout() {
 }
 
 # run_bashtion FILE TESTS JOBS TIMEOUT - mutate FILE; the JSON report lands in
-# $WORKDIR/report.json. Return 1 if bashtion left no report.
+# $WORKDIR/report.json, its stderr is passed on and kept in $WORKDIR/bashtion.err. Return 1
+# if bashtion left no report.
 run_bashtion() {
+  local status=0
   "$BASHTION" --target "$1" --test "$2" --bats "$BATS" --no-coverage --no-cache \
-    --workspace-include .github --jobs "$3" --timeout "$4" --format json -q >"$WORKDIR/report.json" &&
-    jq -e '.total_mutants' "$WORKDIR/report.json" >/dev/null
+    --workspace-include .github --jobs "$3" --timeout "$4" --format json -q \
+    >"$WORKDIR/report.json" 2>"$WORKDIR/bashtion.err" || status=$?
+  cat "$WORKDIR/bashtion.err" >&2
+  [ "$status" -eq 0 ] && jq -e '.total_mutants' "$WORKDIR/report.json" >/dev/null
 }
 
 # write_findings FILE TESTS - one finding record per surviving mutant in the last report.

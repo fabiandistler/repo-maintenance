@@ -30,11 +30,16 @@ key="$STUB_DIR/${target//\//_}"
 case " $* " in
   *" --version "*) echo "bashtion version ${STUB_VERSION:-0.2.0}" ;;
   *" --list "*) echo "Target: $target (generated $(cat "$key.n") AST mutants)"; exit "${STUB_LIST_EXIT:-0}" ;;
-  *) [ -f "$key.json" ] && cat "$key.json" || { echo "error: mutation run failed" >&2; exit 1; } ;;
+  *)
+    [ ! -f "$key.red" ] || { echo "error: baseline test suite failed before mutation testing" >&2; exit 1; }
+    [ -f "$key.json" ] && cat "$key.json" || { echo "error: mutation run failed" >&2; exit 1; } ;;
 esac
 EOF
   chmod +x "${BATS_TEST_TMPDIR}/bin/bashtion"
 }
+
+# sandbox_red FILE - bashtion's own baseline of FILE fails in its sandbox.
+sandbox_red() { : >"${STUB_DIR}/${1//\//_}.red"; }
 
 # mutants_for FILE N - what `bashtion --list --target FILE` reports.
 mutants_for() { echo "$2" >"${STUB_DIR}/${1//\//_}.n"; }
@@ -141,7 +146,7 @@ backend_pinned_to() {
   refute grep -q -- '--format json' "$STUB_LOG"
 }
 
-@test "a source whose tests are red is deferred with the reason on stderr; the others run in the budget it leaves (#289)" {
+@test "a source whose tests are red is deferred as red with the reason on stderr; the others run in the budget it leaves (#289)" {
   touch src/red.sh test/red.bats
   mutants_for src/red.sh 8
   mutants_for src/foo.sh 6
@@ -155,12 +160,36 @@ EOF
   assert_success
   assert_line "count planned 6"
   assert_line "count assertion 6"
-  assert_line "deferred src/red.sh"
+  assert_line "deferred-red src/red.sh"
+  refute_line "deferred src/red.sh"
   refute_output --partial "baseline suite red"
   assert_stderr --partial "baseline suite red: src/red.sh"
   assert_stderr --partial "prek not on PATH"
   grep -q '^bashtion --target src/foo.sh ' "$STUB_LOG"
   refute grep -q '^bashtion --target src/red.sh ' "$STUB_LOG"
+}
+
+@test "a source whose suite is red only in bashtion's sandbox is deferred as red, its mutants given back; the others still run (#289)" {
+  touch src/sandboxed.sh test/sandboxed.bats
+  mutants_for src/sandboxed.sh 5
+  sandbox_red src/sandboxed.sh
+  mutants_for src/foo.sh 6
+  report_for src/foo.sh 6 0 0 0
+  run --separate-stderr backend 300 src/sandboxed.sh src/foo.sh
+  assert_success
+  assert_line "count planned 6"
+  assert_line "count assertion 6"
+  assert_line "deferred-red src/sandboxed.sh"
+  refute_output --partial "baseline suite red"
+  assert_stderr --partial "baseline test suite failed before mutation testing"
+  assert_stderr --partial "baseline suite red in bashtion's sandbox: src/sandboxed.sh (deferred)"
+}
+
+@test "a suite red in bashtion's sandbox for every source exits 10 with the first as reason" {
+  sandbox_red src/foo.sh
+  run --separate-stderr backend 300 src/foo.sh
+  assert_failure 10
+  assert_equal "${lines[0]}" "baseline suite red: src/foo.sh"
 }
 
 @test "no bats anywhere exits 10" {
@@ -283,6 +312,24 @@ EOF
   assert_line --regexp '^\[mutation\] bash: planned 10 \| assertion 7 \| crash 0 \| timeout 1 \| tool-error 0 \| survived 2 \| filtered 0 \| elapsed [0-9]+s$'
   assert_line "[finding] bash src/foo.sh:10 TEST_BIN_OP"
   assert_line --partial "mutant key key0"
+}
+
+@test "behind the scanner: a red suite is printed as such and deferred, apart from a budget deferral (#289)" {
+  SCANNER_DIR="${BATS_TEST_TMPDIR}/scanner"
+  mkdir -p "$SCANNER_DIR"
+  cp "$SCAN" "$(dirname "$SCAN")/maintenance-scan-mutation.sh" "$BACKEND" "$SCANNER_DIR"
+  mkdir -p test
+  printf '#!/usr/bin/env bash\n' >src/red.sh
+  printf '@test x { true; }\n' >test/red.bats
+  git add -A
+  git commit -qm red
+  mutants_for src/red.sh 3
+  sandbox_red src/red.sh
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run --separate-stderr "${SCANNER_DIR}/maintenance-scan.sh" mutation-survivors
+  assert_success
+  assert_line "[mutation] deferred (baseline suite red): src/red.sh"
+  assert_line "[mutation] deferred: src/red.sh"
+  refute_line "[mutation] deferred: src/foo.sh"
 }
 
 @test "an incomplete Bats file listing is not treated as a valid test suite" {

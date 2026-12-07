@@ -16,8 +16,9 @@
 #   filtered REASON N       per reason; the N add up to `count filtered`
 #   finding FILE LINE MUTATOR CHANGE REPRODUCE
 #                           tab-separated, one survivor of the full suite; REPRODUCE may be empty
-#   deferred FILE           a FILE it could not fit into BUDGET (whole files only), or one
-#                           whose own tests are red where the backend runs them per file
+#   deferred FILE           a FILE it could not fit into BUDGET (whole files only)
+#   deferred-red FILE       a FILE whose own tests are red, where the backend runs them per
+#                           file: deferred too, and printed as no coverage
 #
 # Exit 0 = ran. 6 = the tool is not installable ([blocked]); 10 = the baseline suite is red
 # or missing ([skipped]); 11 = a sanity check of its own failed, such as the canary
@@ -218,7 +219,7 @@ mutation_run_backend() {
 mutation_read_records() {
   local lang="$1" budget="$2" out="$3" elapsed="$4" line
   local count_planned="" count_filtered="" count_assertion="" count_crash="" count_timeout=""
-  local count_tool_error="" count_survived="" reason_sum=0 reasons_text="" findings=() deferred=()
+  local count_tool_error="" count_survived="" reason_sum=0 reasons_text="" findings=() deferred=() red=()
   while IFS= read -r line; do
     [ -z "$line" ] || mutation_parse_record "$line" || {
       not_checked "$lang" "backend output malformed"
@@ -246,6 +247,9 @@ mutation_read_records() {
   printf '[mutation] %s: planned %s | assertion %s | crash %s | timeout %s | tool-error %s | survived %s | filtered %s%s | elapsed %ss\n' \
     "$lang" "$count_planned" "$count_assertion" "$count_crash" "$count_timeout" "$count_tool_error" \
     "$count_survived" "$count_filtered" "${reasons_text:+ ($reasons_text)}" "$elapsed"
+  for line in "${red[@]+"${red[@]}"}"; do
+    echo "[mutation] deferred (baseline suite red): $line"
+  done
   MUTATION_PLANNED="$count_planned"
   MUTATION_FINDINGS+=("${findings[@]+"${findings[@]}"}")
   MUTATION_DEFERRED+=("${deferred[@]+"${deferred[@]}"}")
@@ -282,6 +286,10 @@ mutation_parse_record() {
       findings+=("$lang"$'\t'"$file"$'\t'"$row_line"$'\t'"$mutator"$'\t'"$change"$'\t'"$reproduce")
       ;;
     deferred) deferred+=("$rest") ;;
+    deferred-red)
+      deferred+=("$rest")
+      red+=("$rest")
+      ;;
     *) return 1 ;;
   esac
 }
