@@ -161,7 +161,33 @@ The catalog-relevant analogues in this repository are:
 
 ## Backlog
 
-*(empty)*
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-assets.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-runs.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/runs.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_mutation_suite.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/__init__.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-instruction-unicode.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-new-deps.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-python-eol.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-r-advisories.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/catalog.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/errors.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/lock.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/migrate.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/pins.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/safe_write.py
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance_assets/hook_fragments.py
+- mutation-survivors: scripts/maintenance-baseline.sh
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-scan.sh
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-scan-mutation.sh
+- mutation-survivors: plugins/repo-maintenance/skills/maintenance-run/references/setup-dependabot.sh
+- mutation-survivors: plugins/repo-maintenance/skills/prek-hooks/references/check-file-tokens.sh
+- mutation-survivors: plugins/repo-maintenance/skills/prek-hooks/references/setup-hooks.sh
+- mutation-survivors: scripts/hooks/check-file-tokens.sh
+- mutation-survivors: plugins/repo-maintenance/skills/maintenance-run/references/fix-artipacked.sh
+- mutation-survivors: plugins/repo-maintenance/skills/maintenance-run/references/sync-default-branch.sh
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-scan-update-automation.sh
+- mutation-survivors: plugins/repo-maintenance/assets/maintenance-mutation-r.R
 
 ## Runs
 
