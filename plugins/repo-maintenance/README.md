@@ -176,9 +176,8 @@ score = (today - last_run) / cooldown_days
 
 `last_run` is the date of the job's newest run record. Every run writes one,
 `maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits nothing else that runs share except
-the catalog's *Backlog*, so open maintenance PRs can conflict only there;
-`assets/maintenance-runs.py due` computes the scores
-(format and migration: `skills/maintenance-run/references/run-records.md`).
+*Backlog* (see *Runs* in MAINTENANCE.md); `assets/maintenance-runs.py due` computes the
+scores (format and migration: `skills/maintenance-run/references/run-records.md`).
 
 The highest score wins. A job that has never run scores infinity. Ties go to catalog
 order, and a score below 1 means not due. A job with an open `maintenance/` PR is skipped
