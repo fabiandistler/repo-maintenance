@@ -34,7 +34,9 @@ Coverage of this run:
 
 ## Findings
 
-20 of the 32 survivors are test gaps, grouped in five themes. 12 are equivalent mutants.
+Findings 1-5: 20 of the 32 Python survivors are test gaps, grouped in five themes; 12 are
+equivalent mutants. Finding 6, a defect in the Bash backend, is at the end, after the Bash
+backend run that showed it.
 Each survivor is reproducible with the `reproduce:` command the scanner prints
 (`cosmic-ray mutate-and-test plugins/repo-maintenance/assets/maintenance-assets.py
 <operator> <n> '... -m unittest discover -f -s tests'`).
@@ -128,4 +130,110 @@ bit 2 set and is the longest would make it observable.
 
 ## Bash backend, run outside the scanner
 
-BASH_SECTION
+Purpose: a data point for #239 box 3, because the scanner left the Bash backend no budget.
+In the same unattended session, the backend was called directly, as the scanner calls it, with
+the scanner's full budget and the 10 deferred Bash sources in scope order:
+`scripts/maintenance-mutation-bash 300 <the 10 files>`, exit 0, 20:48-21:10 UTC. It ran
+without a permission prompt or a blocked tool call.
+
+```text
+count planned 293
+count filtered 0
+count assertion 236
+count crash 0
+count timeout 3
+count tool-error 0
+count survived 54
+```
+
+- planned 293 = 236 killed + 3 timeouts + 54 survived + 0 errors. K > 0.
+- Mutated: `scripts/maintenance-baseline.sh` (2 survivors),
+  `plugins/repo-maintenance/assets/maintenance-scan.sh` (7),
+  `plugins/repo-maintenance/assets/maintenance-scan-mutation.sh` (45) and
+  `plugins/repo-maintenance/skills/maintenance-run/references/fix-artipacked.sh` (0).
+- Deferred for the budget: the other 6. No `deferred-red` record: no mapped suite was red, in
+  the tree or in bashtion's sandbox, so `prek` missing from PATH did not matter this time.
+- bashtion 0.2.0, `--jobs $(nproc)`, per-mutant timeout 10x the baseline.
+
+These 54 survivors are **not judged and not filed** in this run: the job's 300-mutant budget
+went to Python, and this run was outside the scanner. The three files stay in `## Backlog`,
+so the next scanner run judges them. Their mutant keys, for reproduction (bashtion 0.2.0;
+apply the mutant in a copy of the tree, then the file's mapped Bats files must fail):
+
+```text
+scripts/maintenance-baseline.sh:89 PARAM_REPL 0fde768f08c8aa05
+scripts/maintenance-baseline.sh:91 PARAM_DEFAULT 836ad47ffb98599e
+plugins/repo-maintenance/assets/maintenance-scan.sh:126 LOOP_CTRL 9e81ca629397ce04
+plugins/repo-maintenance/assets/maintenance-scan.sh:148 RETURN_CODE b68f34cd694474ec
+plugins/repo-maintenance/assets/maintenance-scan.sh:412 CASE_CTRL 01288aa4c5572207
+plugins/repo-maintenance/assets/maintenance-scan.sh:250 LOGICAL_OP fc1a56ff03e0f2ce
+plugins/repo-maintenance/assets/maintenance-scan.sh:250 BOOL_CMD af77cae0d40228ef
+plugins/repo-maintenance/assets/maintenance-scan.sh:260 LOGICAL_OP 6f364564e376083c
+plugins/repo-maintenance/assets/maintenance-scan.sh:260 BOOL_CMD 478ba81969e209c4
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:51 RETURN_CODE 932b873b080dd044
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:84 PARAM_DEFAULT 7537b0ab56e36b10
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:92 LOGICAL_OP 0537e9bc7d8bbd77
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:110 LOGICAL_OP 9a606578a3844720
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:110 LOOP_CTRL 04dcc1460ad17122
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:118 PARAM_DEFAULT 796125e85d0eb47d
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:124 PARAM_DEFAULT d28bdb214808a6e4
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:125 RETURN_CODE 76c7c3b94af25ef0
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:136 RETURN_CODE 7480bcf20e87e1cc
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:140 CASE_CTRL 00d36fbc4cbda84a
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:168 TEST_BIN_OP 9d81cc3027d59136
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:168 RETURN_CODE 94db85b8bbb151ff
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:174 PARAM_DEFAULT 71fbd78d2c43e375
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:175 PARAM_DEFAULT 40e440f3e5827a3d
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:177 PARAM_DEFAULT e630fdc06d2b9df4
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:178 PARAM_DEFAULT ab270a8f274cffc3
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:179 PARAM_DEFAULT ac688bb9d0db1a76
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:189 PARAM_DEFAULT 848f7bbda4df4576
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:204 PARAM_DEFAULT 9037761b2a188faa
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:210 CASE_CTRL 4d7a732176f93500
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:211 CASE_CTRL 56708b9ec8e448d7
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:212 CASE_CTRL c30c169a8e1c2edb
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:207 ARITH_BIN_OP 61d90747382d4a86
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:233 RETURN_CODE efb77a6588809680
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:237 RETURN_CODE 725f619820e36b66
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:240 ARITH_BIN_OP 0c8e0877d285ee52
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:242 RETURN_CODE 681aba4deac72ec0
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:244 ARITH_BIN_OP 368b01720d03a39c
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:246 RETURN_CODE c4c1a58cf20e5179
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:251 PARAM_DEFAULT c9994c18eba50bc2
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:255 PARAM_DEFAULT 51284a1bdecc48fd
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:256 PARAM_DEFAULT 5fc6b97c330f0b2c
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:266 PARAM_DEFAULT adaf32b9a91c6bde
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:288 CASE_CTRL 8daad0f23e981a03
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:269 PARAM_DEFAULT ca1a530aecd836e3
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:270 PARAM_DEFAULT 927655a934997933
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:271 RETURN_CODE 7b2ec328d3385797
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:272 RETURN_CODE 98d7d6c719f7b9b0
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:273 PARAM_REPL c4bdf5e8d3b5a2f5
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:274 RETURN_CODE 5fa9684b0da0417f
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:278 PARAM_DEFAULT 48541772fe596a80
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:279 PARAM_DEFAULT a6ae3c7059eace56
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:280 RETURN_CODE 86907be65ad13502
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:286 RETURN_CODE a5c33636acf12d43
+plugins/repo-maintenance/assets/maintenance-scan-mutation.sh:306 PARAM_DEFAULT bad3fe120c5e30e6
+```
+
+### 6. The Bash backend's `wait "$!"` never waits for `tee`
+
+- Where: `plugins/repo-maintenance/assets/maintenance-mutation-bash:240`-`:243`
+  (`run_bashtion`, added in #291).
+- Evidence: each of the 4 bashtion runs printed
+  ``scripts/maintenance-mutation-bash: line 243: wait: `': not a pid or valid job spec``.
+  bashtion is an external command, so bash sets up `2> >(tee ...)` in the forked child, and
+  `$!` in the backend stays empty. Reproduced in isolation on bash 5.2.21:
+  `f(){ /bin/false 2> >(cat >&2) || s=$?; echo "[$!]"; wait "$!"; }; f` prints `[]` and the
+  same `wait` error; with the builtin `false` instead, `$!` is set.
+- Impact: the comment says the `wait` makes sure `tee` has written `bashtion.err` before
+  `grep 'baseline test suite failed before mutation testing'` reads it. It does not wait, so
+  a source whose suite is red only in the sandbox can race into `bashtion run failed` (exit
+  11, Bash `[not checked]`) instead of `deferred-red`. In this run no bashtion call failed, so
+  the grep never ran and the outcome was not affected. The stray stderr line is noise in
+  every run.
+- Proposal: capture bashtion's stderr into the file first and stream it afterwards (or
+  start `tee` as a coprocess or explicit background job whose PID is kept), so the read after
+  bashtion exits sees the whole file. Add a Bats test where the sandbox baseline is red and
+  the backend must print `deferred-red`.
