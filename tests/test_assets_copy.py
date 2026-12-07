@@ -69,6 +69,61 @@ class AssetList(unittest.TestCase):
         )
 
 
+# The full target set `copy` writes, by CI system and by Python markers at the repo root
+# (#290). Written out, not derived from the asset list, so a changed `applies` shows here.
+BASE = {"MAINTENANCE.md", "maintenance/assets.lock", SCANNER, *SCANNER_SIBLINGS}
+PYTHON_BACKEND = {
+    "scripts/maintenance-mutation-python",
+    "scripts/maintenance_mutation_suite.py",
+}
+NEW_DEPS = {
+    "scripts/maintenance-new-deps.py",
+    ".github/workflows/maintenance-new-deps.yml",
+}
+PYTHON_EOL = {
+    "scripts/maintenance-python-eol.py",
+    ".github/workflows/maintenance-python-eol.yml",
+}
+DEPS_AUDIT = {".github/workflows/maintenance-deps-audit.yml"}
+UNICODE = {"scripts/maintenance-instruction-unicode.py"}
+CI_ONLY = {
+    "github": UNICODE | {GATE},
+    "azure": UNICODE | {"azure-maintenance-gate.yml"},
+    "none": set(),
+}
+# markers -> (copied under every CI system, copied only under --ci github)
+BY_MARKERS = {
+    (): (set(), set()),
+    ("pyproject.toml",): (PYTHON_BACKEND, NEW_DEPS | PYTHON_EOL),
+    ("pyproject.toml", ".python-version"): (PYTHON_BACKEND, NEW_DEPS | PYTHON_EOL),
+    ("uv.lock",): (set(), DEPS_AUDIT),
+}
+
+
+class CopySelection(unittest.TestCase):
+    def test_copied_set_by_ci_system_and_python_markers(self):
+        self.assertEqual(set(CI_ONLY), set(asset_list.CI_SYSTEMS))
+        for ci in asset_list.CI_SYSTEMS:
+            for markers, (anywhere, github_only) in BY_MARKERS.items():
+                with self.subTest(ci=ci, markers=markers):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        repo = Path(tmp)
+                        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                        for marker in markers:
+                            (repo / marker).write_text("", encoding="utf-8")
+                        proc = run_script(repo, "copy", "--ci", ci, "--plugin-sha", SHA)
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
+                        copied = {
+                            p.relative_to(repo).as_posix()
+                            for p in repo.rglob("*")
+                            if p.is_file() and ".git" not in p.relative_to(repo).parts
+                        }
+                    expected = BASE | CI_ONLY[ci] | anywhere | set(markers)
+                    if ci == "github":
+                        expected |= github_only
+                    self.assertEqual(copied, expected)
+
+
 class Copy(TempRepo):
     def test_github_python_repo(self):
         self.touch("pyproject.toml")
