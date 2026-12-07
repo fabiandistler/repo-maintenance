@@ -32,7 +32,10 @@ Requirements:
   `renv::vulns()` (projects with `renv.lock`); `curl` and CRAN access to install a missing
   muttest 0.3.0 for `mutation-survivors`; optionally `lintr`.
 - Python projects: `uv` / `uvx` for `uv audit` (uv 0.11.22+, the first release with SARIF output), `pip-audit` (projects without
-  `uv.lock`), `ruff` and `bandit`; `python3` for the `__all__` check of `dead-exports`.
+  `uv.lock`), `ruff` and `bandit`; `python3` for the `__all__` check of `dead-exports`;
+  `uvx` also runs cosmic-ray 8.9.0 for `mutation-survivors`.
+- Repos with Bats tests: bash 5+ and `jq` for `mutation-survivors`, plus `curl`, `tar` and
+  GitHub access to download bashtion 0.2.0 when it is not on `PATH`.
 - Git hooks: `prek` (`uv tool install prek`) for the `prek-hooks` setup script.
 
 A missing tool does not stop a run; it turns the checks that need it into
@@ -172,8 +175,9 @@ score = (today - last_run) / cooldown_days
 ```
 
 `last_run` is the date of the job's newest run record. Every run writes one,
-`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits no file other runs edit, so open
-maintenance PRs never conflict; `assets/maintenance-runs.py due` computes the scores
+`maintenance/runs/<YYYY-MM-DD>-<job>.md`, and edits nothing else that runs share except
+the catalog's *Backlog*, so open maintenance PRs can conflict only there;
+`assets/maintenance-runs.py due` computes the scores
 (format and migration: `skills/maintenance-run/references/run-records.md`).
 
 The highest score wins. A job that has never run scores infinity. Ties go to catalog
@@ -200,6 +204,7 @@ unmerged leaves its job due.
 | `perf-quickwins` | Measurably slow, or just ugly? |
 | `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
 | `asset-drift` | Is the adapted copy a change to keep, or drift to resolve? |
+| `mutation-survivors` | Is this survivor a real test gap or an equivalent mutant? |
 
 The template is the source of truth for cooldowns and output type (PR or report), except
 that a repo can retire a job by setting its cooldown to `off`: never due, and not proposed

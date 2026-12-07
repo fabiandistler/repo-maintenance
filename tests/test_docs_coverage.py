@@ -1,7 +1,8 @@
 """The plugin README's reference lists cover what the plugin ships, both ways (#255).
 
 The README "Job catalog" table must name the template's jobs, and references/jobs.md must
-have one heading per job, in catalog order. The "Plugin layout" block must name only paths
+have one heading per job, in catalog order, with the scanner, output and cooldown of its
+template row. The "Plugin layout" block must name only paths
 that exist, cover every tracked plugin file, and, for a references/ directory, name each
 file in it. The scanner's job list in the layout must match the scanner's usage line.
 The quick start's first-run list must name each asset the bootstrap copies, and name no
@@ -17,7 +18,7 @@ import re
 import subprocess
 import unittest
 
-from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list
+from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list, catalog
 
 README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
@@ -97,13 +98,23 @@ class JobCatalog(unittest.TestCase):
         self.assertEqual(readme, self.template)
 
     def test_jobs_md_has_one_heading_per_template_job(self):
-        headings = re.findall(
-            r"^## (\d+) - ([a-z-]+) ", JOBS.read_text(encoding="utf-8"), re.MULTILINE
-        )
-        self.assertEqual(
-            headings,
-            [(str(n), job) for n, job in enumerate(self.template, start=1)],
-        )
+        # Number and name in catalog order, then scanner, output (in any case) and
+        # cooldown as the template's row states them.
+        headings = [
+            (number, job, scanner, output.lower(), cooldown)
+            for number, job, scanner, output, cooldown in re.findall(
+                r"^## (\d+) - ([a-z-]+)  "
+                r"\(scanner: (\w+), output: ([\w ]+), cooldown (\w+)\)$",
+                JOBS.read_text(encoding="utf-8"),
+                re.MULTILINE,
+            )
+        ]
+        rows = catalog.template_catalog().rows
+        expected = []
+        for n, job in enumerate(self.template, start=1):
+            scanner, output, cooldown = rows[job].fields
+            expected.append((str(n), job, scanner, output.lower(), cooldown))
+        self.assertEqual(headings, expected)
 
 
 class BootstrapList(unittest.TestCase):
