@@ -21,6 +21,8 @@
 # `assertion`. A FILE with no such test is filtered (`no-test`): its mutants could only
 # survive. Needs jq, bash >= 5 (EPOCHREALTIME), curl and tar for the install.
 
+# On each bump, check that bashtion still prints "baseline test suite failed before mutation
+# testing" for a red sandbox suite: main greps for it, and without it a red FILE is exit 11.
 # shellcheck disable=SC2034 # the SHA-256 pins are read by indirect expansion in ensure_bashtion
 BASHTION_VERSION="0.2.0"
 BASHTION_URL="https://github.com/noissefnoc/bashtion/releases/download/v${BASHTION_VERSION}"
@@ -98,7 +100,8 @@ main() {
   for file in "${ran[@]}"; do
     if ! run_bashtion "$file" "${tests_of[$file]}" "$jobs" "${timeout_of[$file]}"; then
       # The sandbox lacks what the tree has (.git, a default-excluded directory): only this
-      # FILE's suite is red there, so defer it as red and give back its mutants.
+      # FILE's suite is red there, so defer it as red and take its mutants out of `planned`.
+      # Files already deferred for the budget stay deferred: no other FILE gets them.
       if grep -q 'baseline test suite failed before mutation testing' "$WORKDIR/bashtion.err"; then
         echo "baseline suite red in bashtion's sandbox: $file (deferred)" >&2
         first_red="${first_red:-$file}"
@@ -230,14 +233,14 @@ baseline_timeout() {
 }
 
 # run_bashtion FILE TESTS JOBS TIMEOUT - mutate FILE; the JSON report lands in
-# $WORKDIR/report.json, its stderr is passed on and kept in $WORKDIR/bashtion.err. Return 1
-# if bashtion left no report.
+# $WORKDIR/report.json, its stderr streams through as it comes and is kept in
+# $WORKDIR/bashtion.err. Return 1 if bashtion left no report.
 run_bashtion() {
   local status=0
   "$BASHTION" --target "$1" --test "$2" --bats "$BATS" --no-coverage --no-cache \
     --workspace-include .github --jobs "$3" --timeout "$4" --format json -q \
-    >"$WORKDIR/report.json" 2>"$WORKDIR/bashtion.err" || status=$?
-  cat "$WORKDIR/bashtion.err" >&2
+    >"$WORKDIR/report.json" 2> >(tee "$WORKDIR/bashtion.err" >&2) || status=$?
+  wait "$!" # tee has written all of bashtion.err before main greps it
   [ "$status" -eq 0 ] && jq -e '.total_mutants' "$WORKDIR/report.json" >/dev/null
 }
 

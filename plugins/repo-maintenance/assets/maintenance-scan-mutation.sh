@@ -21,8 +21,9 @@
 #                           file: deferred too, and printed as no coverage
 #
 # Exit 0 = ran. 6 = the tool is not installable ([blocked]); 10 = the baseline suite is red
-# or missing ([skipped]); 11 = a sanity check of its own failed, such as the canary
-# ([not checked]). For 6, 10 and 11 the first stdout line is the reason. Any other status is
+# or missing ([skipped]), for a backend that runs it per file: for every FILE with tests (a
+# red FILE among green ones is `deferred-red`); 11 = a sanity check of its own failed, such
+# as the canary ([not checked]). For 6, 10 and 11 the first stdout line is the reason. Any other status is
 # [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
 #
 # Scope, in this order: the `- mutation-survivors: <path>` bullets under `## Backlog` in
