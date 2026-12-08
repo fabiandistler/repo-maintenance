@@ -23,6 +23,7 @@ Then pick a mode. Each has its own quick start, with its requirements, in the pl
 | Mode | You run | You get | Quick start |
 |---|---|---|---|
 | Maintenance runs | `/maintenance-run` | a setup PR on the first run, then one due job per run as a small PR | [Maintenance runs](plugins/repo-maintenance/README.md#maintenance-runs) |
+| Ad-hoc jobs | `/ad-hoc-job <job>` | one catalog job's findings in the chat, now, in any repo; nothing written | [Ad-hoc jobs](plugins/repo-maintenance/README.md#ad-hoc-jobs) |
 | Git hooks only | `/prek-hooks` | a pinned `.pre-commit-config.yaml` with gitleaks and the repo's formatters and linters | [Git hooks only](plugins/repo-maintenance/README.md#git-hooks-only) |
 
 The job catalog, how a job is chosen, and the CI gates are in the

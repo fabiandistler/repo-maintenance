@@ -41,6 +41,10 @@ _Avoid_: deleted job, disabled job
 One execution of the `maintenance-run` skill: at most one due job, delivered as one maintenance PR.
 _Avoid_: maintenance cycle
 
+**ad-hoc job**:
+A catalog job executed once on request, outside the rotation, with `/ad-hoc-job`. Its findings go only to the chat: no run record, no maintenance PR, and the job's cooldown is unchanged. It is a way of executing a job, not a kind of job.
+_Avoid_: spot check, ad-hoc run (a run always ends in a maintenance PR)
+
 **maintenance PR**:
 The one pull request a run opens, on `maintenance/<job>-<YYYY-MM-DD>`, holding a change, a report, or both, and the run record.
 _Avoid_: maintenance branch (names only its head)

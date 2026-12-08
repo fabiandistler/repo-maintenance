@@ -17,7 +17,7 @@ asset lock, ...) are defined in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## Quick start
 
-The plugin has two modes, one per skill. Both start from the plugin installed as in the
+The plugin has three modes, one per skill. All start from the plugin installed as in the
 [repository README](../../README.md#quick-start).
 
 ### Maintenance runs
@@ -92,6 +92,26 @@ Result:    <n findings, m of them in the PR, k filed as issues>
 PR:        <url or "no PR - report only">
 Next job:  <name> (due from <date>)
 ```
+
+### Ad-hoc jobs
+
+Requirements: `git`, plus the tools the job's scanner needs, as listed under
+[Maintenance runs](#maintenance-runs). A missing tool becomes a blocked check here too.
+
+In any repo, bootstrapped or not, run `/ad-hoc-job <job>` in Claude Code, or ask in plain
+words ("where does this code swallow errors?"). It runs that one job now, on the checked-out
+tree with its uncommitted changes, and answers in the chat. It writes nothing: no branch,
+no run record, no report file, no maintenance PR, and the job's cooldown is unchanged, so
+the rotation still runs it on schedule. It needs no clean tree and does not switch branches.
+
+The job runs in the read-only `job-runner` agent (`agents/job-runner.md`), which declares no
+editing tool and uses the session's model. It reads the job's entry in
+`skills/maintenance-run/references/jobs.md`, the same entry a run reads, and runs the
+plugin's own scanner, never a copy vendored into the repo. Change jobs (`doc-drift`,
+`dead-exports`, `test-flakiness`) return their change as a proposed diff. A blocked scan is
+reported in the chat and files no issue. `asset-drift` needs a bootstrapped repo, because
+it compares against the asset lock. The jobs and their modes are in
+[`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md).
 
 ### Git hooks only
 
@@ -219,8 +239,10 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
+  skills/ad-hoc-job/SKILL.md                 ad-hoc job: one catalog job on request, read-only, answered in the chat; mode table per job
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh, decisions.md (why each tool and pin, maintainer-only known issues)
+  agents/job-runner.md                       read-only agent that runs one job for ad-hoc-job (Read, Grep, Glob, Bash)
   assets/MAINTENANCE.template.md             catalog, copied into the repo on the first run
   assets/maintenance-assets.py               asset list, bootstrap copy, lock, asset-drift scanner; runs from the plugin, never copied
   assets/maintenance-runs.py                 run records: next due job, check report references, record a run, migrate old catalogs; runs from the plugin, never copied

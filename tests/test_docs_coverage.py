@@ -6,8 +6,9 @@ template row. The "Plugin layout" block must name only paths
 that exist, cover every tracked plugin file, and, for a references/ directory, name each
 file in it. The scanner's job list in the layout must match the scanner's usage line.
 The quick start's first-run list must name each asset the bootstrap copies, and name no
-scripts/ file the asset list does not ship. A rename or a new file then fails here instead
-of leaving the README behind.
+scripts/ file the asset list does not ship. The ad-hoc-job skill's mode table must have
+exactly one row per job heading of references/jobs.md (#310). A rename or a new file then
+fails here instead of leaving the README behind.
 
 Run: python3 -m unittest tests/test_docs_coverage.py
 """
@@ -22,6 +23,7 @@ from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list, catalog
 
 README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
+AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
 SCANNER = PLUGIN / "assets/maintenance-scan.sh"
 # Plugin files the layout block does not list: the README itself and the plugin manifest,
 # which the root README's layout covers.
@@ -115,6 +117,16 @@ class JobCatalog(unittest.TestCase):
             scanner, output, cooldown = rows[job].fields
             expected.append((str(n), job, scanner, output.lower(), cooldown))
         self.assertEqual(headings, expected)
+
+
+class AdHocModeTable(unittest.TestCase):
+    def test_mode_table_has_one_row_per_job_heading(self):
+        headings = re.findall(
+            r"^## \d+ - ([a-z-]+)  \(", JOBS.read_text(encoding="utf-8"), re.MULTILINE
+        )
+        self.assertTrue(headings, "no job headings in references/jobs.md")
+        rows = table_jobs(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes")
+        self.assertEqual(sorted(rows), sorted(headings))
 
 
 class BootstrapList(unittest.TestCase):
