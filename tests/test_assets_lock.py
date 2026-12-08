@@ -60,6 +60,13 @@ class Check(TempRepo):
         self.lock_scanner_as(b"old scanner\n")
         self.assertEqual(self.states()[SCANNER], "unlocked")
 
+    def test_a_row_hash_above_the_copy_hash_is_unlocked(self):
+        # A row hash larger in string order than the copy's must not read as current.
+        rows = self.lock_rows()
+        rows[SCANNER][3] = "f" * 64
+        self.write_lock(*(tuple(row) for row in rows.values()))
+        self.assertEqual(self.states()[SCANNER], "unlocked")
+
     def test_without_a_lock(self):
         # Pre-lock repo: an identical copy gets a row via `update`, a differing one is
         # reported.
