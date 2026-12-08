@@ -34,7 +34,7 @@ cooldown `off` (rule 2).
 |---|---|
 | security-footguns (secrets) | `maintenance-gate` -> gitleaks |
 | workflow security of the shipped gates and this repo's own workflows | baseline below -> zizmor over `assets/ci/`, `.github/workflows/` and `.github/dependabot.yml` |
-| invisible characters in instruction files | `maintenance-gate` -> `instruction-unicode`: the shipped `maintenance-instruction-unicode.py`, with `--include` for the two routine prompts under `docs/agents/` |
+| invisible characters in instruction files | `maintenance-gate` -> `instruction-unicode`: the shipped `maintenance-instruction-unicode.py`, with `--include` for the two routine prompts under `docs/agents/` and the plugin's `agents/job-runner.md` |
 | formatting, types, file size | `maintenance-gate` -> `hooks`: `prek run --all-files` with the hooks of `.pre-commit-config.yaml` |
 | broken report references in run records | `maintenance-gate` -> `baseline`: `maintenance-runs.py check-reports` |
 | pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown). It does not read `assets/ci/`; those pins stay with `deps-audit` |
@@ -57,7 +57,7 @@ scripts/maintenance-baseline.sh
 
 Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-deps.py`,
 `maintenance-r-advisories.py`, `maintenance-assets.py`, `maintenance-runs.py` and their `maintenance_assets/` package,
-`maintenance-instruction-unicode.py` and `maintenance-mutation-python`,
+`maintenance-instruction-unicode.py`, `maintenance-mutation-python` and `maintenance_mutation_suite.py`,
 zizmor on the shipped gates and on this repo's own workflows and Dependabot config,
 actionlint on the shipped gates and this repo's own workflows, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`,
@@ -159,7 +159,7 @@ The catalog-relevant analogues in this repository are:
 | `perf-quickwins` | runtime of `maintenance-new-deps.py` (one HTTP call per package) |
 | `semantic-duplication` | the same rule stated in several places (README, plugin README, SKILL.md, template) |
 | `mutation-survivors` | Bash sources against `test/*.bats` (bashtion through `scripts/maintenance-mutation-bash`), Python sources against the unittests under `tests/` (cosmic-ray through `scripts/maintenance-mutation-python`), R not at all (see the note on the scanners above). Most of those tests run the assets as subprocesses, so expect `[mutation] not mapped` lines |
-| `asset-drift` | the one scanner job whose scanner is `maintenance-assets.py check`, not `maintenance-scan.sh`. Report only: run the in-tree scanner `python3 plugins/repo-maintenance/assets/maintenance-assets.py check --ci github`. This repo has no `maintenance/assets.lock` and gets none (its scanner is a symlink, skipped; its gate is adapted, so `unknown`), so there is nothing to `update`. What remains is this catalog against `assets/MAINTENANCE.template.md`: a `missing-job` is appended in a PR, a `changed-job` or `changed-question` is reported |
+| `asset-drift` | the one scanner job whose scanner is `maintenance-assets.py check`, not `maintenance-scan.sh`. Report only: run the in-tree scanner `python3 plugins/repo-maintenance/assets/maintenance-assets.py check --ci github`. This repo has no `maintenance/assets.lock` and gets none, so `update` is not run. A run here reports these lines: the scanner and mutation scripts under `scripts/` are symlinks, skipped; `unlocked scripts/hooks/check-file-tokens.sh` matches the plugin, and only `update` would lock it; `absent scripts/maintenance-instruction-unicode.py`, because the gate runs the plugin's copy (#127); `unknown` for the adapted gate; `missing-hook shfmt` from the prek fragment `shell.yaml`, because `.pre-commit-config.yaml` builds `shfmt-src` from source instead; and a `summary` line that counts 1 for `update` or `append-jobs` and 3 to report. What remains is this catalog against `assets/MAINTENANCE.template.md`: a `missing-job` is appended in a PR, a `changed-job` or `changed-question` is reported |
 
 ## Backlog
 
