@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from maintenance_assets.asset_list import CATALOG
-from maintenance_assets.catalog import Catalog, parse_catalog, read_catalog
+from maintenance_assets.catalog import Catalog, parse_catalog, read_catalog, section
 from maintenance_assets.errors import Refused, RepoProblem
 from maintenance_assets.runs import RunRecord, parse_date, render_record
 from maintenance_assets.safe_write import create_file, overwrite_file, write_refusals
@@ -29,18 +29,6 @@ UNSET = "-"
 class Plan:
     records: list[RunRecord]
     catalog: str  # MAINTENANCE.md after the migration
-
-
-def section(lines: list[str], heading: str) -> tuple[int, int] | None:
-    """[start, end) of the section under `heading`, up to the next `## ` heading."""
-    bare = [line.rstrip("\r\n") for line in lines]
-    start = next((i for i, line in enumerate(bare) if line == heading), None)
-    if start is None:
-        return None
-    end = next(
-        (i for i in range(start + 1, len(bare)) if bare[i].startswith("## ")), len(bare)
-    )
-    return start, end
 
 
 def cells(line: str) -> list[str]:

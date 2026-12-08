@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from tests.asset_support import (
+    ROOT,
     TEMPLATE,
     TempRepo,
     catalog,
@@ -171,6 +172,57 @@ class CatalogJobs(TempRepo):
         proc = run_script(self.repo, "append-jobs")
         self.assertEqual(proc.returncode, 3)
         self.assertIn("no '## Jobs' section", proc.stderr)
+
+
+ROW = "| 1 | `deps-audit` | yes | Report | 7d |\n"
+
+
+class JobsSectionSpan(unittest.TestCase):
+    """#320: catalog parsing and migration share one section span."""
+
+    def test_this_repos_catalog_and_the_template(self):
+        for path in (ROOT / "MAINTENANCE.md", TEMPLATE):
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                lines = text.splitlines(keepends=True)
+                span = catalog.section(lines, "## Jobs")
+                assert span is not None
+                start, end = span
+                self.assertEqual("## Jobs\n", lines[start])
+                self.assertTrue(end == len(lines) or lines[end].startswith("## "))
+                parsed = catalog.parse_catalog(text, path.name)
+                self.assertTrue(
+                    all(start < row.index < end for row in parsed.rows.values())
+                )
+
+    def test_spans(self):
+        cases = {
+            "jobs last": (["# M\n", "## Jobs\n", ROW, "\n"], (1, 4)),
+            "a later section": (["## Jobs\n", ROW, "## Status\n", "x\n"], (0, 2)),
+            "crlf": (["# M\r\n", "## Jobs\r\n", ROW, "## Next\r\n"], (1, 3)),
+            "### inside": (["## Jobs\n", "### Retired\n", ROW, "## B\n"], (0, 3)),
+            "duplicate heading": (["## Jobs\n", ROW, "## Jobs\n", ROW], (0, 2)),
+            "trailing space is not the heading": (["## Jobs \n", ROW], None),
+            "missing": (["# M\n", "## Status\n", ROW], None),
+        }
+        for name, (lines, span) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(span, catalog.section(lines, "## Jobs"))
+
+    def test_parse_catalog_reads_only_the_span(self):
+        text = "## Jobs\n" + ROW + "## Other\n| 2 | `doc-drift` | yes | PR | 14d |\n"
+        self.assertEqual({"deps-audit"}, set(catalog.parse_catalog(text, "t").rows))
+
+    def test_a_missing_jobs_section_is_unreadable(self):
+        with self.assertRaisesRegex(
+            catalog.CatalogUnreadable, r"^t: no '## Jobs' section\.$"
+        ):
+            catalog.parse_catalog("## Status\n" + ROW, "t")
+
+    def test_migration_uses_the_same_function(self):
+        from maintenance_assets import migrate
+
+        self.assertIs(catalog.section, migrate.section)
 
 
 if __name__ == "__main__":
