@@ -12,6 +12,7 @@ setup() {
   ASSETS="$(dirname "$SCAN")"
   new_repo "${BATS_TEST_TMPDIR}/target"
   cd "${BATS_TEST_TMPDIR}/target" || return 1
+  assert_unbootstrapped
 }
 
 # commit_files FILE... - commit each FILE with a one-line body.
@@ -37,14 +38,15 @@ stale_vendored_copies() {
   done
 }
 
+# assert_unbootstrapped - the target repo has none of the files a bootstrap writes.
 assert_unbootstrapped() {
-  [ ! -e MAINTENANCE.md ]
-  [ ! -e scripts/maintenance-scan.sh ]
-  [ ! -e .maintenance-assets.lock ]
+  local path
+  for path in MAINTENANCE.md scripts/maintenance-scan.sh maintenance/assets.lock; do
+    [[ ! -e "$path" ]] || fail "bootstrapped fixture: ${path} exists"
+  done
 }
 
 @test "deps-audit from the plugin calls the plugin's R advisories helper and update-automation check" {
-  assert_unbootstrapped
   printf 'Package: poppler\nImports: gh\n' >DESCRIPTION
   stub python3
   stub Rscript
