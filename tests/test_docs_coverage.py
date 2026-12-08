@@ -8,7 +8,9 @@ file in it. The scanner's job list in the layout must match the scanner's usage 
 The quick start's first-run list must name each asset the bootstrap copies, and name no
 scripts/ file the asset list does not ship. The ad-hoc-job skill's mode table must have
 exactly one row per job heading of references/jobs.md (#310), the job-runner agent must
-define each of its diff scopes, and its issue-filing section must name a maintenance-run
+define each of its diff scopes, its steps must name each repo-mode marker that `all`
+selects by, every job must have one open question for the job list (#314), and its
+issue-filing section must name a maintenance-run
 step heading that exists, since it files by reference to that step (#315). A rename or a
 new file then fails here instead of leaving the README behind.
 
@@ -147,6 +149,41 @@ class AdHocModeTable(unittest.TestCase):
             re.MULTILINE,
         )
         self.assertEqual(sorted(scopes), sorted(defined))
+
+    def test_steps_define_every_repo_mode_marker(self):
+        # `all` in repo mode selects rows by their Repo mode cell; a cell other than
+        # `yes` is a marker the expansion must name, or `all` handles that job by guess.
+        cells = re.findall(
+            r"^\|\s*`[a-z-]+`\s*\|\s*([^|]*?)\s*\|[^|]*\|\s*$",
+            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes"),
+            re.MULTILINE,
+        )
+        markers = set(cells) - {"yes"}
+        self.assertTrue(markers, "no repo-mode markers in the ad-hoc-job mode table")
+        steps = section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Steps")
+        for marker in sorted(markers):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, steps)
+
+    def test_every_job_has_one_open_question(self):
+        # The job list with no arguments shows each job's open question from its entry
+        # in references/jobs.md, or from a reference the entry links to.
+        entries = re.findall(
+            r"^## \d+ - ([a-z-]+)  \(.*?\n(.*?)(?=^## |\Z)",
+            JOBS.read_text(encoding="utf-8"),
+            re.MULTILINE | re.DOTALL,
+        )
+        self.assertTrue(entries, "no job entries in references/jobs.md")
+        for job, body in entries:
+            linked = [
+                (JOBS.parent / name).read_text(encoding="utf-8")
+                for name in re.findall(r"\]\(([\w-]+\.md)\)", body)
+            ]
+            questions = re.findall(
+                r"^\*\*Open question:\*\*", "\n".join([body, *linked]), re.MULTILINE
+            )
+            with self.subTest(job=job):
+                self.assertEqual(len(questions), 1)
 
 
 class AdHocIssueFiling(unittest.TestCase):
