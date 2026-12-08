@@ -18,11 +18,12 @@ stub() {
 }
 
 # bare_path - print a PATH directory holding only what the scanner itself runs
-# (bash, git, dirname, cat), so Rscript, python3, uv, uvx and gh are missing.
+# (bash, git, dirname, cat, and grep, sort, uniq and sed for the mutation-survivors scope),
+# so Rscript, python3, uv, uvx, jq and gh are missing.
 bare_path() {
   local dir="${BATS_TEST_TMPDIR}/bare-bin" cmd
   mkdir -p "$dir"
-  for cmd in bash git dirname cat; do
+  for cmd in bash git dirname cat grep sort uniq sed; do
     ln -sf "$(command -v "$cmd")" "$dir/$cmd"
   done
   echo "$dir"

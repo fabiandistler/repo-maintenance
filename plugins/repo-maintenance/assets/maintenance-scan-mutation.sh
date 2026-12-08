@@ -23,8 +23,9 @@
 # Exit 0 = ran. 6 = the tool is not installable ([blocked]); 10 = the baseline suite is red
 # or missing ([skipped]), for a backend that runs it per file: for every FILE with tests (a
 # red FILE among green ones is `deferred-red`); 11 = a sanity check of its own failed, such
-# as the canary ([not checked]). For 6, 10 and 11 the first stdout line is the reason. Any other status is
-# [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
+# as the canary ([not checked]). For 6, 10 and 11 the first stdout line is the reason. 127, the
+# shell's "command not found" (such as no python3 for the shebang, #311), is [blocked] too. Any
+# other status is [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
 #
 # Scope, in this order: the `- mutation-survivors: <path>` bullets under `## Backlog` in
 # MAINTENANCE.md (a stale one prints `[mutation] backlog entry gone: <file>`), the sources
@@ -217,6 +218,7 @@ mutation_run_backend() {
       return $?
       ;;
     6) blocked "$lang" "${reason:-backend blocked}" ;;
+    127) blocked "$lang" "tool missing - a command maintenance-mutation-$lang needs (exit 127, error on stderr)" ;;
     10) skip "$lang: ${reason:-baseline suite red or missing}" ;;
     11) not_checked "$lang" "${reason:-backend sanity check failed}" ;;
     *) not_checked "$lang" "backend exited $status" ;;
