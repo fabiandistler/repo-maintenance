@@ -96,78 +96,6 @@ not_checked() {
   NOT_CHECKED+=("$1: $2")
 }
 
-# github_origin - print OWNER/REPO if the origin remote is on github.com (HTTPS or SSH).
-github_origin() {
-  local url re='^(https://([^/@]+@)?github\.com/|(ssh://)?git@github\.com[:/])([^/]+)/([^/]+)$'
-  url="$(git remote get-url origin 2>/dev/null)" || return 1
-  [[ ${url%/} =~ $re ]] || return 1
-  printf '%s/%s\n' "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]%.git}"
-}
-
-# dependabot_check OWNER/REPO - a config does not prove Dependabot runs: its jobs can wait
-# for a runner label nothing serves and end cancelled, silently (#146). Returns 0 after
-# a check with no finding, 1 after a finding, or 2 when the check could not judge a run.
-# The runner list (admin rights) only adds detail, so it is [not checked] when unreadable.
-DEPENDABOT_RUNS=3
-dependabot_check() {
-  local repo="$1" out id conclusion ids=() cancelled=0 found=0 labels runners runners_read=1 label detail
-  if ! has gh; then
-    blocked "Dependabot update runs" "tool missing - gh"
-    return 2
-  fi
-  if ! out="$(gh api --paginate "repos/$repo/actions/runs?event=dynamic&status=completed&per_page=100" --jq \
-    '[.workflow_runs[] | select(.status == "completed" and (.path | startswith("dynamic/dependabot/")))][:'"$DEPENDABOT_RUNS"'][] | "\(.id) \(.conclusion)"' 2>&1)"; then
-    printf '%s\n' "$out"
-    blocked "Dependabot update runs" "unreachable - GitHub Actions API via gh (gh error above)"
-    return 2
-  fi
-  # gh applies --jq to each page; keep only the newest runs across all pages.
-  while read -r id conclusion; do
-    [ -n "$id" ] || continue
-    ids+=("$id")
-    [ "$conclusion" = cancelled ] && cancelled=$((cancelled + 1))
-    if [ "${#ids[@]}" -eq "$DEPENDABOT_RUNS" ]; then break; fi
-  done <<<"$out"
-  if [ "${#ids[@]}" -eq 0 ]; then
-    not_checked "Dependabot update runs" "no completed Dependabot update run found"
-    return 2
-  fi
-  if [ "$cancelled" -eq "${#ids[@]}" ]; then
-    if [ "$cancelled" -eq 1 ]; then
-      printf '[finding] Dependabot: the newest update run ended cancelled (run %s)\n' "${ids[0]}"
-    else
-      printf '[finding] Dependabot: the newest %s update runs all ended cancelled (runs %s)\n' \
-        "$cancelled" "${ids[*]}"
-    fi
-    found=1
-  fi
-  if ! labels="$(gh api "repos/$repo/actions/runs/${ids[0]}/jobs" --jq \
-    '[.jobs[] | select(.runner_id == 0) | .labels[] | select(test("^(ubuntu|windows|macos)-") | not)] | unique[]' 2>&1)"; then
-    printf '%s\n' "$labels"
-    blocked "Dependabot runner label" "unreachable - GitHub Actions API via gh (gh error above)"
-    if [ "$found" -eq 1 ]; then return 1; fi
-    return 2
-  fi
-  [ -n "$labels" ] || return "$found"
-  if ! runners="$(gh api --paginate "repos/$repo/actions/runners" --jq '.runners[].labels[].name' 2>&1)"; then
-    printf '%s\n' "$runners"
-    not_checked "Dependabot runners list" "unreadable (gh error above; needs admin rights) - the label finding stands without it"
-    runners_read=0
-  fi
-  while read -r label; do
-    if [ "$runners_read" = 0 ]; then
-      detail=""
-    elif [[ $'\n'"$runners"$'\n' == *$'\n'"$label"$'\n'* ]]; then
-      detail="; a registered runner has it but took no job"
-    else
-      detail="; no registered runner serves it (actions/runners lists none with that label)"
-    fi
-    printf "[finding] Dependabot: run %s requested the runner label '%s', which is not GitHub-hosted, and no runner took it (runner_id 0)%s\n" \
-      "${ids[0]}" "$label" "$detail"
-  done <<<"$labels"
-  return 1
-}
-
 case "$JOB" in
 
   deps-audit)
@@ -278,7 +206,10 @@ case "$JOB" in
 
     hdr "Automation"
     if has_dependabot_config; then
-      if repo="$(github_origin)"; then
+      # An adapted sibling from before #331 lacks these: asset-drift only reports those.
+      if ! declare -F github_origin >/dev/null || ! declare -F dependabot_check >/dev/null; then
+        not_checked "Dependabot update runs" "maintenance-scan-update-automation.sh predates #331 - update it"
+      elif repo="$(github_origin)"; then
         dependabot_check "$repo"
         case $? in
           0) echo "Renovate/Dependabot is configured - the update work belongs there." ;;
