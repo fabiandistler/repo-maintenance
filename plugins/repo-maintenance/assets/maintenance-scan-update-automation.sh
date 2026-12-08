@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# maintenance-scan-update-automation.sh - has_dependabot_config and has_update_automation,
-# sourced by maintenance-scan.sh for deps-audit. They live in a file of their own to keep the
-# scanner under the token limit of the check-file-tokens hook.
+# maintenance-scan-update-automation.sh - has_dependabot_config, has_update_automation and
+# pip_audit_requirements, sourced by maintenance-scan.sh for deps-audit. They live in a file
+# of their own to keep the scanner under the token limit of the check-file-tokens hook.
 #
 # bats-exempt: sourced library, not run on its own; its tests are
 # test/maintenance-scan-deps-audit.bats in the repo-maintenance plugin repo.
@@ -24,4 +24,32 @@ has_update_automation() {
   # Bash-only match: deps-audit's Automation check needs no tools (see bare_path in the tests).
   local re='"renovate"[[:space:]]*:'
   [ -f package.json ] && [[ $(<package.json) =~ $re ]]
+}
+
+# pip_audit_requirements - pip-audit on requirements.txt. pip-audit exits 1 on findings and
+# on errors alike (#318), so its JSON report, not its exit code, tells them apart: no report
+# is [blocked] after a network error, else [not checked].
+pip_audit_requirements() {
+  local report status errors vulns
+  errors="$(mktemp)" || return
+  report="$(uvx pip-audit -r requirements.txt --format json 2>"$errors")"
+  status=$?
+  cat "$errors"
+  # requests, pip and uv wordings for an unreachable PyPI, OSV or package index.
+  local net='Max retries exceeded|ConnectionError|Failed to establish|Name or service not known|Temporary failure in name resolution|timed out|SSLError|Could not fetch URL|Failed to fetch|error sending request|dns error'
+  if [[ $report == '{"dependencies": '* ]]; then
+    printf '%s\n' "$report"
+    vulns="$(grep -o '{"id": ' <<<"$report" | grep -c .)"
+    if [ "$vulns" -eq 0 ]; then
+      echo "pip-audit: no known vulnerabilities in requirements.txt"
+    else
+      echo "pip-audit: $vulns known vulnerabilities in requirements.txt (JSON report above)"
+    fi
+  elif grep -Eq "$net" "$errors"; then
+    blocked "pip-audit" "unreachable - PyPI, OSV or package index (pip-audit error above)"
+  else
+    [ -n "$report" ] && printf '%s\n' "$report"
+    not_checked "pip-audit" "no report - pip-audit exited $status (error above)"
+  fi
+  rm -f -- "${errors:?}"
 }

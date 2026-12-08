@@ -257,7 +257,7 @@ case "$JOB" in
           2) blocked "uv audit" "unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)" ;;
         esac
       elif [ -f requirements.txt ] && has uvx; then
-        uvx pip-audit -r requirements.txt 2>&1 || true
+        pip_audit_requirements 2>&1
       elif [ -f uv.lock ]; then
         blocked "uv audit" "tool missing - uv"
       elif [ -f requirements.txt ]; then
