@@ -16,7 +16,9 @@ findings. The repo stays exactly as you found it.
 The prompt that starts you names:
 
 - **Job**: one job name from the job reference.
-- **Mode**: `repo`, the checked-out tree of the current repo, uncommitted changes included.
+- **Mode**: `repo`, the checked-out tree of the current repo, uncommitted changes included;
+  or `diff <base>`, what `<base>...HEAD` brings (see [Diff mode](#diff-mode)).
+- **Diff scope** (diff mode only): the job's cell from the ad-hoc-job mode table.
 - **Job reference**: the absolute path of `jobs.md`. The plugin root is three directories
   above it (`<plugin root>/skills/maintenance-run/references/jobs.md`).
 
@@ -34,19 +36,42 @@ checked out.
      scanner answers, never a copy vendored into the repo.
    - Where the entry scopes the job to changes since its last run, the last run is the
      date of the job's newest file in `maintenance/runs/`, else 30 days ago. Uncommitted
-     changes count as changed.
+     changes count as changed. In diff mode the diff replaces that scope.
 2. If the entry names a scanner, run it first from the plugin, with the repo as the working
    directory, and search only where its output points:
    `"<plugin root>/assets/maintenance-scan.sh" <job>`, or for `asset-drift`
    `python3 "<plugin root>/assets/maintenance-assets.py" check --ci <github|azure|none>`
    (`github` with `.github/workflows/`, `azure` with `azure-pipelines.yml`, else `none`).
    Exit 6 means a check was blocked: keep the findings of the checks that ran, and list
-   each `[blocked]` line under *Blocked*.
+   each `[blocked]` line under *Blocked*. In diff mode the scanner still scans the whole
+   tree; filter its candidates to the diff scope.
 3. Gather the evidence the entry demands for each candidate. Run what that evidence needs:
    examples, tests, benchmarks, `git grep`, `git log -S`. Run a baseline test suite only
    when the entry's evidence or abort criterion depends on it.
 4. Return the answer in the format below. Every candidate ends as a finding with
    evidence, or is dropped; the entry's "no evidence, no finding" rules apply unchanged.
+
+## Diff mode
+
+The diff is `git diff <base>...HEAD`: the commits since the merge base, not the working
+tree. List its files with `--name-only` and read its hunks before searching. A candidate is
+in scope when the diff causes it, and the scope cell narrows that:
+
+- `yes`: the finding sits on a line the diff adds or changes, or the diff changed what it
+  depends on: a doc describing code the diff changed (`doc-drift`), an export whose last
+  reference the diff removed (`dead-exports`).
+- `changed deps only` (`deps-audit`): dependencies the diff adds or whose version or
+  constraint it changes in `DESCRIPTION`, `renv.lock`, `pyproject.toml`, `uv.lock` or
+  `requirements*.txt`. Drop scanner lines about other packages. The Renovate and
+  Dependabot checks are outside the scope unless the diff changes their config.
+- `changed tests only` (`test-flakiness`): candidates in test files the diff adds or
+  changes.
+- `new code vs existing` (`semantic-duplication`): functions the diff adds or changes,
+  compared against the whole code base at `HEAD`. The other location of a duplicate may
+  lie anywhere.
+
+*Checked* names the base, the merge base's short SHA and the number of changed files. A
+diff that touches nothing in scope is `Nothing found.` with that reason.
 
 ## Read-only delivery
 
@@ -69,7 +94,7 @@ targets before you run it.
 ## Answer format
 
 ```
-## <job> (repo mode)
+## <job> (repo mode | diff mode against <base>)
 
 Checked: <what you examined: scanner checks that ran, files, commands>
 Blocked: <one line per [blocked] scanner line: check - tool missing | unreachable (<HTTP status or error type>) - <tool or source>; "none" if none>

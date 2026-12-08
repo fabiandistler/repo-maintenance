@@ -103,6 +103,7 @@ words ("where does this code swallow errors?"). It runs that one job now, on the
 tree with its uncommitted changes, and answers in the chat. It writes nothing: no branch,
 no run record, no report file, no maintenance PR, and the job's cooldown is unchanged, so
 the rotation still runs it on schedule. It needs no clean tree and does not switch branches.
+`--diff <base>` limits the job to what `<base>...HEAD` brings, to review a PR.
 
 The job runs in the read-only `job-runner` agent (`agents/job-runner.md`), which declares no
 editing tool and uses the session's model. It reads the job's entry in

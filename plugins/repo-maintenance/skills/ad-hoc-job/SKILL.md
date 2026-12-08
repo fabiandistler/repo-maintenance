@@ -3,9 +3,10 @@ name: ad-hoc-job
 description: >-
   Runs a named job of the repo-maintenance catalog right now, read-only, and answers in
   the chat: no branch, no PR, no run record. Works in any repo, with or without
-  MAINTENANCE.md. Use when asked to run a maintenance job on request, or for a check such
-  as "where does this code swallow errors?" or "does this logic already exist?".
-argument-hint: "<job>"
+  MAINTENANCE.md. Use when asked to run a maintenance job on request, to review what a
+  branch or PR changes, or for a check such as "where does this code swallow errors?" or
+  "does this logic already exist?".
+argument-hint: "<job> [--diff <base>]"
 ---
 
 # ad-hoc-job
@@ -22,15 +23,22 @@ stay out of this context. The job definitions live in one place,
 
 ## Steps
 
-1. **Validate**, before any agent starts. The argument is exactly one job name. Refuse,
-   with the reason and the valid choices, and stop when:
+1. **Validate**, before any agent starts. The arguments are exactly one job name,
+   optionally followed by `--diff <base>`. Refuse, with the reason and the valid choices,
+   and stop when:
    - the name is not a row of the mode table: list the table's jobs;
-   - the job's *Repo mode* cell rules the repo out: `asset-drift` needs
-     `maintenance/assets.lock` at the repo's top level, which only the bootstrap writes;
-   - the working directory is not inside a git work tree.
-2. **Start** one `repo-maintenance:job-runner` agent with these three inputs:
+   - the job's cell for the mode rules it out: `asset-drift` needs
+     `maintenance/assets.lock` at the repo's top level, which only the bootstrap writes; a
+     *Diff mode* cell `no` refuses `--diff` with the reason in [Modes](#modes) and lists
+     the jobs that support it;
+   - the working directory is not inside a git work tree;
+   - in diff mode, `<base>` is missing, or `git merge-base <base> HEAD` fails: the base is
+     unknown here (not fetched, misspelt) or shares no history with `HEAD`. Name the base
+     and suggest `git fetch` for a remote branch; do not fetch yourself.
+2. **Start** one `repo-maintenance:job-runner` agent with these inputs:
    - Job: `<job>`
-   - Mode: `repo`
+   - Mode: `repo`, or `diff <base>`
+   - Diff scope (diff mode only): the job's *Diff mode* cell, verbatim
    - Job reference: the absolute path of
      `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`
 3. **Answer** with the agent's findings as it returned them: heading, location, evidence
@@ -44,8 +52,12 @@ tree, no open maintenance PR check, no migration, no diff budget.
 
 ## Modes
 
-Repo mode covers the checked-out tree. Diff mode (`--diff <base>`, changes in
-`<base>...HEAD`) is not available yet; refuse it with that reason.
+Repo mode covers the checked-out tree. Diff mode (`--diff <base>`) covers what
+`<base>...HEAD` brings: the commits a PR from this branch would merge, compared from their
+merge base. Uncommitted changes are outside it. The *Diff mode* cell is the job's scope in
+that mode; `no` means the job has no diff mode: `asset-drift` compares the repo's copies
+with the plugin, not with a base, and `mutation-survivors` sets its own scope from tests
+and run records.
 
 | Job | Repo mode | Diff mode |
 |---|---|---|
