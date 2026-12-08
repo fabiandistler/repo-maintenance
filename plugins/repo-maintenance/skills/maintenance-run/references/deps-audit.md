@@ -70,8 +70,11 @@ Known gaps of the tools - the reason this job exists at all:
   the check as `[blocked]` (exit 6), not as "no outdated R packages".
 - `uv audit` exits 1 on findings and 2 on any error, which the scanner reports as
   `[blocked]`; that includes a stale `uv.lock` under `--locked`, so read the uv error above
-  the line. `pip-audit` exits 1 on findings and on a failed OSV query alike: the scanner
-  marks it blocked only when the tool is missing, so read its output for a network error.
+  the line. `pip-audit` exits 1 on findings and on any error alike, so the scanner judges
+  its JSON report instead (#318): a report ends in a `pip-audit:` line with the count of
+  known vulnerabilities, or "no known vulnerabilities". No report after a network error is
+  `[blocked]` (exit 6); any other failure, such as a requirement no index has, is
+  `[not checked]`. Read the pip-audit error above the line.
 - Outdated Python packages: with `uv.lock` the scanner runs `uv tree --outdated --depth 1
   --frozen`, which reads the lock and needs no environment. Without index access it still
   exits 0 and prints the tree without `(latest: ...)` marks (checked with `--offline`, uv
