@@ -258,6 +258,7 @@ GITHUB_GATES = [
                 "    python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py",
                 "    --include docs/agents/weekly-maintenance-routine.md",
                 "    --include docs/agents/target-repo-maintenance-routine.md",
+                "    --include plugins/repo-maintenance/agents/job-runner.md",
             ],
             "Baseline": ["- name: Baseline", "  run: scripts/maintenance-baseline.sh"],
             "prek run --all-files": [

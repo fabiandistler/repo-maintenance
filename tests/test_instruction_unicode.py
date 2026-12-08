@@ -21,10 +21,12 @@ SCRIPT_PATH = "plugins/repo-maintenance/assets/maintenance-instruction-unicode.p
 SCRIPT = ROOT / SCRIPT_PATH
 # This repo's own gate, not the shipped template.
 REPO_GATE = ROOT / ".github/workflows/maintenance-gate.yml"
-# Loaded by every routine run as trusted guidance, outside the default instruction paths (#138).
-ROUTINE_PROMPTS = (
+# This repo's instruction files outside the default instruction paths, named with --include
+# in its gate: the routine prompts every routine run loads (#138) and the plugin's agent file.
+GATE_INCLUDES = (
     "docs/agents/weekly-maintenance-routine.md",
     "docs/agents/target-repo-maintenance-routine.md",
+    "plugins/repo-maintenance/agents/job-runner.md",
 )
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
@@ -251,18 +253,15 @@ def repo_gate_arguments() -> list[str]:
     return command[2:]
 
 
-class RoutinePromptsInThisRepo(RepoCase):
-    def test_this_repos_gate_fails_on_an_invisible_character_in_a_routine_prompt(self):
+class IncludedInstructionFilesInThisRepo(RepoCase):
+    def test_this_repos_gate_fails_on_an_invisible_character_in_an_included_file(self):
         self.track("AGENTS.md", "ok\n")
-        for path in ROUTINE_PROMPTS:
+        for path in GATE_INCLUDES:
             self.track(path, "## Prompt\nRun\u200b it.\n")
         proc = run_script(self.repo, *repo_gate_arguments())
         self.assertEqual(
             proc.stderr.splitlines(),
-            [
-                f"{path}:2:4: U+200B ZERO WIDTH SPACE"
-                for path in sorted(ROUTINE_PROMPTS)
-            ],
+            [f"{path}:2:4: U+200B ZERO WIDTH SPACE" for path in sorted(GATE_INCLUDES)],
         )
         self.assertEqual(proc.returncode, 1)
 

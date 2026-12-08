@@ -57,10 +57,12 @@ jobs:
       - name: invisible characters in instruction files
         # The routine prompts are instruction files of this repo outside the shipped
         # script's default paths; the weekly bootstrap finds its prompt by path (#138).
+        # The plugin's agent file is one too; plugin layouts are not target-repo defaults.
         run: >-
           python3 plugins/repo-maintenance/assets/maintenance-instruction-unicode.py
           --include docs/agents/weekly-maintenance-routine.md
           --include docs/agents/target-repo-maintenance-routine.md
+          --include plugins/repo-maintenance/agents/job-runner.md
 
   baseline:
     runs-on: ubuntu-latest
