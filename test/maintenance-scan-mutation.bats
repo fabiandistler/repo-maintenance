@@ -81,17 +81,56 @@ ran_ok() { backend "$1" 0 <<<"$(counts 10 0 5 3 0 0 2)"; }
   [ ! -e "$STUB_LOG" ]
 }
 
-@test "the budget is 300 and shrinks by what each language planned; what does not fit is deferred" {
+@test "each language gets what is left of the 300 divided by the languages still to run; what does not fit is deferred (#303)" {
   commit "2 days ago" R/a.R R/b.R tool.py x.sh
-  backend r 0 <<<"$(counts 200 0 100 60 0 0 40)
+  backend r 0 <<<"$(counts 100 0 50 30 0 0 20)
 deferred R/b.R"
-  backend python 0 <<<"$(counts 100 0 50 30 0 0 20)"
+  backend python 0 <<<"$(counts 40 0 20 10 0 0 10)"
   ran_ok bash
   run --separate-stderr scan
-  assert_equal "$(cat "$STUB_LOG")" "r 300 R/a.R R/b.R
-python 100 tool.py"
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "r 100 R/a.R R/b.R
+python 100 tool.py
+bash 160 x.sh"
   assert_line "[mutation] deferred: R/b.R"
-  assert_line "[mutation] deferred: x.sh"
+  refute_line "[mutation] deferred: x.sh"
+  refute_output --partial "deferred (budget)"
+}
+
+@test "a first language that fills its share leaves the next one half the cap, not 0 (#303)" {
+  commit "2 days ago" a.py b.sh c.sh
+  backend python 0 <<<"$(counts 150 0 100 30 0 0 20)"
+  backend bash 0 <<<"$(counts 150 0 100 30 0 0 20)"
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "python 150 a.py
+bash 150 b.sh c.sh"
+  assert_line --partial "[mutation] bash: planned 150"
+}
+
+@test "the share of a language that did not run goes to the languages after it (#303)" {
+  commit "2 days ago" R/a.R tool.py x.sh
+  backend r 11 <<<"canary survived"
+  ran_ok python
+  ran_ok bash
+  run --separate-stderr scan
+  assert_equal "$(cat "$STUB_LOG")" "r 100 R/a.R
+python 150 tool.py
+bash 290 x.sh"
+}
+
+@test "a language whose share is 0 is not run and is printed as a budget deferral, apart from skipped and blocked (#303)" {
+  sed -i 's/^MUTATION_BUDGET=300$/MUTATION_BUDGET=1/' "${SCANNER_DIR}/maintenance-scan-mutation.sh"
+  commit "2 days ago" a.py b.sh c.sh
+  ran_ok python
+  backend bash 0 <<<"$(counts 1 0 1 0 0 0 0)"
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(cat "$STUB_LOG")" "bash 1 b.sh c.sh"
+  assert_line "[mutation] deferred (budget): python, 1 files"
+  assert_line "[mutation] deferred: a.py"
+  refute_output --partial "[skipped]"
+  refute_output --partial "[blocked]"
 }
 
 @test "a deferred-red file is deferred and printed as a red suite after the summary line; a plain deferral is not (#289)" {
@@ -212,8 +251,8 @@ backlog() {
   ran_ok python
   run --separate-stderr scan
   assert_success
-  assert_equal "$(cat "$STUB_LOG")" "r 300 R/foo.R
-python 290 pkg/low.py
+  assert_equal "$(cat "$STUB_LOG")" "r 100 R/foo.R
+python 145 pkg/low.py
 bash 280 scripts/maintenance-scan.sh"
   refute_output --partial "not mapped"
 }

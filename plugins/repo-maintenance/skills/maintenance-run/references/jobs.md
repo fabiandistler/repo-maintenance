@@ -291,7 +291,10 @@ changed since the job's newest run record (30 days on the first run; most commit
 and the sources of changed tests. A test maps to each source whose file stem is a prefix of
 the test's stem without `test_` or `test-`; a test with none prints `[mutation] not mapped`.
 One backend per language, `scripts/maintenance-mutation-<lang>`, checks the unmutated suite,
-mutates temporary copies within what is left of 300 mutants and prints a count line. Only
+mutates temporary copies within its share of 300 mutants and prints a count line. A
+language's share is what is left of the 300 divided by the languages still to run, in the
+order of each language's first file, so the first cannot take the whole cap; what one does
+not plan goes to the languages after it. Only
 survivors of the full suite become `[finding]` lines, with the change and, where the tool
 gives one, a reproduction.
 
@@ -305,6 +308,10 @@ gives one, a reproduction.
   Python: `pyproject.toml` or `requirements.txt`). Without it, this is no coverage by
   design: report it, file no issue for it. With it, `asset-drift` lists the backend as
   `absent`.
+- `[mutation] deferred (budget): <lang>, <n> files` - the language's share was 0, so its
+  backend did not run: no coverage for that language, neither `[skipped]` nor `[blocked]`.
+  Name the language and the count in the report and in the run record's output (for example
+  `report (3 findings; deferred (budget): bash)`).
 - `[mutation] deferred (baseline suite red): <path>` - a source whose own tests are red, in
   the tree or in the backend's sandbox: report it as no coverage for that file, not as a
   budget deferral.
