@@ -7,8 +7,8 @@ description: >-
   MAINTENANCE.md, the scanner, and the CI gate if the repo does not have them yet.
   Use this skill for "maintenance", "maintenance run", "run the next maintenance job",
   "next due maintenance job", "MAINTENANCE.md", "repo hygiene" - and when a scheduled task
-  triggers a maintenance run for a repo. Do not use for ad-hoc reviews of a branch or PR.
-  Setting up git hooks on their own is prek-hooks.
+  triggers a maintenance run for a repo. One job run now, read-only, with findings in the
+  chat and no PR is ad-hoc-job. Setting up git hooks on their own is prek-hooks.
 disable-model-invocation: true
 ---
 
