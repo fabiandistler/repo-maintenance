@@ -257,7 +257,12 @@ case "$JOB" in
           2) blocked "uv audit" "unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)" ;;
         esac
       elif [ -f requirements.txt ] && has uvx; then
-        pip_audit_requirements 2>&1
+        # An adapted sibling from before #318 lacks it: asset-drift only reports those.
+        if declare -F pip_audit_requirements >/dev/null; then
+          pip_audit_requirements 2>&1
+        else
+          not_checked "pip-audit" "maintenance-scan-update-automation.sh predates #318 - update it"
+        fi
       elif [ -f uv.lock ]; then
         blocked "uv audit" "tool missing - uv"
       elif [ -f requirements.txt ]; then

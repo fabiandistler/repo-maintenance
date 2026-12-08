@@ -1,0 +1,103 @@
+#!/usr/bin/env bats
+# maintenance-scan.sh deps-audit on a requirements.txt repo with uvx stubbed: how
+# pip_audit_requirements judges pip-audit's JSON report and errors (#318), since
+# pip-audit exits 1 on findings and on errors alike.
+
+setup() {
+  load test_helper
+  load scan_helper
+}
+
+# pip_audit_repo STATUS STDOUT STDERR - a requirements.txt repo with a .venv, uv stubbed
+# and a uvx that logs its arguments, prints STDOUT and STDERR and exits STATUS.
+pip_audit_repo() {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo" || return
+  printf 'requests==2.0.0\n' >requirements.txt
+  mkdir .venv
+  stub uv
+  printf '%s' "$2" >"${BATS_TEST_TMPDIR}/uvx.out"
+  printf '%s' "$3" >"${BATS_TEST_TMPDIR}/uvx.err"
+  printf '#!/usr/bin/env bash\necho "uvx $*" >>"%s"\ncat "%s"\ncat "%s" >&2\nexit %s\n' \
+    "$STUB_LOG" "${BATS_TEST_TMPDIR}/uvx.out" "${BATS_TEST_TMPDIR}/uvx.err" "$1" >"${BATS_TEST_TMPDIR}/bin/uvx"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/uvx"
+}
+
+# #318: pip-audit exits 1 on findings and on errors alike; only its JSON report tells them apart.
+@test "deps-audit with pip-audit finding vulnerabilities lists them and is not tagged as failed, exit 0" {
+  pip_audit_repo 1 '{"dependencies": [{"name": "requests", "version": "2.0.0", "vulns": [{"id": "PYSEC-2014-13", "fix_versions": ["2.3.0"], "aliases": [], "description": "x"}, {"id": "PYSEC-2014-14", "fix_versions": ["2.3.0"], "aliases": [], "description": "y"}]}], "fixes": []}'
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial '"id": "PYSEC-2014-13"'
+  assert_output --partial "pip-audit: 2 known vulnerabilities in requirements.txt (JSON report above)"
+  refute_output --partial "[blocked]"
+  refute_output --partial "[not checked]"
+  assert_stderr ""
+  run cat "$STUB_LOG"
+  assert_output --partial "uvx pip-audit -r requirements.txt --format json"
+}
+
+@test "deps-audit with pip-audit finding no vulnerabilities reads as clean, exit 0" {
+  pip_audit_repo 0 '{"dependencies": [{"name": "requests", "version": "2.32.0", "vulns": []}], "fixes": []}'
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "pip-audit: no known vulnerabilities in requirements.txt"
+  refute_output --partial "[blocked]"
+  refute_output --partial "[not checked]"
+  assert_stderr ""
+}
+
+@test "deps-audit with pip-audit unable to reach PyPI or OSV blocks the check, exit 6" {
+  pip_audit_repo 1 '' "requests.exceptions.ConnectionError: HTTPSConnectionPool(host='pypi.org', port=443): Max retries exceeded with url: /pypi/requests/2.0.0/json"
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_failure 6
+  assert_output --partial "Max retries exceeded"
+  assert_output --partial "[blocked] pip-audit: unreachable - PyPI, OSV or package index (pip-audit error above)"
+  assert_stderr --partial "Blocked: 1 check(s)"
+}
+
+@test "deps-audit with pip-audit failing without a report for another reason marks it not checked" {
+  pip_audit_repo 1 '' 'ERROR:pip_audit._cli:Failed to install packages: No matching distribution found for no-such-pkg==1.0'
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "No matching distribution found"
+  assert_output --partial "[not checked] pip-audit: no report - pip-audit exited 1 (error above)"
+  refute_output --partial "[blocked]"
+  assert_stderr --partial "Not checked: 1 check(s)"
+}
+
+@test "deps-audit with pip-audit skipping a dependency marks the audit not checked" {
+  pip_audit_repo 0 '{"dependencies": [{"name": "requests", "version": "2.32.0", "vulns": []}, {"name": "inhouse", "skip_reason": "Dependency not found on PyPI and could not be audited: inhouse (1.0)"}], "fixes": []}'
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "pip-audit: no known vulnerabilities in requirements.txt"
+  assert_output --partial "[not checked] pip-audit: 1 dependencies skipped (skip_reason in the JSON report above)"
+  assert_stderr --partial "Not checked: 1 check(s)"
+}
+
+@test "deps-audit without a temp file for pip-audit's errors marks the audit not checked" {
+  pip_audit_repo 0 '{"dependencies": [], "fixes": []}'
+  # A failing mktemp on the scanner's PATH only: bats itself needs the real one.
+  local fail="${BATS_TEST_TMPDIR}/failing-mktemp"
+  mkdir "$fail"
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$fail/mktemp"
+  chmod +x "$fail/mktemp"
+  run --separate-stderr env -u VIRTUAL_ENV PATH="$fail:$PATH" "$SCAN" deps-audit
+  assert_output --partial "[not checked] pip-audit: mktemp failed - no temp file for the pip-audit error"
+  refute_output --partial "pip-audit: no known vulnerabilities"
+}
+
+# asset-drift only reports an adapted sibling, so a new scanner can meet one from before #318.
+@test "deps-audit next to a sibling without pip_audit_requirements marks the audit not checked" {
+  pip_audit_repo 0 '{"dependencies": [], "fixes": []}'
+  local assets="${BATS_TEST_TMPDIR}/assets"
+  mkdir "$assets"
+  cp "$SCAN" "$assets/maintenance-scan.sh"
+  # The current sibling minus pip_audit_requirements stands in for one from before #318.
+  cp "$(dirname "$SCAN")/maintenance-scan-update-automation.sh" "$assets/"
+  printf 'unset -f pip_audit_requirements\n' >>"$assets/maintenance-scan-update-automation.sh"
+  run --separate-stderr env -u VIRTUAL_ENV "$assets/maintenance-scan.sh" deps-audit
+  assert_success
+  assert_output --partial "[not checked] pip-audit: maintenance-scan-update-automation.sh predates #318 - update it"
+  refute_output --partial "command not found"
+}

@@ -4,7 +4,8 @@
 # of their own to keep the scanner under the token limit of the check-file-tokens hook.
 #
 # bats-exempt: sourced library, not run on its own; its tests are
-# test/maintenance-scan-deps-audit.bats in the repo-maintenance plugin repo.
+# test/maintenance-scan-deps-audit.bats and test/maintenance-scan-pip-audit.bats in the
+# repo-maintenance plugin repo.
 
 # Both Dependabot file extensions (#102).
 has_dependabot_config() { [ -f .github/dependabot.yml ] || [ -f .github/dependabot.yaml ]; }
@@ -30,8 +31,11 @@ has_update_automation() {
 # on errors alike (#318), so its JSON report, not its exit code, tells them apart: no report
 # is [blocked] after a network error, else [not checked].
 pip_audit_requirements() {
-  local report status errors vulns
-  errors="$(mktemp)" || return
+  local report status errors vulns skipped
+  errors="$(mktemp)" || {
+    not_checked "pip-audit" "mktemp failed - no temp file for the pip-audit error"
+    return
+  }
   report="$(uvx pip-audit -r requirements.txt --format json 2>"$errors")"
   status=$?
   cat "$errors"
@@ -45,6 +49,10 @@ pip_audit_requirements() {
     else
       echo "pip-audit: $vulns known vulnerabilities in requirements.txt (JSON report above)"
     fi
+    # A dependency pip-audit could not audit, e.g. one not on PyPI, carries a skip_reason.
+    skipped="$(grep -o '"skip_reason": ' <<<"$report" | grep -c .)"
+    [ "$skipped" -eq 0 ] ||
+      not_checked "pip-audit" "$skipped dependencies skipped (skip_reason in the JSON report above)"
   elif grep -Eq "$net" "$errors"; then
     blocked "pip-audit" "unreachable - PyPI, OSV or package index (pip-audit error above)"
   else
