@@ -164,6 +164,47 @@ class Update(Check):
                     (self.repo / "maintenance/assets.lock").read_bytes(), lock_before
                 )
 
+    def test_an_unknown_path_does_not_stop_the_check_of_the_next(self):
+        # #298: every refused path is named, not only the first.
+        (self.repo / GATE).write_text("name: own gate\n", encoding="utf-8")
+        proc = run_script(
+            self.repo, "update", "--plugin-sha", NEWER_SHA, "README.md", GATE
+        )
+        self.assertEqual(proc.returncode, 4)
+        self.assertIn("README.md: not a target in the plugin's asset list", proc.stderr)
+        self.assertIn(
+            f"{GATE}: adapted; only outdated or unlocked copies are updated",
+            proc.stderr,
+        )
+
+    def test_an_outdated_copy_in_a_symlinked_directory_is_refused(self):
+        # #298: write_refusals checks the targets of the outdated copies, here the
+        # scanner, whose directory is a symlink; the gate is unlocked and stays allowed.
+        self.scanner.write_bytes(b"old scanner\n")
+        self.lock_scanner_as(b"old scanner\n")
+        lock = self.repo / "maintenance/assets.lock"
+        rows = self.lock_rows()
+        del rows[GATE]
+        self.write_lock(*(tuple(row) for row in rows.values()))
+        lock_before = lock.read_bytes()
+        with tempfile.TemporaryDirectory() as outside:
+            moved = Path(outside) / "scripts"
+            (self.repo / "scripts").rename(moved)
+            (self.repo / "scripts").symlink_to(moved)
+            proc = run_script(
+                self.repo, "update", "--plugin-sha", NEWER_SHA, GATE, SCANNER
+            )
+            self.assertEqual(proc.returncode, 4, proc.stdout)
+            self.assertEqual(
+                proc.stderr.strip(),
+                f"{SCANNER}: parent directory scripts is a symlink; "
+                "not writing through it",
+            )
+            self.assertEqual(
+                (moved / "maintenance-scan.sh").read_bytes(), b"old scanner\n"
+            )
+            self.assertEqual(lock.read_bytes(), lock_before)
+
     def test_a_symlinked_lock_directory_is_refused(self):
         self.scanner.write_bytes(b"old scanner\n")
         self.lock_scanner_as(b"old scanner\n")
