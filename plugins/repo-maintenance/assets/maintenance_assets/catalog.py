@@ -62,12 +62,10 @@ def parse_catalog(text: str, label: str) -> Catalog:
     """The job table and the numbered open questions of the `## Jobs` section."""
     lines = text.splitlines(keepends=True)
     bare = [line.rstrip("\r\n") for line in lines]
-    start = next((i for i, line in enumerate(bare) if line == "## Jobs"), None)
-    if start is None:
+    span = section(lines, "## Jobs")
+    if span is None:
         raise CatalogUnreadable(f"{label}: no '## Jobs' section.")
-    end = next(
-        (i for i in range(start + 1, len(bare)) if bare[i].startswith("## ")), len(bare)
-    )
+    start, end = span
     rows: dict[str, JobRow] = {}
     questions: dict[str, Question] = {}
     i = start + 1
@@ -91,6 +89,18 @@ def parse_catalog(text: str, label: str) -> Catalog:
     if not rows:
         raise CatalogUnreadable(f"{label}: no job table in the '## Jobs' section.")
     return Catalog(lines, rows, questions)
+
+
+def section(lines: list[str], heading: str) -> tuple[int, int] | None:
+    """[start, end) of the section under `heading`, up to the next `## ` heading."""
+    bare = [line.rstrip("\r\n") for line in lines]
+    start = next((i for i, line in enumerate(bare) if line == heading), None)
+    if start is None:
+        return None
+    end = next(
+        (i for i in range(start + 1, len(bare)) if bare[i].startswith("## ")), len(bare)
+    )
+    return start, end
 
 
 def template_catalog() -> Catalog:
