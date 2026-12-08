@@ -7,7 +7,7 @@
 # The scanner takes no flags (#187): it computes the scope from git and hands each language
 # its files. A backend is an executable maintenance-mutation-<lang> (r, python, bash) next to
 # the scanner, called from the repo root as `maintenance-mutation-<lang> BUDGET FILE...`:
-# BUDGET is the number of mutants it may plan (what is left of the cap), FILE... are source
+# BUDGET is the number of mutants it may plan (its share of the cap), FILE... are source
 # files, highest churn first. It runs the unmutated suite itself, mutates temporary copies
 # and prints records on stdout (stderr passes through):
 #
@@ -40,10 +40,13 @@ MUTATION_FINDINGS=()
 MUTATION_DEFERRED=()
 MUTATION_PLANNED=0
 
-# mutation_survivors - the job: scope, one backend per language within the budget, then the
-# sorted findings. Languages run in the order of their first file.
+# mutation_survivors - the job: scope, one backend per language within its share of the
+# budget, then the sorted findings. Languages run in the order of their first file. Each gets
+# what is left of the cap divided by the languages still to run (#303), so the first cannot
+# take it all; what one does not plan goes to those after it. A language whose share is 0
+# is not run and prints `[mutation] deferred (budget): <lang>, <n> files`.
 mutation_survivors() {
-  local since budget path lang languages=() files=()
+  local since budget share remaining path lang languages=() files=()
   since="$(mutation_since)"
   mutation_scope "$since"
   if [ "${#MUTATION_PRIORITY[@]}" -eq 0 ]; then
@@ -55,13 +58,19 @@ mutation_survivors() {
     lang="$(mutation_language "$path")"
     case " ${languages[*]-} " in *" $lang "*) ;; *) languages+=("$lang") ;; esac
   done
+  remaining="${#languages[@]}"
   for lang in "${languages[@]}"; do
     files=()
     for path in "${MUTATION_PRIORITY[@]}"; do
       [ "$(mutation_language "$path")" = "$lang" ] && files+=("$path")
     done
+    share=$((budget / remaining))
+    remaining=$((remaining - 1))
     MUTATION_PLANNED=0 # stays 0 unless the backend ran and passed the checks
-    if [ "$budget" -gt 0 ] && mutation_run_backend "$lang" "$budget" "${files[@]}"; then
+    if [ "$share" -eq 0 ]; then
+      echo "[mutation] deferred (budget): $lang, ${#files[@]} files"
+      MUTATION_DEFERRED+=("${files[@]}")
+    elif mutation_run_backend "$lang" "$share" "${files[@]}"; then
       budget=$((budget - MUTATION_PLANNED))
     else
       MUTATION_DEFERRED+=("${files[@]}")
