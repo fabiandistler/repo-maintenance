@@ -71,6 +71,7 @@ from maintenance_assets.lock import (
     write_lock,
 )
 from maintenance_assets.pins import repo_pins, with_repo_pins
+from maintenance_assets.repo import repo_root
 from maintenance_assets.safe_write import create_file, overwrite_file, write_refusals
 
 # State of one asset in the target repo -> what it means and what the job does with it.
@@ -134,18 +135,6 @@ def own_commit() -> str | None:
         [*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     )
     return head.stdout.strip()
-
-
-def repo_root() -> Path:
-    proc = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RepoProblem("Not inside a Git repository: run from the target repo.")
-    return Path(proc.stdout.strip())
 
 
 def updated_content(root: Path, asset: Asset) -> bytes:
