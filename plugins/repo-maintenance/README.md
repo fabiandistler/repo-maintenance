@@ -108,9 +108,9 @@ The job runs in the read-only `job-runner` agent (`agents/job-runner.md`), which
 editing tool and uses the session's model. It reads the job's entry in
 `skills/maintenance-run/references/jobs.md`, the same entry a run reads, and runs the
 plugin's own scanner, never a copy vendored into the repo. Change jobs (`doc-drift`,
-`dead-exports`, `test-flakiness`) return their change as a proposed diff. A blocked scan is
-reported in the chat and files no issue. `asset-drift` needs a bootstrapped repo, because
-it compares against the asset lock. The jobs and their modes are in
+`dead-exports`, `test-flakiness`) return their change as a proposed diff. Issues are filed
+only on request, by `maintenance-run` step 6; a blocked scan files none. `asset-drift` needs
+a bootstrapped repo, because it compares against the asset lock. The jobs and their modes are in
 [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md).
 
 ### Git hooks only
