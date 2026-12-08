@@ -233,14 +233,17 @@ baseline_timeout() {
 }
 
 # run_bashtion FILE TESTS JOBS TIMEOUT - mutate FILE; the JSON report lands in
-# $WORKDIR/report.json, its stderr streams through as it comes and is kept in
-# $WORKDIR/bashtion.err. Return 1 if bashtion left no report.
+# $WORKDIR/report.json, its stderr is kept in $WORKDIR/bashtion.err and copied to stderr
+# once bashtion exits. Return 1 if bashtion left no report.
 run_bashtion() {
   local status=0
+  # A plain file, not `2> >(tee ...)`: bashtion is an external command, so `$!` of such a
+  # process substitution stays empty and nothing waits for tee before main greps the file
+  # (#302). The redirection is complete when bashtion exits.
   "$BASHTION" --target "$1" --test "$2" --bats "$BATS" --no-coverage --no-cache \
     --workspace-include .github --jobs "$3" --timeout "$4" --format json -q \
-    >"$WORKDIR/report.json" 2> >(tee "$WORKDIR/bashtion.err" >&2) || status=$?
-  wait "$!" # tee has written all of bashtion.err before main greps it
+    >"$WORKDIR/report.json" 2>"$WORKDIR/bashtion.err" || status=$?
+  cat "$WORKDIR/bashtion.err" >&2
   [ "$status" -eq 0 ] && jq -e '.total_mutants' "$WORKDIR/report.json" >/dev/null
 }
 

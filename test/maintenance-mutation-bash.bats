@@ -185,6 +185,23 @@ EOF
   assert_stderr --partial "baseline suite red in bashtion's sandbox: src/sandboxed.sh (deferred)"
 }
 
+@test "bashtion's stderr is complete before the sandbox check reads it, even with a slow tee, and no wait error is printed (#302)" {
+  sandbox_red src/foo.sh
+  touch src/bar.sh test/bar.bats
+  mutants_for src/bar.sh 3
+  report_for src/bar.sh 3 0 0 0
+  # A tee that writes late: a backend that streams through tee without waiting for it
+  # misses the sandbox line and exits 11.
+  printf '#!/usr/bin/env bash\nsleep 1\nexec %q "$@"\n' "$(command -v tee)" >"${BATS_TEST_TMPDIR}/bin/tee"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/tee"
+  run --separate-stderr backend 300 src/foo.sh src/bar.sh
+  assert_success
+  assert_line "deferred-red src/foo.sh"
+  refute_output --partial "bashtion run failed"
+  assert_stderr --partial "baseline test suite failed before mutation testing"
+  refute_stderr --partial "not a pid or valid job spec"
+}
+
 @test "a suite red in bashtion's sandbox for every source exits 10 with the first as reason" {
   sandbox_red src/foo.sh
   run --separate-stderr backend 300 src/foo.sh
