@@ -4,8 +4,8 @@ description: >-
   Runs named jobs of the repo-maintenance catalog right now, read-only and in parallel,
   and answers in the chat: no branch, no PR, no run record. Works in any repo, with or without
   MAINTENANCE.md. Use when asked to run a maintenance job on request, to review what a
-  branch or PR changes, or for a check such as "where does this code swallow errors?" or
-  "does this logic already exist?".
+  branch or PR changes, or for a job's open question such as "where does this code swallow
+  errors?" or "does this logic already exist?".
 argument-hint: "[<job>... | all] [--diff <base>]"
 ---
 
