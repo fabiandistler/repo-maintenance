@@ -21,6 +21,7 @@ SCRIPT = PLUGIN / "assets/maintenance-assets.py"
 SKILL = PLUGIN / "skills/maintenance-run/SKILL.md"
 BOOTSTRAP = PLUGIN / "skills/maintenance-run/references/bootstrap.md"
 TEMPLATE = PLUGIN / "assets/MAINTENANCE.template.md"
+JOB_RUNNER = PLUGIN / "agents/job-runner.md"
 # The script imports its maintenance_assets package from its own directory, as `python3
 # maintenance-assets.py` puts that directory first on sys.path.
 sys.path.insert(0, str(SCRIPT.parent))
@@ -134,6 +135,7 @@ class TempRepo(unittest.TestCase):
 __all__ = [
     "BOOTSTRAP",
     "GATE",
+    "JOB_RUNNER",
     "LOCK_HEADER",
     "NEWER_SHA",
     "NOT_COPIED",
