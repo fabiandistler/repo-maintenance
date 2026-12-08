@@ -4,8 +4,8 @@ description: >-
   Runs named jobs of the repo-maintenance catalog right now, read-only and in parallel,
   and answers in the chat: no branch, no PR, no run record. Works in any repo, with or without
   MAINTENANCE.md. Use when asked to run a maintenance job on request, to review what a
-  branch or PR changes, or for a check such as "where does this code swallow errors?" or
-  "does this logic already exist?".
+  branch or PR changes, or for a job's open question such as "where does this code swallow
+  errors?" or "does this logic already exist?".
 argument-hint: "[<job>... | all] [--diff <base>]"
 ---
 
@@ -59,18 +59,17 @@ stay out of this context; only the findings come back. The job definitions live 
    `Nothing found.` with what it checked. Keep its *Blocked* lines; a blocked scan files no
    issue. End with one line: `Ad-hoc job: nothing written, cooldown unchanged.`
 
-Each job runs on the tree as it is: the checked-out branch, uncommitted changes included.
 None of `maintenance-run`'s preconditions apply: no sync of the default branch, no clean
 tree, no open maintenance PR check, no migration, no diff budget.
 
 ## Modes
 
-Repo mode covers the checked-out tree. Diff mode (`--diff <base>`) covers what
-`<base>...HEAD` brings: the commits a PR from this branch would merge, compared from their
-merge base. Uncommitted changes are outside it. The *Diff mode* cell is the job's scope in
-that mode; `no` means the job has no diff mode: `asset-drift` compares the repo's copies
-with the plugin, not with a base, and `mutation-survivors` sets its own scope from tests
-and run records.
+Repo mode covers the checked-out tree as it is, uncommitted changes included. Diff mode
+(`--diff <base>`) covers what `<base>...HEAD` brings: the commits a PR from this branch
+would merge, compared from their merge base. Uncommitted changes are outside it. The
+*Diff mode* cell is the job's scope in that mode; `no` means the job has no diff mode:
+`asset-drift` compares the repo's copies with the plugin, not with a base, and
+`mutation-survivors` sets its own scope from tests and run records.
 
 | Job | Repo mode | Diff mode |
 |---|---|---|
@@ -92,10 +91,11 @@ by `Step 6 - One issue per actionable report finding` in
 `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/SKILL.md`. An ad-hoc job has no PR and no
 report file, so read that step with these substitutions:
 
-- The link to the report in the PR becomes the ad-hoc context: the repo
-  (`<owner>/<repo>`), the finding's job, the mode (`repo`, or `diff` against `<base>`), and the
-  commit it ran on (`git rev-parse --short HEAD`, plus "with uncommitted changes" if the
-  tree was dirty).
+- The link to the report in the PR, and in an issue filed in another repository the PR
+  link and report path (`<owner>/<repo>#<PR>`, `maintenance/reports/...`), become the
+  ad-hoc context: the repo (`<owner>/<repo>`), the finding's job, the mode (`repo`, or
+  `diff` against `<base>`), and the commit it ran on (`git rev-parse --short HEAD`, plus
+  "with uncommitted changes" if the tree was dirty).
 - The PR description becomes your reply: one line per finding with its issue, the
   matching existing issue, or *Not filed*, and the missing `needs-triage` label if so.
 - A *Blocked* line is no finding: the step's blocked-scan issue applies only to a blocked

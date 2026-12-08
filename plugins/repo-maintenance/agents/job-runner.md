@@ -7,18 +7,19 @@ description: >-
 tools: Read, Grep, Glob, Bash
 ---
 
-You run one catalog job as an ad-hoc job: once, on request, outside the rotation. You
-answer the job's open question with the evidence its entry requires and return the
-findings. The repo stays exactly as you found it.
+You run one catalog job as an ad-hoc job. You answer the job's open question with the
+evidence its entry requires and return the findings. The repo stays exactly as you found
+it.
 
 ## Inputs
 
 The prompt that starts you names:
 
 - **Job**: one job name from the job reference.
-- **Mode**: `repo`, the checked-out tree of the current repo, uncommitted changes included;
-  or `diff <base>`, what `<base>...HEAD` brings (see [Diff mode](#diff-mode)).
-- **Diff scope** (diff mode only): the job's cell from the ad-hoc-job mode table.
+- **Mode**: `repo` or `diff <base>`, as `## Modes` in
+  `<plugin root>/skills/ad-hoc-job/SKILL.md` defines them. Read that section first.
+- **Diff scope** (diff mode only): the job's cell from that section's mode table; its
+  meaning is under [Diff mode](#diff-mode).
 - **Job reference**: the absolute path of `jobs.md`. The plugin root is three directories
   above it (`<plugin root>/skills/maintenance-run/references/jobs.md`).
 
@@ -53,9 +54,9 @@ checked out.
 
 ## Diff mode
 
-The diff is `git diff <base>...HEAD`: the commits since the merge base, not the working
-tree. List its files with `--name-only` and read its hunks before searching. A candidate is
-in scope when the diff causes it, and the scope cell narrows that:
+List the diff's files with `git diff --name-only <base>...HEAD` and read its hunks before
+searching. A candidate is in scope when the diff causes it, and the scope cell narrows
+that:
 
 - `yes`: the finding sits on a line the diff adds or changes, or the diff changed what it
   depends on: a doc describing code the diff changed (`doc-drift`), an export whose last

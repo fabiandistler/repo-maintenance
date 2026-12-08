@@ -18,9 +18,10 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.asset_support import JOB_RUNNER
+
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE = ROOT / ".claude-plugin/marketplace.json"
-JOB_RUNNER = ROOT / "plugins/repo-maintenance/agents/job-runner.md"
 WRITE_TOOLS = {"Edit", "Write", "NotebookEdit"}
 
 

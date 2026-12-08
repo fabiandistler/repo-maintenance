@@ -23,18 +23,29 @@ import re
 import subprocess
 import unittest
 
-from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list, catalog
+from tests.asset_support import (
+    JOB_RUNNER,
+    PLUGIN,
+    ROOT,
+    SKILL,
+    TEMPLATE,
+    asset_list,
+    catalog,
+)
 
 README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
 AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
-JOB_RUNNER = PLUGIN / "agents/job-runner.md"
-RUN_SKILL = PLUGIN / "skills/maintenance-run/SKILL.md"
 SCANNER = PLUGIN / "assets/maintenance-scan.sh"
 # Plugin files the layout block does not list: the README itself and the plugin manifest,
 # which the root README's layout covers.
 NOT_IN_LAYOUT = ("README.md", ".claude-plugin/")
 JOB_CELL = re.compile(r"^\|\s*(?:\d+\s*\|\s*)?`([a-z][a-z-]*)`\s*\|", re.MULTILINE)
+# A job's heading in references/jobs.md: number, name, scanner, output, cooldown.
+JOB_HEADING = re.compile(
+    r"^## (\d+) - ([a-z-]+)  \(scanner: (\w+), output: ([\w ]+), cooldown (\w+)\)$",
+    re.MULTILINE,
+)
 
 
 def section(text: str, heading: str) -> str:
@@ -48,6 +59,28 @@ def section(text: str, heading: str) -> str:
 
 def table_jobs(text: str, heading: str) -> list[str]:
     return JOB_CELL.findall(section(text, heading))
+
+
+def mode_cells(skill: str, column: str) -> dict[str, str]:
+    """The ad-hoc-job mode table's COLUMN as job -> cell."""
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in section(skill, "Modes").splitlines()
+        if line.startswith("|")
+    ]
+    header, _rule, *body = rows
+    index = header.index(column)
+    return {row[0].strip("`"): row[index] for row in body}
+
+
+def job_entries(jobs: str) -> dict[str, str]:
+    """references/jobs.md as job -> the entry body up to the next heading."""
+    entries = {}
+    for heading in JOB_HEADING.finditer(jobs):
+        body = jobs[heading.end() :]
+        end = re.search(r"^## ", body, re.MULTILINE)
+        entries[heading[2]] = body[: end.start()] if end else body
+    return entries
 
 
 def bootstrap_list() -> str:
@@ -110,11 +143,8 @@ class JobCatalog(unittest.TestCase):
         # cooldown as the template's row states them.
         headings = [
             (number, job, scanner, output.lower(), cooldown)
-            for number, job, scanner, output, cooldown in re.findall(
-                r"^## (\d+) - ([a-z-]+)  "
-                r"\(scanner: (\w+), output: ([\w ]+), cooldown (\w+)\)$",
-                JOBS.read_text(encoding="utf-8"),
-                re.MULTILINE,
+            for number, job, scanner, output, cooldown in JOB_HEADING.findall(
+                JOBS.read_text(encoding="utf-8")
             )
         ]
         rows = catalog.template_catalog().rows
@@ -125,23 +155,20 @@ class JobCatalog(unittest.TestCase):
         self.assertEqual(headings, expected)
 
 
-class AdHocModeTable(unittest.TestCase):
+class AdHocSkill(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.skill = AD_HOC_SKILL.read_text(encoding="utf-8")
+        cls.jobs = job_entries(JOBS.read_text(encoding="utf-8"))
+
     def test_mode_table_has_one_row_per_job_heading(self):
-        headings = re.findall(
-            r"^## \d+ - ([a-z-]+)  \(", JOBS.read_text(encoding="utf-8"), re.MULTILINE
-        )
-        self.assertTrue(headings, "no job headings in references/jobs.md")
-        rows = table_jobs(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes")
-        self.assertEqual(sorted(rows), sorted(headings))
+        self.assertTrue(self.jobs, "no job headings in references/jobs.md")
+        rows = table_jobs(self.skill, "Modes")
+        self.assertEqual(sorted(rows), sorted(self.jobs))
 
     def test_job_runner_defines_every_diff_scope(self):
         # The skill passes the Diff mode cell verbatim; the agent must know what it means.
-        cells = re.findall(
-            r"^\|\s*`[a-z-]+`\s*\|[^|]*\|\s*([^|]*?)\s*\|\s*$",
-            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes"),
-            re.MULTILINE,
-        )
-        scopes = set(cells) - {"no"}
+        scopes = set(mode_cells(self.skill, "Diff mode").values()) - {"no"}
         self.assertTrue(scopes, "no diff scopes in the ad-hoc-job mode table")
         defined = re.findall(
             r"^- `([^`]+)`",
@@ -153,14 +180,9 @@ class AdHocModeTable(unittest.TestCase):
     def test_steps_define_every_repo_mode_marker(self):
         # `all` in repo mode selects rows by their Repo mode cell; a cell other than
         # `yes` is a marker the expansion must name, or `all` handles that job by guess.
-        cells = re.findall(
-            r"^\|\s*`[a-z-]+`\s*\|\s*([^|]*?)\s*\|[^|]*\|\s*$",
-            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes"),
-            re.MULTILINE,
-        )
-        markers = set(cells) - {"yes"}
+        markers = set(mode_cells(self.skill, "Repo mode").values()) - {"yes"}
         self.assertTrue(markers, "no repo-mode markers in the ad-hoc-job mode table")
-        steps = section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Steps")
+        steps = section(self.skill, "Steps")
         for marker in sorted(markers):
             with self.subTest(marker=marker):
                 self.assertIn(marker, steps)
@@ -168,13 +190,8 @@ class AdHocModeTable(unittest.TestCase):
     def test_every_job_has_one_open_question(self):
         # The job list with no arguments shows each job's open question from its entry
         # in references/jobs.md, or from a reference the entry links to.
-        entries = re.findall(
-            r"^## \d+ - ([a-z-]+)  \(.*?\n(.*?)(?=^## |\Z)",
-            JOBS.read_text(encoding="utf-8"),
-            re.MULTILINE | re.DOTALL,
-        )
-        self.assertTrue(entries, "no job entries in references/jobs.md")
-        for job, body in entries:
+        self.assertTrue(self.jobs, "no job entries in references/jobs.md")
+        for job, body in self.jobs.items():
             linked = [
                 (JOBS.parent / name).read_text(encoding="utf-8")
                 for name in re.findall(r"\]\(([\w-]+\.md)\)", body)
@@ -185,16 +202,13 @@ class AdHocModeTable(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertEqual(len(questions), 1)
 
-
-class AdHocIssueFiling(unittest.TestCase):
     def test_issue_section_names_an_existing_run_step(self):
         steps = re.findall(
-            r"`(Step \d+ - [^`]+)`",
-            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Issues on request"),
+            r"`(Step \d+ - [^`]+)`", section(self.skill, "Issues on request")
         )
         self.assertTrue(steps, "the issue section names no maintenance-run step")
         headings = re.findall(
-            r"^## (.+)$", RUN_SKILL.read_text(encoding="utf-8"), re.MULTILINE
+            r"^## (.+)$", SKILL.read_text(encoding="utf-8"), re.MULTILINE
         )
         for step in steps:
             with self.subTest(step=step):
