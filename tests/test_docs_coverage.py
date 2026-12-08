@@ -7,9 +7,10 @@ that exist, cover every tracked plugin file, and, for a references/ directory, n
 file in it. The scanner's job list in the layout must match the scanner's usage line.
 The quick start's first-run list must name each asset the bootstrap copies, and name no
 scripts/ file the asset list does not ship. The ad-hoc-job skill's mode table must have
-exactly one row per job heading of references/jobs.md (#310), and the job-runner agent
-must define each of its diff scopes. A rename or a new file then
-fails here instead of leaving the README behind.
+exactly one row per job heading of references/jobs.md (#310), the job-runner agent must
+define each of its diff scopes, and its issue-filing section must name a maintenance-run
+step heading that exists, since it files by reference to that step (#315). A rename or a
+new file then fails here instead of leaving the README behind.
 
 Run: python3 -m unittest tests/test_docs_coverage.py
 """
@@ -26,6 +27,7 @@ README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
 AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
 JOB_RUNNER = PLUGIN / "agents/job-runner.md"
+RUN_SKILL = PLUGIN / "skills/maintenance-run/SKILL.md"
 SCANNER = PLUGIN / "assets/maintenance-scan.sh"
 # Plugin files the layout block does not list: the README itself and the plugin manifest,
 # which the root README's layout covers.
@@ -145,6 +147,21 @@ class AdHocModeTable(unittest.TestCase):
             re.MULTILINE,
         )
         self.assertEqual(sorted(scopes), sorted(defined))
+
+
+class AdHocIssueFiling(unittest.TestCase):
+    def test_issue_section_names_an_existing_run_step(self):
+        steps = re.findall(
+            r"`(Step \d+ - [^`]+)`",
+            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Issues on request"),
+        )
+        self.assertTrue(steps, "the issue section names no maintenance-run step")
+        headings = re.findall(
+            r"^## (.+)$", RUN_SKILL.read_text(encoding="utf-8"), re.MULTILINE
+        )
+        for step in steps:
+            with self.subTest(step=step):
+                self.assertIn(step, headings)
 
 
 class BootstrapList(unittest.TestCase):

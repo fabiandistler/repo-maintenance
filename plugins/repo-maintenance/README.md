@@ -100,18 +100,18 @@ Requirements: `git`, plus the tools the job's scanner needs, as listed under
 
 In any repo, bootstrapped or not, run `/ad-hoc-job <job>` in Claude Code, or ask in plain
 words ("where does this code swallow errors?"). It runs that one job now, on the checked-out
-tree with its uncommitted changes, and answers in the chat. It writes nothing: no branch,
+tree, uncommitted changes included, and answers in the chat. It writes nothing: no branch,
 no run record, no report file, no maintenance PR, and the job's cooldown is unchanged, so
-the rotation still runs it on schedule. It needs no clean tree and does not switch branches.
+the rotation still runs it on schedule. It needs no clean tree and never switches branch.
 `--diff <base>` limits the job to what `<base>...HEAD` brings, to review a PR.
 
-The job runs in the read-only `job-runner` agent (`agents/job-runner.md`), which declares no
+The job runs in the read-only `job-runner` agent, which declares no
 editing tool and uses the session's model. It reads the job's entry in
 `skills/maintenance-run/references/jobs.md`, the same entry a run reads, and runs the
 plugin's own scanner, never a copy vendored into the repo. Change jobs (`doc-drift`,
-`dead-exports`, `test-flakiness`) return their change as a proposed diff. A blocked scan is
-reported in the chat and files no issue. `asset-drift` needs a bootstrapped repo, because
-it compares against the asset lock. The jobs and their modes are in
+`dead-exports`, `test-flakiness`) return their change as a proposed diff. Issues are filed
+only on request, by `maintenance-run` step 6; a blocked scan files none. `asset-drift` needs
+a bootstrapped repo, because it compares against the asset lock. The jobs and their modes are in
 [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md).
 
 ### Git hooks only
