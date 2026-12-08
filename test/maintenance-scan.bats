@@ -230,9 +230,24 @@ python_fixture() {
   assert_success
   assert_output --partial "R: exported objects with no reference outside R/ (CANDIDATES, not proof)"
   refute_output --partial "[blocked]"
+  refute_output --partial "[not checked]"
   assert_output --partial "Required evidence per removal"
+  refute_stderr --partial "Not checked"
   run cat "$STUB_LOG"
   assert_output --partial "Rscript -e"
+}
+
+# #319: an R error (an unreadable file under tests/, an encoding error) is not an empty list.
+@test "dead-exports names a failing R exports check as not checked, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf 'Package: poppler\n' >DESCRIPTION
+  stub Rscript 1
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_output --partial "[not checked] R exports: Rscript exited 1 (error above)"
+  assert_output --partial "Required evidence per removal"
+  assert_stderr --partial "Not checked: 1 check(s)"
 }
 
 @test "dead-exports in a Python-only repo with Rscript on PATH does not run the R exports check" {

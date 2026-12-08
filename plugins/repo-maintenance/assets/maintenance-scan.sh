@@ -309,9 +309,11 @@ case "$JOB" in
                 dirs <- c("tests", "vignettes", "inst", "demo")
                 dirs <- dirs[dir.exists(dirs)]
                 paths <- if (length(dirs)) list.files(dirs, recursive = TRUE, full.names = TRUE) else character()
-                txt <- if (length(paths)) unlist(lapply(paths, readLines, warn = FALSE)) else character()
+                rd <- function(p) tryCatch(readLines(p, warn = FALSE), error = function(e) stop("cannot read ", p, ": ", conditionMessage(e), call. = FALSE))
+                txt <- if (length(paths)) unlist(lapply(paths, rd)) else character()
                 cand <- ex[!vapply(ex, function(f) any(grepl(f, txt, fixed = TRUE)), logical(1))]
-                if (!length(cand)) cat("none\n") else cat(paste0("- ", cand, collapse = "\n"), "\n")'
+                if (!length(cand)) cat("none\n") else cat(paste0("- ", cand, collapse = "\n"), "\n")' 2>&1 ||
+        not_checked "R exports" "Rscript exited $? (error above)"
     fi
     if is_r_pkg && ! has Rscript; then blocked "R exports" "tool missing - Rscript"; fi
 
