@@ -210,6 +210,27 @@ dependabot_repo() {
   [ ! -s "$STUB_LOG" ]
 }
 
+# asset-drift only reports an adapted sibling, so a new scanner can meet one from before #331.
+@test "Dependabot next to a sibling without the run check marks it not checked, no false skip" {
+  dependabot_repo
+  gh_stub
+  local assets="${BATS_TEST_TMPDIR}/assets" fn
+  for fn in github_origin dependabot_check; do
+    rm -rf "$assets" && mkdir "$assets"
+    cp "$SCAN" "$assets/maintenance-scan.sh"
+    # The current sibling minus one function stands in for one from before #331.
+    cp "$(dirname "$SCAN")/maintenance-scan-update-automation.sh" "$assets/"
+    printf 'unset -f %s\n' "$fn" >>"$assets/maintenance-scan-update-automation.sh"
+    run --separate-stderr "$assets/maintenance-scan.sh" deps-audit
+    assert_success
+    assert_output --partial "[not checked] Dependabot update runs: maintenance-scan-update-automation.sh predates #331 - update it"
+    refute_output --partial "origin is not a github.com URL"
+    refute_output --partial "command not found"
+    refute_output --partial "the update work belongs there"
+  done
+  [ ! -s "$STUB_LOG" ]
+}
+
 @test "gh missing: the check is [blocked], the rest of deps-audit runs, exit 6" {
   dependabot_repo
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit

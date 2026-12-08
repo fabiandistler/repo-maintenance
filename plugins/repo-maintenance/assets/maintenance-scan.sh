@@ -206,7 +206,10 @@ case "$JOB" in
 
     hdr "Automation"
     if has_dependabot_config; then
-      if repo="$(github_origin)"; then
+      # An adapted sibling from before #331 lacks these: asset-drift only reports those.
+      if ! declare -F github_origin >/dev/null || ! declare -F dependabot_check >/dev/null; then
+        not_checked "Dependabot update runs" "maintenance-scan-update-automation.sh predates #331 - update it"
+      elif repo="$(github_origin)"; then
         dependabot_check "$repo"
         case $? in
           0) echo "Renovate/Dependabot is configured - the update work belongs there." ;;
