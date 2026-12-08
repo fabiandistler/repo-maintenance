@@ -92,10 +92,11 @@ by `Step 6 - One issue per actionable report finding` in
 `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/SKILL.md`. An ad-hoc job has no PR and no
 report file, so read that step with these substitutions:
 
-- The link to the report in the PR becomes the ad-hoc context: the repo
-  (`<owner>/<repo>`), the finding's job, the mode (`repo`, or `diff` against `<base>`), and the
-  commit it ran on (`git rev-parse --short HEAD`, plus "with uncommitted changes" if the
-  tree was dirty).
+- The link to the report in the PR, and in an issue filed in another repository the PR
+  link and report path (`<owner>/<repo>#<PR>`, `maintenance/reports/...`), become the
+  ad-hoc context: the repo (`<owner>/<repo>`), the finding's job, the mode (`repo`, or
+  `diff` against `<base>`), and the commit it ran on (`git rev-parse --short HEAD`, plus
+  "with uncommitted changes" if the tree was dirty).
 - The PR description becomes your reply: one line per finding with its issue, the
   matching existing issue, or *Not filed*, and the missing `needs-triage` label if so.
 - A *Blocked* line is no finding: the step's blocked-scan issue applies only to a blocked
