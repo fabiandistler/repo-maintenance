@@ -44,6 +44,21 @@ SCANNER_SIBLINGS = (
 GATE = ".github/workflows/maintenance-gate.yml"
 
 
+def without_mutation_survivors(template: str) -> str:
+    """The catalog template as it was before job 9 existed, as target repos have it (#236)."""
+    lines = template.splitlines(keepends=True)
+    row = next(i for i, line in enumerate(lines) if "`mutation-survivors`" in line)
+    item = next(
+        i
+        for i, line in enumerate(lines)
+        if line.startswith("9. **mutation-survivors**")
+    )
+    end = item + 1
+    while lines[end].startswith("   "):
+        end += 1
+    return "".join(lines[:row] + lines[row + 1 : item] + lines[end:])
+
+
 def cli_docstring() -> str:
     """The module docstring of the script, which is not importable under its own name."""
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
@@ -136,4 +151,5 @@ __all__ = [
     "lock",
     "run_script",
     "sha256",
+    "without_mutation_survivors",
 ]

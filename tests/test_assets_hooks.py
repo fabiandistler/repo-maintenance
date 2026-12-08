@@ -9,7 +9,17 @@ from __future__ import annotations
 import re
 import unittest
 
-from tests.asset_support import NEWER_SHA, PLUGIN, SHA, TempRepo, run_script, sha256
+from tests.asset_support import (
+    NEWER_SHA,
+    PLUGIN,
+    SCANNER,
+    SHA,
+    TEMPLATE,
+    TempRepo,
+    run_script,
+    sha256,
+    without_mutation_survivors,
+)
 
 TOKEN_SCRIPT = "scripts/hooks/check-file-tokens.sh"
 CONFIG = ".pre-commit-config.yaml"
@@ -168,6 +178,46 @@ class FragmentHooks(HookRepo):
         self.run_ok("append-jobs")
         self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
         self.assertEqual(self.config.read_bytes(), before)
+
+
+class SummaryCounts(HookRepo):
+    def test_the_summary_adds_every_kind_of_finding(self):
+        # #297: copies, catalog findings and hook findings all non-zero at once, with
+        # counts that share bits, so that no other operator between them gives the line.
+        # For `update` or `append-jobs`: the unlocked token script and the missing job.
+        # To report: the adapted scanner, the changed job and its changed question, and
+        # the missing hook (the missing job is one of the three catalog findings).
+        scanner = self.repo / SCANNER
+        scanner.write_bytes(scanner.read_bytes() + b"# local\n")
+        template = TEMPLATE.read_text(encoding="utf-8")
+        (self.repo / "MAINTENANCE.md").write_text(
+            without_mutation_survivors(template)
+            .replace("| PR | 14d |", "| PR | 7d |", 1)
+            .replace("Proven by running the", "Proven by reading the"),
+            encoding="utf-8",
+        )
+        self.config.write_text(
+            self.config.read_text(encoding="utf-8").replace(
+                "      - id: check-executables-have-shebangs\n", ""
+            ),
+            encoding="utf-8",
+        )
+        out = self.check()
+        self.assertEqual(
+            {TOKEN_SCRIPT: "unlocked", SCANNER: "adapted"},
+            {path: s for path, s in self.states().items() if s != "current"},
+        )
+        findings = re.findall(
+            r"^((?:missing|changed)-(?:job|question|hook)) ", out, re.MULTILINE
+        )
+        self.assertEqual(
+            ["changed-job", "changed-question", "missing-job", "missing-hook"],
+            findings,
+        )
+        self.assertEqual(
+            "summary   2 for `update` or `append-jobs`, 4 to report",
+            out.splitlines()[-1],
+        )
 
 
 if __name__ == "__main__":

@@ -10,7 +10,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.asset_support import TEMPLATE, TempRepo, catalog, run_script
+from tests.asset_support import (
+    TEMPLATE,
+    TempRepo,
+    catalog,
+    run_script,
+    without_mutation_survivors,
+)
 
 
 def with_last_run_column(text: str) -> str:
@@ -34,18 +40,7 @@ class CatalogJobs(TempRepo):
         self.catalog.write_text(text, encoding="utf-8")
 
     def without_mutation_survivors(self) -> str:
-        """The template as it was before job 9 existed, as target repos have it (#236)."""
-        lines = self.template.splitlines(keepends=True)
-        row = next(i for i, line in enumerate(lines) if "`mutation-survivors`" in line)
-        item = next(
-            i
-            for i, line in enumerate(lines)
-            if line.startswith("9. **mutation-survivors**")
-        )
-        end = item + 1
-        while lines[end].startswith("   "):
-            end += 1
-        return "".join(lines[:row] + lines[row + 1 : item] + lines[end:])
+        return without_mutation_survivors(self.template)
 
     def test_the_template_parses_and_lists_mutation_survivors(self):
         # #236: one report job on a 30-day cooldown, after asset-drift.
