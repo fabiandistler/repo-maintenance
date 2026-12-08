@@ -59,18 +59,17 @@ stay out of this context; only the findings come back. The job definitions live 
    `Nothing found.` with what it checked. Keep its *Blocked* lines; a blocked scan files no
    issue. End with one line: `Ad-hoc job: nothing written, cooldown unchanged.`
 
-Each job runs on the tree as it is: the checked-out branch, uncommitted changes included.
 None of `maintenance-run`'s preconditions apply: no sync of the default branch, no clean
 tree, no open maintenance PR check, no migration, no diff budget.
 
 ## Modes
 
-Repo mode covers the checked-out tree. Diff mode (`--diff <base>`) covers what
-`<base>...HEAD` brings: the commits a PR from this branch would merge, compared from their
-merge base. Uncommitted changes are outside it. The *Diff mode* cell is the job's scope in
-that mode; `no` means the job has no diff mode: `asset-drift` compares the repo's copies
-with the plugin, not with a base, and `mutation-survivors` sets its own scope from tests
-and run records.
+Repo mode covers the checked-out tree as it is, uncommitted changes included. Diff mode
+(`--diff <base>`) covers what `<base>...HEAD` brings: the commits a PR from this branch
+would merge, compared from their merge base. Uncommitted changes are outside it. The
+*Diff mode* cell is the job's scope in that mode; `no` means the job has no diff mode:
+`asset-drift` compares the repo's copies with the plugin, not with a base, and
+`mutation-survivors` sets its own scope from tests and run records.
 
 | Job | Repo mode | Diff mode |
 |---|---|---|
