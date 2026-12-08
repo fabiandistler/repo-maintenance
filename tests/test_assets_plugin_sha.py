@@ -80,7 +80,23 @@ class PluginCommit(TempRepo):
                     "rev-parse HEAD",
                 ):
                     self.assertIn(named, proc.stderr)
+                self.assert_only_the_script_speaks(proc.stderr)
                 self.assertEqual(self.files(), set(), "the target repo gains no file")
+
+    def assert_only_the_script_speaks(self, stderr: str) -> None:
+        # Git's own complaint (`fatal: not a git repository`, or `fatal: path ... exists
+        # on disk, but not in 'HEAD'`) stays captured: stderr is argparse's usage line
+        # and the script's message, nothing else (#301).
+        self.assertNotIn("fatal:", stderr)
+        usage, _, message = stderr.partition("\n")
+        self.assertTrue(usage.startswith("usage: maintenance-assets.py"), stderr)
+        self.assertTrue(
+            message.startswith(
+                "maintenance-assets.py: error: --plugin-sha is required here"
+            ),
+            stderr,
+        )
+        self.assertTrue(message.endswith('rev-parse HEAD)"\n'), stderr)
 
     def test_a_cache_directory_named_after_the_commit_is_that_commit(self):
         script = self.plugin_at(f"cache/repo-maintenance/repo-maintenance/{SHA}")
