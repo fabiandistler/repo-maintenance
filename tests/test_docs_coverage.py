@@ -7,7 +7,8 @@ that exist, cover every tracked plugin file, and, for a references/ directory, n
 file in it. The scanner's job list in the layout must match the scanner's usage line.
 The quick start's first-run list must name each asset the bootstrap copies, and name no
 scripts/ file the asset list does not ship. The ad-hoc-job skill's mode table must have
-exactly one row per job heading of references/jobs.md (#310). A rename or a new file then
+exactly one row per job heading of references/jobs.md (#310), and the job-runner agent
+must define each of its diff scopes. A rename or a new file then
 fails here instead of leaving the README behind.
 
 Run: python3 -m unittest tests/test_docs_coverage.py
@@ -24,6 +25,7 @@ from tests.asset_support import PLUGIN, ROOT, TEMPLATE, asset_list, catalog
 README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
 AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
+JOB_RUNNER = PLUGIN / "agents/job-runner.md"
 SCANNER = PLUGIN / "assets/maintenance-scan.sh"
 # Plugin files the layout block does not list: the README itself and the plugin manifest,
 # which the root README's layout covers.
@@ -127,6 +129,22 @@ class AdHocModeTable(unittest.TestCase):
         self.assertTrue(headings, "no job headings in references/jobs.md")
         rows = table_jobs(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes")
         self.assertEqual(sorted(rows), sorted(headings))
+
+    def test_job_runner_defines_every_diff_scope(self):
+        # The skill passes the Diff mode cell verbatim; the agent must know what it means.
+        cells = re.findall(
+            r"^\|\s*`[a-z-]+`\s*\|[^|]*\|\s*([^|]*?)\s*\|\s*$",
+            section(AD_HOC_SKILL.read_text(encoding="utf-8"), "Modes"),
+            re.MULTILINE,
+        )
+        scopes = set(cells) - {"no"}
+        self.assertTrue(scopes, "no diff scopes in the ad-hoc-job mode table")
+        defined = re.findall(
+            r"^- `([^`]+)`",
+            section(JOB_RUNNER.read_text(encoding="utf-8"), "Diff mode"),
+            re.MULTILINE,
+        )
+        self.assertEqual(sorted(scopes), sorted(defined))
 
 
 class BootstrapList(unittest.TestCase):
