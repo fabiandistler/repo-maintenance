@@ -32,7 +32,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import math
-import subprocess
 import sys
 from pathlib import Path
 
@@ -40,6 +39,7 @@ from maintenance_assets.asset_list import CATALOG
 from maintenance_assets.catalog import parse_catalog, read_catalog
 from maintenance_assets.errors import Refused, RepoProblem
 from maintenance_assets.migrate import migrate
+from maintenance_assets.repo import repo_root
 from maintenance_assets.runs import (
     NOT_JOBS,
     RUNS,
@@ -66,18 +66,6 @@ Exit codes: 0 done (due: also when no job is due), 1 broken report references (c
   MAINTENANCE.md missing or not migrated, malformed job table or run record),
   4 refused (record: exists, unknown job, symlinked path); nothing was written
 """
-
-
-def repo_root() -> Path:
-    proc = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RepoProblem("Not inside a Git repository: run from the target repo.")
-    return Path(proc.stdout.strip())
 
 
 def migrated_catalog(root: Path):
