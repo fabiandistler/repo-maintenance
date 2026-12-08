@@ -98,20 +98,21 @@ Next job:  <name> (due from <date>)
 Requirements: `git`, plus the tools the job's scanner needs, as listed under
 [Maintenance runs](#maintenance-runs). A missing tool becomes a blocked check here too.
 
-In any repo, bootstrapped or not, run `/ad-hoc-job <job>` in Claude Code, or ask in plain
-words ("where does this code swallow errors?"). It runs that one job now, on the checked-out
-tree, uncommitted changes included, and answers in the chat. It writes nothing: no branch,
-no run record, no report file, no maintenance PR, and the job's cooldown is unchanged, so
-the rotation still runs it on schedule. It needs no clean tree and never switches branch.
-`--diff <base>` limits the job to what `<base>...HEAD` brings, to review a PR.
+In any repo, bootstrapped or not, run `/ad-hoc-job <job>...` or `all` in Claude Code, or
+ask in plain words ("where does this code swallow errors?"). It runs the jobs now, in
+parallel, on the checked-out tree, uncommitted changes included, and answers in the chat.
+It writes nothing (no branch, run record, report file or maintenance PR), and the
+cooldown is unchanged, so the rotation still runs the job on schedule. It needs no clean
+tree and never switches branch. `--diff <base>` limits a job to what `<base>...HEAD`
+brings, to review a PR.
 
-The job runs in the read-only `job-runner` agent, which declares no
-editing tool and uses the session's model. It reads the job's entry in
-`skills/maintenance-run/references/jobs.md`, the same entry a run reads, and runs the
-plugin's own scanner, never a copy vendored into the repo. Change jobs (`doc-drift`,
-`dead-exports`, `test-flakiness`) return their change as a proposed diff. Issues are filed
-only on request, by `maintenance-run` step 6; a blocked scan files none. `asset-drift` needs
-a bootstrapped repo, because it compares against the asset lock. The jobs and their modes are in
+Each job runs in a read-only `job-runner` agent, which declares no editing tool and uses
+the session's model. It reads the job's entry in `skills/maintenance-run/references/jobs.md`,
+the same entry a run reads, and runs the plugin's own scanner, never a vendored copy.
+Change jobs (`doc-drift`, `dead-exports`, `test-flakiness`) return their change as a
+proposed diff. Issues are filed only on request, by `maintenance-run` step 6; a blocked scan
+files none. `asset-drift` needs a bootstrapped repo. With no arguments it lists the jobs;
+their modes, and what `all` runs, are in
 [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md).
 
 ### Git hooks only

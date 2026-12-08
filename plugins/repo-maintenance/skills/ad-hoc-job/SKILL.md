@@ -1,33 +1,45 @@
 ---
 name: ad-hoc-job
 description: >-
-  Runs a named job of the repo-maintenance catalog right now, read-only, and answers in
-  the chat: no branch, no PR, no run record. Works in any repo, with or without
+  Runs named jobs of the repo-maintenance catalog right now, read-only and in parallel,
+  and answers in the chat: no branch, no PR, no run record. Works in any repo, with or without
   MAINTENANCE.md. Use when asked to run a maintenance job on request, to review what a
   branch or PR changes, or for a check such as "where does this code swallow errors?" or
   "does this logic already exist?".
-argument-hint: "<job> [--diff <base>]"
+argument-hint: "[<job>... | all] [--diff <base>]"
 ---
 
 # ad-hoc-job
 
-An ad-hoc job runs one catalog job once, on request, outside the rotation. The answer
+An ad-hoc job runs a catalog job once, on request, outside the rotation. The answer
 goes to the chat only. The repo stays as it is: no branch, no run record, no report
 file, no maintenance PR, and the job's cooldown and score are unchanged.
 
-This skill is a thin orchestrator. The job itself runs in a read-only
+This skill is a thin orchestrator. Each job runs in its own read-only
 `repo-maintenance:job-runner` agent, so the scanner output and the evidence gathering
-stay out of this context. The job definitions live in one place,
+stay out of this context; only the findings come back. The job definitions live in one place,
 `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`, which
 `maintenance-run` reads too.
 
 ## Steps
 
-1. **Validate**, before any agent starts. The arguments are exactly one job name,
-   optionally followed by `--diff <base>`. Refuse, with the reason and the valid choices,
-   and stop when:
-   - the name is not a row of the mode table: list the table's jobs;
-   - the job's cell for the mode rules it out: `asset-drift` needs
+1. **List**, when there are no arguments: one line per row of the mode table, in table
+   order, with the job, its `**Open question:**` line from its entry in the job reference
+   (or from the reference the entry links to), and its *Repo mode* and *Diff mode* cells.
+   Start no agent and stop.
+2. **Validate** every argument before any agent starts. The arguments are one or more job
+   names, or `all` alone, optionally followed by `--diff <base>`. Expand `all` from the mode
+   table, in table order:
+   - repo mode: every row whose *Repo mode* cell is `yes`, plus the bootstrapped repos only
+     row when `maintenance/assets.lock` exists; never the row marked yes, not in `all`
+     (that job runs by name only, because it runs for a long time);
+   - diff mode: every row whose *Diff mode* cell is not `no`.
+
+   Drop repeated names. Refuse the whole call, naming every invalid argument with its
+   reason and the valid choices, and stop when:
+   - a name is not a row of the mode table: list the table's jobs;
+   - `all` comes with job names;
+   - a job's cell for the mode rules it out: `asset-drift` needs
      `maintenance/assets.lock` at the repo's top level, which only the bootstrap writes; a
      *Diff mode* cell `no` refuses `--diff` with the reason in [Modes](#modes) and lists
      the jobs that support it;
@@ -35,18 +47,19 @@ stay out of this context. The job definitions live in one place,
    - in diff mode, `<base>` is missing, or `git merge-base <base> HEAD` fails: the base is
      unknown here (not fetched, misspelt) or shares no history with `HEAD`. Name the base
      and suggest `git fetch` for a remote branch; do not fetch yourself.
-2. **Start** one `repo-maintenance:job-runner` agent with these inputs:
+3. **Start** one `repo-maintenance:job-runner` agent per job, all in one message so they
+   run in parallel, each with these inputs:
    - Job: `<job>`
    - Mode: `repo`, or `diff <base>`
    - Diff scope (diff mode only): the job's *Diff mode* cell, verbatim
    - Job reference: the absolute path of
      `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`
-3. **Answer** with the agent's findings as it returned them: heading, location, evidence
-   and proposal per finding, or its explicit `Nothing found.` with what it checked. Keep
-   its *Blocked* lines; a blocked scan files no issue. End with one line: `Ad-hoc job:
-   nothing written, cooldown unchanged.`
+4. **Answer** with each agent's findings as it returned them, one section per job in the
+   order of step 2: heading, location, evidence and proposal per finding, or its explicit
+   `Nothing found.` with what it checked. Keep its *Blocked* lines; a blocked scan files no
+   issue. End with one line: `Ad-hoc job: nothing written, cooldown unchanged.`
 
-The job runs on the tree as it is: the checked-out branch, uncommitted changes included.
+Each job runs on the tree as it is: the checked-out branch, uncommitted changes included.
 None of `maintenance-run`'s preconditions apply: no sync of the default branch, no clean
 tree, no open maintenance PR check, no migration, no diff budget.
 
@@ -80,7 +93,7 @@ by `Step 6 - One issue per actionable report finding` in
 report file, so read that step with these substitutions:
 
 - The link to the report in the PR becomes the ad-hoc context: the repo
-  (`<owner>/<repo>`), the job, the mode (`repo`, or `diff` against `<base>`), and the
+  (`<owner>/<repo>`), the finding's job, the mode (`repo`, or `diff` against `<base>`), and the
   commit it ran on (`git rev-parse --short HEAD`, plus "with uncommitted changes" if the
   tree was dirty).
 - The PR description becomes your reply: one line per finding with its issue, the
