@@ -79,6 +79,13 @@ finding is a judgement call; a judgement call alone does not fail the PR.
    or network dependency is replaced at its source, never by loosening the assertion.
    Sources: `MAINTENANCE.md` (*Jobs*, question 5, and the test-flakiness row of the table
    of analogues), the job reference (`test-flakiness`).
+   The unittests also run outside the baseline: `mutation-survivors` runs the suite under
+   `tests/` in a clean copy with the backend's interpreter, without the packages the
+   baseline adds through `uv run --with`. A test that needs such a package fails without it
+   only where the baseline says it is there and skips elsewhere, as
+   `tests/test_mutation_python_pytest.py` does with `MAINTENANCE_BASELINE_PYTEST`; a test
+   that fails without it everywhere is a finding. Source: `MAINTENANCE.md` (the
+   mutation-survivors row of the table of analogues), PR #335.
 7. **A failure never becomes an empty result.** An error, a 403, missing auth or a page not
    fetched means the check failed, not "nothing found". Code that turns a failure into an
    empty list, a skipped section or exit 0 is a finding. Sources:
