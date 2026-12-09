@@ -94,6 +94,9 @@ CALLERS = {
         },
         {
             "actions": "write",
+            # read for a failed implementer run's annotations, to retry a
+            # usage-limit failure once (agents ADR-0035).
+            "checks": "read",
             "contents": "read",
             "issues": "read",
             "pull-requests": "read",

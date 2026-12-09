@@ -53,14 +53,17 @@ jobs:
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion != 'skipped'
     # The called starter's scopes: actions: write to read the implementer's
-    # runs and dispatch it, the rest to read the waiting issues, their pull
-    # requests and branches. Its report-failure job asks for actions: write.
+    # runs and dispatch it, checks: read for a failed run's annotations, to
+    # retry a usage-limit failure once (agents ADR-0035), the rest to read the
+    # waiting issues, their pull requests and branches. Its report-failure job
+    # asks for actions: write.
     permissions:
       actions: write
+      checks: read
       contents: read
       issues: read
       pull-requests: read
-    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@8999235911e89c21e7e8f0f9bf447105c52c4680 # agents main, 2026-12-06
+    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@1055756f8af5b06cbd37abacf8bd9e2dc0224e0d # agents main, 2026-12-09
     with:
       workflow_file: implementer.yml
       # Where report-failure files a failed starter of a queue run that the
