@@ -149,7 +149,7 @@ EOF2
   run --separate-stderr "$BASELINE"
   assert_success
   local package pin_line
-  for package in ruff shellcheck-py zizmor actionlint-py prek; do
+  for package in ruff shellcheck-py zizmor actionlint-py prek pytest; do
     # The log line that installs the pinned package, by `pkg@` or `pkg==`.
     pin_line=$(grep -E "(^| )(--from |--with )?${package}(@|==)[0-9]" "$TOOL_LOG" | head -1)
     [ -n "$pin_line" ] || fail "no uv or uvx call pins ${package}"

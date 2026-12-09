@@ -1,4 +1,9 @@
-"""The Python backend under a real pytest, in a repo that turns warnings into errors (#333)."""
+"""The Python backend under a real pytest, in a repo that turns warnings into errors (#333).
+
+Run: bash scripts/maintenance-baseline.sh, or with its pinned pytest directly:
+uv run --no-project --python python3 --with pytest==8.4.2 -- \
+    python3 -m unittest tests/test_mutation_python_pytest.py
+"""
 
 import importlib.util
 
