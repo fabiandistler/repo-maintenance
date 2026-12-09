@@ -1,39 +1,20 @@
 """The Python backend under a real pytest, in a repo that turns warnings into errors (#333)."""
 
-import shutil
-import subprocess
-import sys
+import importlib.util
 
-from tests.test_mutation_python import BACKEND, BackendCase, mutant
-
-# The version of the #333 reproduction; the cutoff keeps its dependencies reproducible.
-PYTEST = "pytest==8.4.2"
-UV_RUN = [
-    "uv",
-    "run",
-    "--no-project",
-    "--exclude-newer",
-    "2026-11-17T00:00:00Z",
-    "--python",
-    sys.executable,
-    "--with",
-    PYTEST,
-    "--",
-    "python",
-]
+from tests.test_mutation_python import BackendCase, mutant
 
 
 class StrictWarnings(BackendCase):
     def setUp(self):
         super().setUp()
-        if shutil.which("uv") is None:
-            self.skipTest("uv not on PATH")
-        # The tests run without pytest; uv provides it, from its cache or the index.
-        probe = subprocess.run(
-            [*UV_RUN, "-c", "import pytest"], capture_output=True, check=False
-        )
-        if probe.returncode != 0:
-            self.skipTest(f"uv cannot provide {PYTEST}")
+        # The baseline runs the unittests with its pinned pytest (PYTEST in
+        # scripts/maintenance-baseline.sh); without it this test fails, not skips.
+        if importlib.util.find_spec("pytest") is None:
+            self.fail(
+                "pytest is not importable: run the unittests through "
+                "scripts/maintenance-baseline.sh, which provides its pinned pytest"
+            )
         (self.repo / "pyproject.toml").write_text(
             '[tool.pytest.ini_options]\nfilterwarnings = ["error"]\n', encoding="utf-8"
         )
@@ -44,13 +25,6 @@ class StrictWarnings(BackendCase):
             # Fails the import of calc, so pytest reports a collection error.
             mutant("crash", "core/C"),
         ]
-        entry_point = self.tmp / "backend-under-pytest.py"
-        entry_point.write_text(
-            "import os, sys\n"
-            f"command = {[*UV_RUN, str(BACKEND)]!r}\n"
-            "os.execvp(command[0], command + sys.argv[1:])\n",
-            encoding="utf-8",
-        )
-        records = self.records(300, "calc.py", entry_point=entry_point)
+        records = self.records(300, "calc.py")
         self.assertIn("count assertion 1", records)
         self.assertIn("count crash 1", records)
