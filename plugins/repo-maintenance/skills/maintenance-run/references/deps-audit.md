@@ -1,7 +1,5 @@
 # Dependency audit
 
-**Open question:** Will these updates break me, and does this advisory hit code we call?
-
 **Where the scan runs:**
 
 - uv projects (`uv.lock`) with GitHub Actions: in CI, workflow `maintenance-deps-audit`

@@ -207,23 +207,25 @@ unmerged leaves its job due.
 
 ## Job catalog
 
-| Job | Open question the run answers |
-|---|---|
-| `deps-audit` | Will these updates break me? Does this advisory hit code we call? |
-| `doc-drift` | Do the docs still describe what the code does? |
-| `dead-exports` | Is this export really dead outside the package? |
-| `error-edges` | Where does the code swallow an error silently? |
-| `test-flakiness` | Is the time, randomness, or network dependency intentional? |
-| `perf-quickwins` | Measurably slow, or just ugly? |
-| `semantic-duplication` | Does this logic already exist elsewhere in a different shape? |
-| `asset-drift` | Is the adapted copy a change to keep, or drift to resolve? |
-| `mutation-survivors` | Is this survivor a real test gap or an equivalent mutant? |
+Each job's row (scanner, output, cooldown) and its open question are in the `## Jobs`
+section of the template, the only place a job's open question is stated:
+[`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md#jobs).
 
-The template is the source of truth for cooldowns and output type (PR or report), except
-that a repo can retire a job by setting its cooldown to `off`: never due, and not proposed
-again by `asset-drift`. Template:
-[`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md). Evidence rules and abort
-criteria per job are in
+| Job |
+|---|
+| `deps-audit` |
+| `doc-drift` |
+| `dead-exports` |
+| `error-edges` |
+| `test-flakiness` |
+| `perf-quickwins` |
+| `semantic-duplication` |
+| `asset-drift` |
+| `mutation-survivors` |
+
+The template is the source of truth for open questions, cooldowns and output type (PR or
+report), except that a repo can retire a job by setting its cooldown to `off`: never due,
+and not proposed again by `asset-drift`. Evidence rules and abort criteria per job are in
 [`skills/maintenance-run/references/jobs.md`](skills/maintenance-run/references/jobs.md).
 Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill reads.
 

@@ -1,7 +1,10 @@
 # Job details
 
 Nine jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
-For every job: a finding without evidence is not reported.
+A job's row and its open question live in one place: the numbered list under `## Jobs` in
+the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in a
+bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
+rules and abort criteria. For every job: a finding without evidence is not reported.
 
 ---
 
@@ -12,8 +15,6 @@ Read [Dependency audit](deps-audit.md) for the scan sources, evidence requiremen
 ---
 
 ## 2 - doc-drift  (scanner: no, output: PR, cooldown 14d)
-
-**Open question:** Do the docs still describe what the code does?
 
 **Baseline:** green, as required by precondition 3. Red or missing -> report the drift
 instead of correcting the documentation.
@@ -31,8 +32,6 @@ not into the diff, and SKILL.md step 6 files it as an issue.
 ---
 
 ## 3 - dead-exports  (scanner: yes, output: PR, cooldown 14d)
-
-**Open question:** Is this export really dead across the package boundary?
 
 Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
 `lintr::object_usage_linter`). This job handles only the rest: exported functions that no
@@ -70,8 +69,6 @@ issue for each removal the evidence supports.
 
 ## 4 - error-edges  (scanner: no, output: report, cooldown 14d)
 
-**Open question:** Where does the code swallow an error someone should see?
-
 API and IO edges without error handling, or that swallow errors silently:
 
 - `try(..., silent = TRUE)` without checking the result
@@ -89,8 +86,6 @@ Report with file/line, impact when it fails, proposal.
 ---
 
 ## 5 - test-flakiness  (scanner: yes, output: PR, cooldown 30d)
-
-**Open question:** Is this time, randomness, or network dependency in the test intentional?
 
 `scripts/maintenance-scan.sh test-flakiness` lists candidates via grep (Sys.time, sample
 without set.seed, sleep, real HTTP calls) plus a cross-check for seeds that are set. It needs
@@ -111,8 +106,6 @@ files it.
 
 ## 6 - perf-quickwins  (scanner: no, output: report, cooldown 30d)
 
-**Open question:** Is this measurably slow, or does it just look ugly?
-
 N+1 patterns and excessive copying. In R especially:
 
 - `rbind`/`cbind` in loops instead of `rbindlist` / preallocation
@@ -131,8 +124,6 @@ go into the report.
 ---
 
 ## 7 - semantic-duplication  (scanner: no, output: report, cooldown 30d)
-
-**Open question:** Does this logic already exist elsewhere in a different shape?
 
 Agent-written code accumulates the same logic written differently in several places.
 Token-based duplicate detectors do not see it, and a diff review only sees one side of it.
@@ -166,8 +157,6 @@ duplicate - name the difference in the report instead.
 ---
 
 ## 8 - asset-drift  (scanner: yes, output: PR or report, cooldown 30d)
-
-**Open question:** Is the adapted copy a change to keep, or drift to resolve?
 
 The bootstrap copies plugin assets into the repo (scanner, helpers, CI gates) and records
 each copy in `maintenance/assets.lock`: path, source, plugin commit, SHA-256 of the copy as
@@ -280,8 +269,6 @@ current plugin (pins aside), and ends in the report, never in an overwrite.
 ---
 
 ## 9 - mutation-survivors  (scanner: yes, output: report, cooldown 30d)
-
-**Open question:** Is this survivor a real test gap or an equivalent mutant?
 
 A survivor is a mutant the full test suite does not detect. It shows a test gap, a behavior
 no test pins, unless it is an equivalent mutant, which no test could tell from the original.

@@ -17,15 +17,18 @@ file, no maintenance PR, and the job's cooldown and score are unchanged.
 
 This skill is a thin orchestrator. Each job runs in its own read-only
 `repo-maintenance:job-runner` agent, so the scanner output and the evidence gathering
-stay out of this context; only the findings come back. The job definitions live in one place,
-`${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`, which
-`maintenance-run` reads too.
+stay out of this context; only the findings come back. A job is defined in two plugin
+files that `maintenance-run` reads too: its row and open question in the `## Jobs` section
+of the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md`, and its
+evidence rules and abort criteria in
+`${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`.
 
 ## Steps
 
 1. **List**, when there are no arguments: one line per row of the mode table, in table
-   order, with the job, its `**Open question:**` line from its entry in the job reference
-   (or from the reference the entry links to), and its *Repo mode* and *Diff mode* cells.
+   order, with the job, its open question from its numbered item under `## Jobs` in
+   `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (the question only, without the
+   evidence summary after it), and its *Repo mode* and *Diff mode* cells.
    Start no agent and stop.
 2. **Validate** every argument before any agent starts. The arguments are one or more job
    names, or `all` alone, optionally followed by `--diff <base>`. Expand `all` from the mode

@@ -7,8 +7,8 @@ description: >-
 tools: Read, Grep, Glob, Bash
 ---
 
-You run one catalog job as an ad-hoc job. You answer the job's open question with the
-evidence its entry requires and return the findings. The repo stays exactly as you found
+You run one catalog job as an ad-hoc job. You answer the job's open question from the
+catalog template with the evidence its entry in the job reference requires and return the findings. The repo stays exactly as you found
 it.
 
 ## Inputs
@@ -28,10 +28,12 @@ checked out.
 
 ## Steps
 
-1. Read the job's `## <n> - <job>` entry in the job reference, and every job reference it
-   links to (deps-audit's is `deps-audit.md` next to it). The entry is the single source
-   of the open question, the evidence rules and the abort criteria. Read it with these
-   substitutions:
+1. Read the job's open question: its numbered item under `## Jobs` in
+   `<plugin root>/assets/MAINTENANCE.template.md`, the catalog template and the only
+   place a job's open question is stated. Then read the job's `## <n> - <job>` entry in the
+   job reference, and every job reference it links to (deps-audit's is `deps-audit.md`
+   next to it): they hold the evidence rules and the abort criteria. Read the entry with
+   these substitutions:
    - `${CLAUDE_PLUGIN_ROOT}` is the plugin root.
    - `scripts/maintenance-<name>` is `<plugin root>/assets/maintenance-<name>`: the plugin's
      scanner answers, never a copy vendored into the repo.

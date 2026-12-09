@@ -9,10 +9,14 @@ The quick start's first-run list must name each asset the bootstrap copies, and 
 scripts/ file the asset list does not ship. The ad-hoc-job skill's mode table must have
 exactly one row per job heading of references/jobs.md (#310), the job-runner agent must
 define each of its diff scopes, its steps must name each repo-mode marker that `all`
-selects by, every job must have one open question for the job list (#314), and its
+selects by, and its
 issue-filing section must name a maintenance-run
 step heading that exists, since it files by reference to that step (#315). A rename or a
 new file then fails here instead of leaving the README behind.
+
+A job's open question has one home, the template's `## Jobs` section (#341): no other
+Markdown file in the plugin may state one, by an `**Open question:**` line, an open-question
+table column or the wording of a template question.
 
 Run: python3 -m unittest tests/test_docs_coverage.py
 """
@@ -187,21 +191,6 @@ class AdHocSkill(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, steps)
 
-    def test_every_job_has_one_open_question(self):
-        # The job list with no arguments shows each job's open question from its entry
-        # in references/jobs.md, or from a reference the entry links to.
-        self.assertTrue(self.jobs, "no job entries in references/jobs.md")
-        for job, body in self.jobs.items():
-            linked = [
-                (JOBS.parent / name).read_text(encoding="utf-8")
-                for name in re.findall(r"\]\(([\w-]+\.md)\)", body)
-            ]
-            questions = re.findall(
-                r"^\*\*Open question:\*\*", "\n".join([body, *linked]), re.MULTILINE
-            )
-            with self.subTest(job=job):
-                self.assertEqual(len(questions), 1)
-
     def test_issue_section_names_an_existing_run_step(self):
         steps = re.findall(
             r"`(Step \d+ - [^`]+)`", section(self.skill, "Issues on request")
@@ -213,6 +202,80 @@ class AdHocSkill(unittest.TestCase):
         for step in steps:
             with self.subTest(step=step):
                 self.assertIn(step, headings)
+
+
+# A restatement of a job's open question outside the template: the label the job
+# reference used, or a table column for it.
+OPEN_QUESTION_MARKER = re.compile(
+    r"^\*\*Open question:\*\*|^\|.*\bopen question\b.*\|", re.IGNORECASE | re.MULTILINE
+)
+
+
+def template_questions() -> dict[str, str]:
+    """Job -> its open question in the template, without the evidence summary after it."""
+    questions = {}
+    for job, question in catalog.template_catalog().questions.items():
+        wording = question.text.split(" - ", 1)[1]
+        questions[job] = wording[: wording.index("?") + 1]
+    return questions
+
+
+def stated_questions(text: str, questions: dict[str, str]) -> list[str]:
+    """What in TEXT states a job's open question: markers and template wordings."""
+    found = [match[0] for match in OPEN_QUESTION_MARKER.finditer(text)]
+    flat = " ".join(text.split()).lower()
+    found += [
+        f"{job}: {wording}"
+        for job, wording in questions.items()
+        if " ".join(wording.split()).lower() in flat
+    ]
+    return found
+
+
+class OpenQuestionHome(unittest.TestCase):
+    """The template is the only plugin file that states a job's open question (#341)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.questions = template_questions()
+
+    def test_template_has_a_question_per_job(self):
+        jobs = table_jobs(TEMPLATE.read_text(encoding="utf-8"), "Jobs")
+        self.assertEqual(sorted(self.questions), sorted(jobs))
+        for job, wording in self.questions.items():
+            with self.subTest(job=job):
+                self.assertTrue(wording.endswith("?") and len(wording) > 10, wording)
+
+    def test_no_other_plugin_markdown_states_a_question(self):
+        template = TEMPLATE.relative_to(PLUGIN).as_posix()
+        names = [
+            name
+            for name in tracked_plugin_files()
+            if name.endswith(".md") and name != template
+        ]
+        self.assertIn("skills/maintenance-run/references/jobs.md", names)
+        for name in names:
+            text = (PLUGIN / name).read_text(encoding="utf-8")
+            with self.subTest(file=name):
+                self.assertEqual(stated_questions(text, self.questions), [])
+
+    def test_guard_catches_each_kind_of_restatement(self):
+        # The guard itself: each way a file used to restate a question is caught, also
+        # when the wording wraps across lines.
+        questions = {
+            "perf-quickwins": "Is this measurably slow, or does it just look ugly?"
+        }
+        restated = {
+            "label": "## 6 - perf-quickwins\n\n**Open question:** Anything?\n",
+            "column": "| Job | Open question the run answers |\n|---|---|\n",
+            "wording": "The run asks: is this measurably slow, or\n  does it just look ugly?\n",
+        }
+        for kind, text in restated.items():
+            with self.subTest(kind=kind):
+                self.assertTrue(stated_questions(text, questions))
+        self.assertEqual(
+            stated_questions("Evidence: a benchmark before and after.\n", questions), []
+        )
 
 
 class BootstrapList(unittest.TestCase):
