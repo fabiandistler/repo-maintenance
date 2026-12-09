@@ -66,6 +66,8 @@ import maintenance_mutation_crashlog  # noqa: E402,F401
 
 # Also the pytest plugin (PYTEST_PLUGINS), so pytest never has to be imported here.
 CRASHLOG = """\
+"PYTEST_DONT_REWRITE: sitecustomize imports it first (#333)."
+
 import os
 import sys
 import threading

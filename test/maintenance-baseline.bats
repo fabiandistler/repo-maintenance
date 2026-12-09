@@ -149,7 +149,7 @@ EOF2
   run --separate-stderr "$BASELINE"
   assert_success
   local package pin_line
-  for package in ruff shellcheck-py zizmor actionlint-py prek; do
+  for package in ruff shellcheck-py zizmor actionlint-py prek pytest; do
     # The log line that installs the pinned package, by `pkg@` or `pkg==`.
     pin_line=$(grep -E "(^| )(--from |--with )?${package}(@|==)[0-9]" "$TOOL_LOG" | head -1)
     [ -n "$pin_line" ] || fail "no uv or uvx call pins ${package}"
@@ -166,4 +166,19 @@ EOF2
   assert_success
   run grep -E '^PREK=[0-9]' "$BASELINE"
   assert_success
+}
+
+@test "the unittest call gets MAINTENANCE_BASELINE_PYTEST with the pinned pytest, so a missing pytest fails there (#333)" {
+  fake_checkout
+  hook_config
+  # This uv stub also logs the variable that tests/test_mutation_python_pytest.py reads.
+  printf '#!/usr/bin/env bash\necho "uv MAINTENANCE_BASELINE_PYTEST=${MAINTENANCE_BASELINE_PYTEST-unset} $*" >>"$TOOL_LOG"\n' >stub-bin/uv
+  run --separate-stderr "$BASELINE"
+  assert_success
+  local pytest_pin
+  pytest_pin=$(sed -n 's/^PYTEST=//p' "$BASELINE")
+  run grep -F -- "-m unittest " "$TOOL_LOG"
+  assert_output --partial "uv MAINTENANCE_BASELINE_PYTEST=${pytest_pin} run "
+  run grep -F -- "bats-core/bin/bats" "$TOOL_LOG"
+  assert_output --partial "uv MAINTENANCE_BASELINE_PYTEST=unset run "
 }

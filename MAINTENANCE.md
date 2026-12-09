@@ -61,7 +61,7 @@ Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-
 zizmor on the shipped gates and on this repo's own workflows and Dependabot config,
 actionlint on the shipped gates and this repo's own workflows, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`,
-`tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py` and `tests/test_docs_*.py`, and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
+`tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py` and `tests/test_docs_*.py` (with the script's pinned pytest, which `tests/test_mutation_python_pytest.py` needs), and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. Each pinned package is exempt from a
 uv cooldown (`exclude-newer`) in the user's `uv.toml`, so a pin younger than the cooldown still
