@@ -6,6 +6,7 @@ uv run --no-project --python python3 --with pytest==8.4.2 -- \
 """
 
 import importlib.util
+import os
 
 from tests.test_mutation_python import BackendCase, mutant
 
@@ -14,9 +15,16 @@ class StrictWarnings(BackendCase):
     def setUp(self):
         super().setUp()
         # The baseline runs the unittests with its pinned pytest (PYTEST in
-        # scripts/maintenance-baseline.sh); without it this test fails, not skips.
+        # scripts/maintenance-baseline.sh) and sets MAINTENANCE_BASELINE_PYTEST;
+        # there a missing pytest fails. Other runs, such as the mutation-survivors
+        # job's clean copy of this suite, have no pytest and skip.
         if importlib.util.find_spec("pytest") is None:
-            self.fail(
+            if os.environ.get("MAINTENANCE_BASELINE_PYTEST"):
+                self.fail(
+                    "pytest is not importable although MAINTENANCE_BASELINE_PYTEST is "
+                    "set: the baseline's pinned pytest did not reach the unittests"
+                )
+            self.skipTest(
                 "pytest is not importable: run the unittests through "
                 "scripts/maintenance-baseline.sh, which provides its pinned pytest"
             )

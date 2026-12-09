@@ -140,7 +140,9 @@ check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/mainte
 check "zizmor $ZIZMOR" uvx "${COOLDOWN_EXEMPT[@]}" "zizmor@$ZIZMOR" --offline --persona=regular --min-severity=medium "$A"/ci/github-*.yml .github/workflows/ .github/dependabot.yml
 check "actionlint" uvx "${COOLDOWN_EXEMPT[@]}" --from "actionlint-py==$ACTIONLINT_PY" actionlint "$A"/ci/github-*.yml .github/workflows/*.yml
 check "manifests are valid JSON" python3 -c "import json; [json.load(open(f)) for f in ['.claude-plugin/marketplace.json', 'plugins/repo-maintenance/.claude-plugin/plugin.json']]"
-check "unittest" uv run --no-project "${COOLDOWN_EXEMPT[@]}" --python python3 --with "pytest==$PYTEST" -- python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_*.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_instruction_unicode.py tests/test_review_workflow.py tests/test_factory_*.py tests/test_assets_*.py tests/test_mutation_python*.py tests/test_runs_*.py tests/test_docs_*.py
+# MAINTENANCE_BASELINE_PYTEST tells tests/test_mutation_python_pytest.py that this run
+# provides pytest, so it fails without it; other runs of the suite skip it.
+MAINTENANCE_BASELINE_PYTEST="$PYTEST" check "unittest" uv run --no-project "${COOLDOWN_EXEMPT[@]}" --python python3 --with "pytest==$PYTEST" -- python3 -m unittest tests/test_python_eol.py tests/test_plugin_manifests.py tests/test_gate_*.py tests/test_r_advisories.py tests/test_new_deps.py tests/test_instruction_unicode.py tests/test_review_workflow.py tests/test_factory_*.py tests/test_assets_*.py tests/test_mutation_python*.py tests/test_runs_*.py tests/test_docs_*.py
 check "bats" uv run --no-project "${COOLDOWN_EXEMPT[@]}" --with "ruff==$RUFF" --with "prek==$PREK" -- test/bats/bats-core/bin/bats test/
 
 echo "baseline: $passed/$total passed"
