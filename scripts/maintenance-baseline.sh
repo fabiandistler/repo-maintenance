@@ -133,7 +133,7 @@ check() {
 
 check "ruff $RUFF" uvx "${COOLDOWN_EXEMPT[@]}" "ruff@$RUFF" check .
 check "shellcheck" uvx "${COOLDOWN_EXEMPT[@]}" --from "shellcheck-py==$SHELLCHECK_PY" shellcheck -S warning "$A/maintenance-scan.sh"
-check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py" "$A/maintenance-runs.py" "$A/maintenance-instruction-unicode.py" "$A/maintenance-mutation-python" "$A/maintenance_mutation_suite.py" "$A"/maintenance_assets/*.py
+check "py_compile" python3 -m py_compile "$A/maintenance-new-deps.py" "$A/maintenance-r-advisories.py" "$A/maintenance-assets.py" "$A/maintenance-runs.py" "$A/maintenance-instruction-unicode.py" "$A/maintenance-mutation-python" "$A/maintenance_mutation_suite.py" "$A/maintenance_mutation_hook.py" "$A"/maintenance_assets/*.py
 # The shipped gates and this repo's own workflow and Dependabot config (#110):
 # the gate below has no workflow-security job, so this is the only zizmor run
 # over the pins Dependabot moves.

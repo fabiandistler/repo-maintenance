@@ -75,6 +75,7 @@ BASE = {"MAINTENANCE.md", "maintenance/assets.lock", SCANNER, *SCANNER_SIBLINGS}
 PYTHON_BACKEND = {
     "scripts/maintenance-mutation-python",
     "scripts/maintenance_mutation_suite.py",
+    "scripts/maintenance_mutation_hook.py",
 }
 NEW_DEPS = {
     "scripts/maintenance-new-deps.py",
@@ -134,6 +135,7 @@ class Copy(TempRepo):
             "scripts/maintenance-new-deps.py",
             "scripts/maintenance-mutation-python",
             "scripts/maintenance_mutation_suite.py",
+            "scripts/maintenance_mutation_hook.py",
             "scripts/maintenance-python-eol.py",
             "scripts/maintenance-instruction-unicode.py",
             GATE,
@@ -294,7 +296,11 @@ class Copy(TempRepo):
 
     def assert_python_backend_copied(self):
         self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
-        for name in ("maintenance-mutation-python", "maintenance_mutation_suite.py"):
+        for name in (
+            "maintenance-mutation-python",
+            "maintenance_mutation_suite.py",
+            "maintenance_mutation_hook.py",
+        ):
             with self.subTest(asset=name):
                 copied = self.repo / "scripts" / name
                 self.assertEqual(
@@ -315,6 +321,7 @@ class Copy(TempRepo):
         self.run_ok("copy", "--ci", "none", "--plugin-sha", SHA)
         self.assertNotIn("scripts/maintenance-mutation-python", self.files())
         self.assertNotIn("scripts/maintenance_mutation_suite.py", self.files())
+        self.assertNotIn("scripts/maintenance_mutation_hook.py", self.files())
 
 
 class Help(unittest.TestCase):
