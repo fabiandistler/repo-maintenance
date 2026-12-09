@@ -263,8 +263,18 @@ class Copy(TempRepo):
     def test_usage_errors_exit_2(self):
         # A missing --plugin-sha is a usage error only where the plugin cannot tell its
         # commit: tests/test_assets_plugin_sha.py.
-        proc = run_script(self.repo, "copy", "--plugin-sha", SHA)
-        self.assertEqual(proc.returncode, 2)
+        for args, missing in (
+            (("copy", "--plugin-sha", SHA), "--ci"),
+            (("check",), "--ci"),
+            ((), "VERB"),
+        ):
+            with self.subTest(args=args):
+                proc = run_script(self.repo, *args)
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn(
+                    f"the following arguments are required: {missing}", proc.stderr
+                )
+        self.assertEqual(self.files(), set())
 
     def test_a_plugin_sha_that_is_no_commit_is_a_usage_error(self):
         # A --plugin-dir checkout has no commit as its directory name.
@@ -313,6 +323,11 @@ class Help(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         self.assertLess(len(proc.stdout.splitlines()), 25)
         self.assertIn("Exit codes:", proc.stdout)
+
+    def test_help_describes_the_script_with_its_docstring_summary(self):
+        _, _, summary = cli_docstring().splitlines()[0].partition(" - ")
+        proc = run_script(ROOT, "--help")
+        self.assertIn(f"\n\n{summary}\n\n", proc.stdout)
 
     def test_each_verb_shares_its_line_with_its_help(self):
         # Python 3.11's argparse put `append-jobs` on a line of its own (#178).
