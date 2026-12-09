@@ -1,18 +1,58 @@
 """What the plugin ships: each asset's source in the plugin, its target path in the repo,
 and the repo facts it applies to (CI system, marker files at the repo root, and the hooks
-its .pre-commit-config.yaml runs)."""
+its .pre-commit-config.yaml runs); and the plugin itself, its root and its commit (#342)."""
 
 from __future__ import annotations
 
+import re
+import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from maintenance_assets.hook_fragments import configured_hooks
 
-# assets/maintenance_assets/asset_list.py -> the plugin root
-PLUGIN_ROOT = Path(__file__).resolve().parent.parent.parent
 CI_SYSTEMS = ("github", "azure", "none")
+# A plugin commit as the lock records it, and as a marketplace cache directory is named.
+PLUGIN_SHA = re.compile(r"[0-9a-f]{7,40}")
+
+
+@dataclass(frozen=True)
+class Plugin:
+    """The plugin the assets come from: its root, and its commit (None where the plugin
+    cannot tell it)."""
+
+    root: Path
+    commit: str | None
+
+    @classmethod
+    def at(cls, root: Path) -> Plugin:
+        """The plugin at `root`, with its commit where the plugin can tell it.
+
+        Claude Code names a marketplace cache directory after the commit; a checkout has
+        its HEAD. The checkout must track the plugin: a home directory under Git that
+        merely contains a synced copy would lend its own HEAD.
+        """
+        if PLUGIN_SHA.fullmatch(root.name):
+            return cls(root, root.name)
+        git = ["git", "-C", str(root)]
+        in_head = subprocess.run(
+            [*git, "cat-file", "-e", "HEAD:./.claude-plugin/plugin.json"],
+            capture_output=True,
+            check=False,
+        )
+        if in_head.returncode != 0:
+            return cls(root, None)
+        head = subprocess.run(
+            [*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        )
+        return cls(root, head.stdout.strip())
+
+    @classmethod
+    def installed(cls) -> Plugin:
+        """The plugin this package belongs to."""
+        # assets/maintenance_assets/asset_list.py -> the plugin root
+        return cls.at(Path(__file__).resolve().parent.parent.parent)
 
 
 @dataclass(frozen=True)

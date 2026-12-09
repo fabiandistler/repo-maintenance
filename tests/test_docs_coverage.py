@@ -147,7 +147,7 @@ class JobCatalog(unittest.TestCase):
                 JOBS.read_text(encoding="utf-8")
             )
         ]
-        rows = catalog.template_catalog().rows
+        rows = catalog.template_catalog(asset_list.Plugin(PLUGIN, None)).rows
         expected = []
         for n, job in enumerate(self.template, start=1):
             scanner, output, cooldown = rows[job].fields
