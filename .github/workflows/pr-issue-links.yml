@@ -25,4 +25,4 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: fabiandistler/agents/.github/workflows/factory-pr-issue-links.yml@8999235911e89c21e7e8f0f9bf447105c52c4680 # agents main, 2026-12-06
+    uses: fabiandistler/agents/.github/workflows/factory-pr-issue-links.yml@1055756f8af5b06cbd37abacf8bd9e2dc0224e0d # agents main, 2026-12-09
