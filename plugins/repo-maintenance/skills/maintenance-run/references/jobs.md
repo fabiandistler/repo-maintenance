@@ -236,7 +236,9 @@ re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
 The mutation scanner `scripts/maintenance-scan-mutation.sh` and its backends
 `scripts/maintenance-mutation-<lang>` are one contract (job 9): `update` a backend only
 together with the scanner, or when the scanner already matches the plugin. While the scanner
-is `adapted` or `unknown`, report the backends with it instead.
+is `adapted` or `unknown`, report the backends with it instead. `scripts/maintenance-mutation-python`
+imports `scripts/maintenance_mutation_suite.py` and `scripts/maintenance_mutation_hook.py` from
+its own directory: update or re-copy the three together.
 
 **Report** everything else in `maintenance/reports/<date>-asset-drift.md`: per `adapted` or
 `unknown` copy the `diff -u` of the copy against `${CLAUDE_PLUGIN_ROOT}/<source>`, and a
