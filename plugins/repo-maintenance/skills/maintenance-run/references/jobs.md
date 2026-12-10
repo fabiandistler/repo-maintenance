@@ -8,13 +8,13 @@ rules and abort criteria. For every job: a finding without evidence is not repor
 
 ---
 
-## 1 - deps-audit  (scanner: yes, output: report, cooldown 7d)
+## deps-audit
 
 Read [Dependency audit](deps-audit.md) for the scan sources, evidence requirements, and abort criteria.
 
 ---
 
-## 2 - doc-drift  (scanner: no, output: PR, cooldown 14d)
+## doc-drift
 
 **Baseline:** green, as required by precondition 3. Red or missing -> report the drift
 instead of correcting the documentation.
@@ -31,7 +31,7 @@ not into the diff, and SKILL.md step 6 files it as an issue.
 
 ---
 
-## 3 - dead-exports  (scanner: yes, output: PR, cooldown 14d)
+## dead-exports
 
 Unused local variables and imports are the CI gate's job (`ruff F401/F841`,
 `lintr::object_usage_linter`). This job handles only the rest: exported functions that no
@@ -67,7 +67,7 @@ issue for each removal the evidence supports.
 
 ---
 
-## 4 - error-edges  (scanner: no, output: report, cooldown 14d)
+## error-edges
 
 API and IO edges without error handling, or that swallow errors silently:
 
@@ -85,7 +85,7 @@ Report with file/line, impact when it fails, proposal.
 
 ---
 
-## 5 - test-flakiness  (scanner: yes, output: PR, cooldown 30d)
+## test-flakiness
 
 `scripts/maintenance-scan.sh test-flakiness` lists candidates via grep (Sys.time, sample
 without set.seed, sleep, real HTTP calls) plus a cross-check for seeds that are set. It needs
@@ -104,7 +104,7 @@ files it.
 
 ---
 
-## 6 - perf-quickwins  (scanner: no, output: report, cooldown 30d)
+## perf-quickwins
 
 N+1 patterns and excessive copying. In R especially:
 
@@ -123,7 +123,7 @@ go into the report.
 
 ---
 
-## 7 - semantic-duplication  (scanner: no, output: report, cooldown 30d)
+## semantic-duplication
 
 Agent-written code accumulates the same logic written differently in several places.
 Token-based duplicate detectors do not see it, and a diff review only sees one side of it.
@@ -156,7 +156,7 @@ duplicate - name the difference in the report instead.
 
 ---
 
-## 8 - asset-drift  (scanner: yes, output: PR or report, cooldown 30d)
+## asset-drift
 
 The bootstrap copies plugin assets into the repo (scanner, helpers, CI gates) and records
 each copy in `maintenance/assets.lock`: path, source, plugin commit, SHA-256 of the copy as
@@ -223,7 +223,7 @@ local edits stay byte-identical. List the
 re-added jobs in the PR. Updates that do not fit the budget go under *Backlog*.
 
 The mutation scanner `scripts/maintenance-scan-mutation.sh` and its backends
-`scripts/maintenance-mutation-<lang>` are one contract (job 9): `update` a backend only
+`scripts/maintenance-mutation-<lang>` are one contract (mutation-survivors): `update` a backend only
 together with the scanner, or when the scanner already matches the plugin. While the scanner
 is `adapted` or `unknown`, report the backends with it instead. `scripts/maintenance-mutation-python`
 imports `scripts/maintenance_mutation_suite.py` and `scripts/maintenance_mutation_hook.py` from
@@ -268,7 +268,7 @@ current plugin (pins aside), and ends in the report, never in an overwrite.
 
 ---
 
-## 9 - mutation-survivors  (scanner: yes, output: report, cooldown 30d)
+## mutation-survivors
 
 A survivor is a mutant the full test suite does not detect. It shows a test gap, a behavior
 no test pins, unless it is an equivalent mutant, which no test could tell from the original.
@@ -311,7 +311,7 @@ a deferred file comes back even if it never changes again. This rewrite is an ed
 section all runs share: an open PR of another job that adds to *Backlog* can conflict with it.
 
 **Scanner and backends are one contract**, the records and exit codes at the top of
-`scripts/maintenance-scan-mutation.sh`: update them together (job 8). A scanner copy older
+`scripts/maintenance-scan-mutation.sh`: update them together (asset-drift). A scanner copy older
 than its backend reads a record it does not know as malformed. An adapted scanner next to an
 updated Bash backend, for one, reports the backend's `deferred-red` record as
 `[not checked] bash: backend output malformed`. A `scripts/maintenance-scan.sh` copied

@@ -56,7 +56,8 @@ evidence rules and abort criteria in
    - Mode: `repo`, or `diff <base>`
    - Diff scope (diff mode only): the job's *Diff mode* cell, verbatim
    - Job reference: the absolute path of
-     `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`
+     `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`, where the agent
+     reads the job's `## <job>` entry
 4. **Answer** with each agent's findings as it returned them, one section per job in the
    order of step 2: heading, location, evidence and proposal per finding, or its explicit
    `Nothing found.` with what it checked. Keep its *Blocked* lines; a blocked scan files no

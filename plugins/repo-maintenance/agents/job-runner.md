@@ -30,7 +30,7 @@ checked out.
 
 1. Read the job's open question: its numbered item under `## Jobs` in
    `<plugin root>/assets/MAINTENANCE.template.md`, the catalog template and the only
-   place a job's open question is stated. Then read the job's `## <n> - <job>` entry in the
+   place a job's open question is stated. Then read the job's `## <job>` entry in the
    job reference, and every job reference it links to (deps-audit's is `deps-audit.md`
    next to it): they hold the evidence rules and the abort criteria. Read the entry with
    these substitutions:
