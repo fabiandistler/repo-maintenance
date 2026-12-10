@@ -6,7 +6,7 @@ Python and Bash backends, which count each timed-out mutant. test/maintenance-mu
 pins the behaviour; this test pins that the backend contract comment at the top of
 maintenance-scan-mutation.sh and the mutation-survivors entry of references/jobs.md say so.
 
-Run: python3 -m unittest tests/test_mutation_r_timeout_docs.py
+Run: python3 -m unittest tests/test_docs_mutation_r_timeout.py
 """
 
 from __future__ import annotations
