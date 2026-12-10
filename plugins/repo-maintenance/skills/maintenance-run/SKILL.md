@@ -99,6 +99,7 @@ Never take the job that ran longest ago in absolute terms: a 7-day job would tak
 
 ## Step 2 - Run the job
 
+The job's open question is its numbered item under `## Jobs` in the repo's `MAINTENANCE.md`.
 Before running the job, read its entry in `references/jobs.md` and any linked
 job reference for evidence requirements and abort criteria.
 

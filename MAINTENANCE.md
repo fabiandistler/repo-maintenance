@@ -102,10 +102,12 @@ Open question per job (details in the skill under `references/jobs.md`):
    examples. Only docs are touched.
 3. **dead-exports** - Is this export really dead across the package boundary? Evidence per
    removal: git grep, NAMESPACE/`__all__`, vignettes, reverse deps, `git log -S`.
-4. **error-edges** - Where does the code swallow an error silently? Report, no PR.
-5. **test-flakiness** - Is the time, randomness, or network dependency intentional? Only the
-   source of nondeterminism is replaced, never the assertion.
-6. **perf-quickwins** - Measurably slow, or just ugly? No measurement, no finding.
+4. **error-edges** - Where does the code swallow an error someone should see? Report, no
+   PR.
+5. **test-flakiness** - Is this time, randomness, or network dependency in the test
+   intentional? Only the source of nondeterminism is replaced, never the assertion.
+6. **perf-quickwins** - Is this measurably slow, or does it just look ugly? No measurement,
+   no finding.
 7. **semantic-duplication** - Does this logic already exist elsewhere in a different shape?
    Also parameters no caller passes, single-implementation abstractions, pure wrappers.
    Evidence: both locations and a shared input with the same output. Report, no PR.
