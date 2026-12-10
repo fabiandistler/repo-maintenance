@@ -9,6 +9,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from maintenance_assets.hook_fragments import configured_hooks
 
@@ -21,6 +22,8 @@ PLUGIN_SHA = re.compile(r"[0-9a-f]{7,40}")
 class Plugin:
     """The plugin the assets come from: its root, and its commit (None where the plugin
     cannot tell it)."""
+
+    COMMIT: ClassVar[re.Pattern[str]] = PLUGIN_SHA
 
     root: Path
     commit: str | None
@@ -57,8 +60,12 @@ class Plugin:
 
 @dataclass(frozen=True)
 class Repo:
+    """The target repo: its root, and its CI system (None where the verb takes no --ci)."""
+
+    CI_SYSTEMS: ClassVar[tuple[str, ...]] = CI_SYSTEMS
+
     root: Path
-    ci: str
+    ci: str | None = None
 
     def has(self, *markers: str) -> bool:
         """True if any of the marker files exists at the repo root."""

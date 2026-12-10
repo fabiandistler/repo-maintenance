@@ -47,48 +47,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
-from maintenance_assets.asset_list import (
-    ASSETS,
-    BY_TARGET,
-    CATALOG,
-    CI_SYSTEMS,
-    Asset,
-    Plugin,
-    Repo,
-)
-from maintenance_assets.catalog import append_jobs, catalog_drift, read_catalog
+from maintenance_assets import lock
+from maintenance_assets.asset_list import Plugin, Repo
+from maintenance_assets.catalog import append_jobs
 from maintenance_assets.errors import Refused, RepoProblem
-from maintenance_assets.hook_fragments import hook_drift
-from maintenance_assets.lock import (
-    LOCK,
-    PLUGIN_SHA,
-    LockRow,
-    fingerprint,
-    lock_row_for,
-    read_lock,
-    write_lock,
-)
-from maintenance_assets.pins import repo_pins, with_repo_pins
 from maintenance_assets.repo import repo_root
-from maintenance_assets.safe_write import create_file, overwrite_file, write_refusals
-
-# State of one asset in the target repo -> what it means and what the job does with it.
-STATES = {
-    "current": "matches its lock row and the plugin",
-    "unlocked": "matches the plugin, but its lock row is missing or stale: `update` locks it",
-    "outdated": "unchanged since the copy, the plugin changed: `update` replaces it",
-    "adapted": "changed here since the copy, and the plugin differs: report",
-    "pinned-twice": "outdated, but one action is pinned to two refs here: report",
-    "unknown": "differs from the plugin, no lock row: report",
-    "deleted": "lock row, but no file: report",
-    "absent": "applies to this repo, no file and no lock row: report",
-    "symlink": "symlink, not a copy: skipped",
-    "retired": "lock row for an asset the plugin no longer ships: report",
-}
-SAFE = ("outdated", "unlocked")
-REPORTED = ("adapted", "pinned-twice", "unknown", "deleted", "absent", "retired")
 
 HELP_EPILOG = """\
 CI: github, azure or none. SHA: the plugin's commit, found in a Git checkout or a cache
@@ -114,179 +78,8 @@ plugin files come from, e.g. that of the repo-maintenance checkout used:
   --plugin-sha "$(git -C <checkout> rev-parse HEAD)\""""
 
 
-def updated_content(plugin: Plugin, root: Path, asset: Asset) -> bytes:
-    """What `update` writes for an outdated copy."""
-    plugin_content = (plugin.root / asset.source).read_bytes()
-    if not asset.pinned:
-        return plugin_content
-    return with_repo_pins(plugin_content, repo_pins((root / asset.target).read_bytes()))
-
-
-# --- asset drift -------------------------------------------------------------------------
-
-
-def asset_state(
-    plugin: Plugin, root: Path, asset: Asset, row: LockRow | None
-) -> str | None:
-    """The asset's state in the repo (a STATES key); None without a file and a lock row."""
-    target = root / asset.target
-    if target.is_symlink():
-        return "symlink"
-    if not target.exists():
-        return "deleted" if row else None
-    content = target.read_bytes()
-    local = fingerprint(asset, content)
-    if local == fingerprint(asset, (plugin.root / asset.source).read_bytes()):
-        return "current" if row and row.sha256 == local else "unlocked"
-    if row is None:
-        return "unknown"
-    if row.sha256 != local:
-        return "adapted"
-    if asset.pinned and any(len(refs) > 1 for refs in repo_pins(content).values()):
-        return "pinned-twice"
-    return "outdated"
-
-
-def asset_drift(
-    plugin: Plugin, repo: Repo, lock: dict[str, LockRow]
-) -> list[tuple[str, str, str]]:
-    """(state, path, source) for every asset with a file, a lock row, or that applies."""
-    drift = []
-    for asset in ASSETS:
-        state = asset_state(plugin, repo.root, asset, lock_row_for(lock, asset))
-        if state is None and asset.applies(repo):
-            state = "absent"
-        if state is not None:
-            drift.append((state, asset.target, asset.source))
-    shipped = {(asset.target, asset.source) for asset in ASSETS}
-    drift += [
-        ("retired", row.path, row.source)
-        for row in lock.values()
-        if (row.path, row.source) not in shipped
-    ]
-    return drift
-
-
-# --- verbs -------------------------------------------------------------------------------
-
-
-def copy_assets(
-    plugin: Plugin, repo: Repo, plugin_sha: str, dry_run: bool
-) -> list[str]:
-    """Copy every applicable asset whose target does not exist, and lock the copies."""
-    lock = read_lock(repo.root)
-    lines = []
-    to_copy = []
-    for asset in (CATALOG, *ASSETS):
-        if not asset.applies(repo):
-            continue
-        target = repo.root / asset.target
-        if target.is_symlink():
-            lines.append(f"kept    {asset.target} (symlink, not a copy: skipped)")
-        elif target.exists():
-            lines.append(f"kept    {asset.target} (exists, not overwritten)")
-        else:
-            to_copy.append(asset)
-    refusals = write_refusals(repo.root, [*(asset.target for asset in to_copy), LOCK])
-    if refusals:
-        raise Refused("\n".join(refusals))
-    for asset in to_copy:
-        content = (plugin.root / asset.source).read_bytes()
-        if not dry_run:
-            create_file(repo.root, asset.target, content, asset.executable)
-        if asset is not CATALOG:
-            lock[asset.target] = LockRow(
-                asset.target, asset.source, plugin_sha, fingerprint(asset, content)
-            )
-        verb = "would copy" if dry_run else "copied"
-        lines.append(f"{verb:<7} {asset.target} <- {asset.source}")
-    if not dry_run:
-        write_lock(repo.root, lock)
-    lines.append(f"{'would write' if dry_run else 'wrote'} {LOCK}: {len(lock)} rows")
-    return lines
-
-
-def check_report(plugin: Plugin, repo: Repo) -> list[str]:
-    read_catalog(
-        repo.root
-    )  # a repo without the catalog is not bootstrapped: exit 3 first
-    lock = read_lock(repo.root)
-    lock_line = (
-        f"{len(lock)} rows"
-        if (repo.root / LOCK).is_file()
-        else "missing, no copy is locked"
-    )
-    lines = [f"plugin    {plugin.root}", f"lock      {LOCK}: {lock_line}"]
-    drift = asset_drift(plugin, repo, lock)
-    lines += [
-        f"{state:<9} {path} <- {source}: {STATES[state]}"
-        for state, path, source in drift
-    ]
-    catalog = catalog_drift(repo.root, plugin)
-    lines += catalog or [
-        f"catalog   {CATALOG.target} states the template's jobs as the template does"
-    ]
-    hooks = hook_drift(repo.root, plugin.root)
-    lines += hooks
-    appendable = sum(finding.startswith("missing-job") for finding in catalog)
-    to_apply = sum(state in SAFE for state, _, _ in drift) + appendable
-    to_report = (
-        sum(state in REPORTED for state, _, _ in drift)
-        + len(catalog)
-        - appendable
-        + len(hooks)
-    )
-    lines.append(
-        f"summary   {to_apply} for `update` or `append-jobs`, {to_report} to report"
-    )
-    return lines
-
-
-def update_assets(
-    plugin: Plugin, root: Path, plugin_sha: str, paths: list[str], dry_run: bool
-) -> list[str]:
-    """Replace outdated copies with the plugin's version and lock unlocked ones; all or none."""
-    lock = read_lock(root)
-    planned: list[tuple[Asset, str]] = []
-    refusals = []
-    for path in dict.fromkeys(paths):
-        asset = BY_TARGET.get(path)
-        if asset is None:
-            refusals.append(f"{path}: not a target in the plugin's asset list")
-            continue
-        state = asset_state(plugin, root, asset, lock_row_for(lock, asset))
-        if state in SAFE:
-            planned.append((asset, state))
-        else:
-            refusals.append(
-                f"{path}: {state or 'no file'}; only outdated or unlocked copies are updated"
-            )
-    replaced = [asset.target for asset, state in planned if state == "outdated"]
-    refusals += write_refusals(root, [*replaced, LOCK])
-    if refusals:
-        raise Refused("\n".join(refusals))
-    lines = []
-    for asset, state in planned:
-        if state == "outdated":
-            content = updated_content(plugin, root, asset)
-            if not dry_run:
-                overwrite_file(root, asset.target, content)
-        else:
-            content = (root / asset.target).read_bytes()
-        lock[asset.target] = LockRow(
-            asset.target, asset.source, plugin_sha, fingerprint(asset, content)
-        )
-        verb = {"outdated": "replaced", "unlocked": "locked"}[state]
-        lines.append(
-            f"{'would be ' if dry_run else ''}{verb} {asset.target} <- {asset.source}"
-        )
-    if not dry_run:
-        write_lock(root, lock)
-    return lines
-
-
 def plugin_sha(value: str) -> str:
-    if not PLUGIN_SHA.fullmatch(value):
+    if not Plugin.COMMIT.fullmatch(value):
         raise argparse.ArgumentTypeError(
             "expected the plugin's commit, 7 to 40 lowercase hex characters"
         )
@@ -326,13 +119,13 @@ def parser() -> argparse.ArgumentParser:
     copy = verbs.add_parser(
         "copy", help="bootstrap: copy the missing applicable assets, lock them"
     )
-    copy.add_argument("--ci", required=True, choices=CI_SYSTEMS)
+    copy.add_argument("--ci", required=True, choices=Repo.CI_SYSTEMS)
     copy.add_argument("--plugin-sha", type=plugin_sha, metavar="SHA", help=sha_help)
     copy.add_argument("--dry-run", action="store_true", help=dry_run_help)
     check = verbs.add_parser(
         "check", help="asset-drift, read-only: report copy and catalog drift"
     )
-    check.add_argument("--ci", required=True, choices=CI_SYSTEMS)
+    check.add_argument("--ci", required=True, choices=Repo.CI_SYSTEMS)
     update = verbs.add_parser(
         "update", help="asset-drift: replace outdated copies, lock unlocked ones"
     )
@@ -352,24 +145,20 @@ def main(argv: list[str] | None = None) -> int:
     ap = parser()
     args = ap.parse_args(argv)
     plugin = Plugin.installed()
-    if args.verb in ("copy", "update") and args.plugin_sha is None:
-        args.plugin_sha = plugin.commit
-        if args.plugin_sha is None:
+    if args.verb in ("copy", "update"):
+        plugin = Plugin(plugin.root, args.plugin_sha or plugin.commit)
+        if plugin.commit is None:
             ap.error(NO_PLUGIN_SHA.format(root=plugin.root))
     try:
-        root = repo_root()
+        repo = Repo(repo_root(), getattr(args, "ci", None))
         if args.verb == "copy":
-            lines = copy_assets(
-                plugin, Repo(root, args.ci), args.plugin_sha, args.dry_run
-            )
+            lines = lock.copy(plugin, repo, args.dry_run)
         elif args.verb == "check":
-            lines = check_report(plugin, Repo(root, args.ci))
+            lines = lock.check(plugin, repo)
         elif args.verb == "update":
-            lines = update_assets(
-                plugin, root, args.plugin_sha, args.paths, args.dry_run
-            )
+            lines = lock.update(plugin, repo, args.paths, args.dry_run)
         else:
-            lines = append_jobs(root, plugin, args.dry_run)
+            lines = append_jobs(repo.root, plugin, args.dry_run)
     except RepoProblem as exc:
         print(exc, file=sys.stderr)
         return 3
