@@ -226,8 +226,9 @@ OPEN_QUESTION_MARKER = re.compile(
 def template_questions() -> dict[str, str]:
     """Job -> its open question in the template, without the evidence summary after it."""
     questions = {}
-    template = catalog.template_catalog(asset_list.Plugin(PLUGIN, None))
-    for job, question in template.questions.items():
+    for job, question in catalog.template_catalog(
+        asset_list.Plugin(PLUGIN, None)
+    ).questions.items():
         wording = question.text.split(" - ", 1)[1]
         questions[job] = wording[: wording.index("?") + 1]
     return questions
