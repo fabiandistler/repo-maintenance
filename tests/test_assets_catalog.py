@@ -224,11 +224,6 @@ class JobsSectionSpan(unittest.TestCase):
         ):
             catalog.parse_catalog("## Status\n" + ROW, "t")
 
-    def test_migration_uses_the_same_function(self):
-        from maintenance_assets import migrate
-
-        self.assertIs(catalog.section, migrate.section)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,8 @@
               the plugin's root and commit (Plugin)
   safe_write  writes that never follow or replace a symlink
   pins        `uses: action@ref` lines in workflows: normalizing and carrying over pins
-  lock        maintenance/assets.lock: its format and the per-asset fingerprint
+  lock        the asset lock: copy, check and update the assets a repo carries against
+              maintenance/assets.lock, and the per-asset fingerprint (#346)
   catalog     the job table and open questions of MAINTENANCE.md, and append-jobs
   runs        maintenance/runs/: the run record format and the score per job (#90)
   migrate     the one-time move of a catalog's per-run fields into run records
