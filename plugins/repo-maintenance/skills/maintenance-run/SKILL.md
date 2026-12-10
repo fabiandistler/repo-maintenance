@@ -100,7 +100,7 @@ Never take the job that ran longest ago in absolute terms: a 7-day job would tak
 ## Step 2 - Run the job
 
 The job's open question is its numbered item under `## Jobs` in the repo's `MAINTENANCE.md`.
-Before running the job, read its entry in `references/jobs.md` and any linked
+Before running the job, read its `## <job>` entry in `references/jobs.md` and any linked
 job reference for evidence requirements and abort criteria.
 
 If the job has a scanner, run it first and do NOT search yourself; on exit 6 (a check was
@@ -200,7 +200,7 @@ re-check issue. Findings that conclude "leave as is" or "no fix needed" get none
   job, the checks it blocked and the error class. The duplicate check searches for the tool
   or host name, so the environment gap is fixed once instead of worked around every run.
   One exception: a `mutation-survivors` backend the bootstrap did not copy, because the
-  repo lacks its language marker, gets no issue (job 9 in `references/jobs.md`).
+  repo lacks its language marker, gets no issue (mutation-survivors in `references/jobs.md`).
 - If the search or the create fails, stop filing, keep the issues already created, and list
   the remaining findings under *Not filed* in the PR description. The run still counts.
 - Then update the PR description: one line per finding with its issue number

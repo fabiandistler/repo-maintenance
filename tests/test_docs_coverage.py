@@ -1,8 +1,10 @@
 """The plugin README's reference lists cover what the plugin ships, both ways (#255).
 
 The README "Job catalog" table must name the template's jobs, and references/jobs.md must
-have one heading per job, in catalog order, with the scanner, output and cooldown of its
-template row. The "Plugin layout" block must name only paths
+head each entry with the job name alone, one `## <job>` heading per template job: a job's
+number, scanner, output and cooldown live only in the template (#345), and no plugin
+Markdown file refers to a job by its number. The job-runner agent and the ad-hoc-job
+skill find an entry by its `## <job>` heading. The "Plugin layout" block must name only paths
 that exist, cover every tracked plugin file, and, for a references/ directory, name each
 file in it. The scanner's job list in the layout must match the scanner's usage line.
 The quick start's first-run list must name each asset the bootstrap copies, and name no
@@ -45,11 +47,10 @@ SCANNER = PLUGIN / "assets/maintenance-scan.sh"
 # which the root README's layout covers.
 NOT_IN_LAYOUT = ("README.md", ".claude-plugin/")
 JOB_CELL = re.compile(r"^\|\s*(?:\d+\s*\|\s*)?`([a-z][a-z-]*)`\s*\|", re.MULTILINE)
-# A job's heading in references/jobs.md: number, name, scanner, output, cooldown.
-JOB_HEADING = re.compile(
-    r"^## (\d+) - ([a-z-]+)  \(scanner: (\w+), output: ([\w ]+), cooldown (\w+)\)$",
-    re.MULTILINE,
-)
+# A heading in references/jobs.md: each one heads a job's entry, by the job name alone.
+JOB_HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
+# A reference to a job by its catalog number, which goes stale when the order changes.
+JOB_NUMBER = re.compile(r"\bjobs? #?\d+\b", re.IGNORECASE)
 
 
 def section(text: str, heading: str) -> str:
@@ -83,7 +84,7 @@ def job_entries(jobs: str) -> dict[str, str]:
     for heading in JOB_HEADING.finditer(jobs):
         body = jobs[heading.end() :]
         end = re.search(r"^## ", body, re.MULTILINE)
-        entries[heading[2]] = body[: end.start()] if end else body
+        entries[heading[1]] = body[: end.start()] if end else body
     return entries
 
 
@@ -143,20 +144,31 @@ class JobCatalog(unittest.TestCase):
         self.assertEqual(readme, self.template)
 
     def test_jobs_md_has_one_heading_per_template_job(self):
-        # Number and name in catalog order, then scanner, output (in any case) and
-        # cooldown as the template's row states them.
-        headings = [
-            (number, job, scanner, output.lower(), cooldown)
-            for number, job, scanner, output, cooldown in JOB_HEADING.findall(
-                JOBS.read_text(encoding="utf-8")
-            )
-        ]
-        rows = catalog.template_catalog(asset_list.Plugin(PLUGIN, None)).rows
-        expected = []
-        for n, job in enumerate(self.template, start=1):
-            scanner, output, cooldown = rows[job].fields
-            expected.append((str(n), job, scanner, output.lower(), cooldown))
-        self.assertEqual(headings, expected)
+        # Exactly one `## <job>` heading per template job and no other heading: the
+        # number, scanner, output and cooldown stay in the template's row (#345).
+        headings = JOB_HEADING.findall(JOBS.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(headings), sorted(self.template))
+
+    def test_no_plugin_markdown_names_a_job_by_number(self):
+        for name in tracked_plugin_files():
+            if not name.endswith(".md"):
+                continue
+            text = " ".join((PLUGIN / name).read_text(encoding="utf-8").split())
+            with self.subTest(file=name):
+                self.assertEqual(JOB_NUMBER.findall(text), [])
+
+    def test_job_number_guard_catches_a_reference(self):
+        for text in ("one contract (job 9)", "Job 8", "jobs 3", "job\n9"):
+            with self.subTest(text=text):
+                self.assertTrue(JOB_NUMBER.findall(" ".join(text.split())))
+        self.assertEqual(JOB_NUMBER.findall("a 7-day job would take 3 slots"), [])
+
+    def test_readers_look_up_the_job_heading(self):
+        for reader in (JOB_RUNNER, AD_HOC_SKILL, SKILL):
+            text = reader.read_text(encoding="utf-8")
+            with self.subTest(reader=reader.name):
+                self.assertIn("`## <job>`", text)
+                self.assertNotIn("<n> - <job>", text)
 
 
 class AdHocSkill(unittest.TestCase):
@@ -214,7 +226,8 @@ OPEN_QUESTION_MARKER = re.compile(
 def template_questions() -> dict[str, str]:
     """Job -> its open question in the template, without the evidence summary after it."""
     questions = {}
-    for job, question in catalog.template_catalog().questions.items():
+    template = catalog.template_catalog(asset_list.Plugin(PLUGIN, None))
+    for job, question in template.questions.items():
         wording = question.text.split(" - ", 1)[1]
         questions[job] = wording[: wording.index("?") + 1]
     return questions
