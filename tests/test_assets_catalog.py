@@ -11,9 +11,11 @@ import unittest
 from pathlib import Path
 
 from tests.asset_support import (
+    PLUGIN,
     ROOT,
     TEMPLATE,
     TempRepo,
+    asset_list,
     catalog,
     run_script,
     without_mutation_survivors,
@@ -117,7 +119,9 @@ class CatalogJobs(TempRepo):
         self.write_catalog(retired)
         out = self.run_ok("check", "--ci", "none")
         self.assertNotIn("dead-exports", out)
-        self.assertEqual([], catalog.catalog_drift(self.repo))
+        self.assertEqual(
+            [], catalog.catalog_drift(self.repo, asset_list.Plugin(PLUGIN, None))
+        )
         self.assertIn(
             "no template job is missing", self.run_ok("append-jobs", "--dry-run")
         )
@@ -132,7 +136,8 @@ class CatalogJobs(TempRepo):
         self.write_catalog(retired)
         missing = "missing-job      mutation-survivors: not in MAINTENANCE.md"
         self.assertEqual(
-            [f"{missing}: `append-jobs` adds it"], catalog.catalog_drift(self.repo)
+            [f"{missing}: `append-jobs` adds it"],
+            catalog.catalog_drift(self.repo, asset_list.Plugin(PLUGIN, None)),
         )
         self.assertEqual(
             "appended mutation-survivors as job 9\n", self.run_ok("append-jobs")

@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from maintenance_assets.asset_list import CATALOG, PLUGIN_ROOT
+from maintenance_assets.asset_list import CATALOG, Plugin
 from maintenance_assets.errors import CatalogUnreadable, Refused, RepoProblem
 from maintenance_assets.safe_write import overwrite_file, write_refusals
 
@@ -103,8 +103,8 @@ def section(lines: list[str], heading: str) -> tuple[int, int] | None:
     return start, end
 
 
-def template_catalog() -> Catalog:
-    text = (PLUGIN_ROOT / CATALOG.source).read_text(encoding="utf-8")
+def template_catalog(plugin: Plugin) -> Catalog:
+    text = (plugin.root / CATALOG.source).read_text(encoding="utf-8")
     return parse_catalog(text, CATALOG.source)
 
 
@@ -117,10 +117,10 @@ def read_catalog(root: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
-def catalog_drift(root: Path) -> list[str]:
+def catalog_drift(root: Path, plugin: Plugin) -> list[str]:
     """Template jobs missing from MAINTENANCE.md, and template jobs it states differently;
     a job it retired (cooldown `off`) is neither."""
-    template = template_catalog()
+    template = template_catalog(plugin)
     try:
         local = parse_catalog(read_catalog(root), CATALOG.target)
     except CatalogUnreadable as exc:
@@ -155,13 +155,13 @@ def catalog_drift(root: Path) -> list[str]:
     return findings
 
 
-def append_jobs(root: Path, dry_run: bool) -> list[str]:
+def append_jobs(root: Path, plugin: Plugin, dry_run: bool) -> list[str]:
     """Append each template job missing from MAINTENANCE.md: its table row, renumbered, and
     its open question. A table that still has the Last run column gets `-` there. A retired
     job keeps its row, so it is not missing and never re-added. Every other line stays
     byte-identical."""
     local = parse_catalog(read_catalog(root), CATALOG.target)
-    template = template_catalog()
+    template = template_catalog(plugin)
     missing = [name for name in template.rows if name not in local.rows]
     if not missing:
         return [f"no template job is missing from {CATALOG.target}"]

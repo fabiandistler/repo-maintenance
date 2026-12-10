@@ -2,7 +2,8 @@
 
   errors      the exceptions main() turns into exit codes 3 and 4
   repo        the target repo's top level, from Git (#321)
-  asset_list  what the plugin ships: each asset's source, target and the repos it applies to
+  asset_list  what the plugin ships: each asset's source, target and the repos it applies to;
+              the plugin's root and commit (Plugin)
   safe_write  writes that never follow or replace a symlink
   pins        `uses: action@ref` lines in workflows: normalizing and carrying over pins
   lock        maintenance/assets.lock: its format and the per-asset fingerprint

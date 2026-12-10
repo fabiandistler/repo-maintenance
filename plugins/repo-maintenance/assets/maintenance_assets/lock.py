@@ -9,14 +9,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from maintenance_assets.asset_list import Asset
+from maintenance_assets.asset_list import PLUGIN_SHA, Asset
 from maintenance_assets.errors import RepoProblem
 from maintenance_assets.pins import PIN_PLACEHOLDER, pinned_use, repin
 from maintenance_assets.safe_write import overwrite_file
 
 LOCK = "maintenance/assets.lock"
 LOCK_HEADER = ("path", "source", "plugin_sha", "sha256")
-PLUGIN_SHA = re.compile(r"[0-9a-f]{7,40}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
