@@ -292,6 +292,10 @@ gives one, a reproduction.
   SKILL.md step 6 files each. The run writes no tests.
 - `[skipped]`, `[blocked]` or `[not checked]` for a language - no coverage, not zero
   survivors.
+- `[not checked] r: run budget exhausted: a mutant timed out, ...` - the R backend treats a
+  timeout as a failed run: muttest's timeout is one budget for the whole call, so after one
+  mutant times out no kill count is trusted. R always reports `count timeout 0`; the Python
+  and Bash backends count each timed-out mutant and keep the rest of the run.
 - `[blocked] <lang>: tool missing - maintenance-mutation-<lang> next to the scanner` - the
   bootstrap copies a backend only with its marker (Bash: Bats tests; R: `DESCRIPTION`;
   Python: `pyproject.toml` or `requirements.txt`). Without it, this is no coverage by
