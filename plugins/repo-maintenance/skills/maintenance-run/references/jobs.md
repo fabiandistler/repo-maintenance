@@ -343,12 +343,16 @@ A claim is a statement a command can check:
 - a path, file or directory the doc names: `test -e <path>` (`git ls-files` for a tracked
   file);
 - a command the doc tells the reader to run: run it, in a temp copy of the tree if it
-  writes, and keep the exit status and the first error line;
-- a script, job, skill, workflow or Make target the doc names: `git grep`, or the list
-  that defines it (`maintenance-runs.py due` for a catalog job, `ls .github/workflows/`,
-  the skill's `SKILL.md`);
-- a label: `gh label list` (or the tracker the doc names); without access, the claim is
-  `[not checked]`, not a finding;
+  writes, and keep the exit status and the first error line. A command that writes
+  outside the tree (`gh api` other than `GET`, `git push`, issue or label changes, a
+  deploy) or installs hooks is never run: check that its executable and arguments
+  exist, or mark the claim `[not checked]` with the reason;
+- a script, job, skill, workflow or Make target the doc names: the file that defines it
+  (`maintenance-runs.py due` for a catalog job, the workflow file, the `Makefile`
+  target line, the `SKILL.md` front matter); a `git grep` hit counts only in that
+  defining file, never in the doc being checked;
+- a label: `gh api --paginate "repos/{owner}/{repo}/labels" --jq '.[].name'` (or the
+  tracker the doc names); only a failed call makes it `[not checked]`, not a finding;
 - a cross-reference: the linked file and its anchor exist;
 - an ADR's status: the decision it states is (`accepted`) or is no longer (`superseded`,
   `deprecated`) what the code does, shown by `git grep` for the construct it names.

@@ -304,6 +304,33 @@ class AgentDocDrift(unittest.TestCase):
         self.assertIn("**Only these docs are touched, never code.**", entry)
         self.assertIn("maintenance/reports/<YYYY-MM-DD>-agent-doc-drift.md", entry)
 
+    def test_entry_never_runs_a_command_that_writes_outside_the_tree(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn("A command that writes outside the tree", entry)
+        self.assertIn("`git push`", entry)
+        self.assertIn("installs hooks is never run", entry)
+
+    def test_a_name_counts_only_in_its_defining_file(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn(
+            "a `git grep` hit counts only in that defining file, never in the doc being"
+            " checked",
+            entry,
+        )
+
+    def test_labels_are_checked_over_rest_not_graphql(self):
+        # `gh label list` is GraphQL-backed and fails where GraphQL is blocked (#366).
+        rest = """`gh api --paginate "repos/{owner}/{repo}/labels" --jq '.[].name'`"""
+        for doc in (JOBS, ROOT / "MAINTENANCE.md"):
+            text = doc.read_text(encoding="utf-8")
+            with self.subTest(doc=doc.name):
+                self.assertNotIn("gh label list", text)
+                self.assertIn(rest, text)
+
     def test_ad_hoc_job_runs_it_in_both_modes(self):
         cells = (
             mode_cells(AD_HOC_SKILL.read_text(encoding="utf-8"), column)
