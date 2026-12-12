@@ -43,9 +43,10 @@ CI rule instead.
 3. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, with no code or documentation corrections.
    Record doc-drift findings in a report; report artifacts and catalog updates still follow
-   step 5. Evaluated after precondition 2: the bootstrap is allowed on a red or missing
-   baseline because it changes no package code, and the baseline status goes into the
-   bootstrap PR description.
+   step 5. Step 6 files no issue for these doc-drift findings: it files only proposals that
+   change code, config or a gate. Evaluated after precondition 2: the bootstrap is allowed
+   on a red or missing baseline because it changes no package code, and the baseline status
+   goes into the bootstrap PR description.
 4. The catalog has no per-run fields left (no `Last run` column, no run history, no status
    block). If it has: this run is the migration to run records (below), one PR, then STOP.
 5. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
@@ -116,7 +117,9 @@ plugin, so it runs from the plugin:
 
 ## Step 3 - Diff budget
 
-A diff over 300 lines is not delivered. Implement the most valuable subset and put the rest
+A diff over 300 lines is not delivered. Lines are insertions plus deletions, as
+`git diff --shortstat` reports them, excluding the exempt bootstrap files below (pass them
+as `:(exclude)` pathspecs). Implement the most valuable subset and put the rest
 under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so it does not
 get merged.
 
