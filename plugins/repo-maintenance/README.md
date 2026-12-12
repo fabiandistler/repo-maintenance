@@ -100,8 +100,8 @@ Next job:  <name> (due from <date>)
 Requirements: `git`, plus the tools the job's scanner needs, as listed under
 [Maintenance runs](#maintenance-runs). A missing tool becomes a blocked check here too.
 
-In any repo, bootstrapped or not, run `/ad-hoc-job <job>...` or `all` in Claude Code, or
-ask a job's open question in plain words ("where does this code swallow errors?"). Each job
+In any repo, bootstrapped or not, run `/ad-hoc-job <job>...` or `all` in Claude Code.
+The skill starts only from that command, not from a question in plain words. Each job
 runs as an ad-hoc job and answers in the chat. With no arguments it lists the jobs; add
 `--diff <base>` to review what a branch brings. Modes, what `all` runs, refusals and issues
 on request: [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md). What each job does

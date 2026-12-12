@@ -7,6 +7,7 @@ description: >-
   branch or PR changes, or for a job's open question such as "where does this code swallow
   errors?" or "does this logic already exist?".
 argument-hint: "[<job>... | all] [--diff <base>]"
+disable-model-invocation: true
 ---
 
 # ad-hoc-job
