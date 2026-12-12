@@ -222,6 +222,7 @@ section of the template, the only place a job's open question is stated:
 | `semantic-duplication` |
 | `asset-drift` |
 | `mutation-survivors` |
+| `agent-doc-drift` |
 
 The template is the source of truth for open questions, cooldowns and output type (PR or
 report), except that a repo can retire a job by setting its cooldown to `off`: never due,

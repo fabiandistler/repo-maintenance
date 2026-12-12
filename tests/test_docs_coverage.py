@@ -292,6 +292,59 @@ class OpenQuestionHome(unittest.TestCase):
         )
 
 
+class AgentDocDrift(unittest.TestCase):
+    """#362: the job's entry states its evidence rule and boundary, and the readers that
+    sort jobs by kind name it as a change job."""
+
+    def test_entry_states_the_evidence_rule_and_the_docs_only_boundary(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn("**Evidence rule: one command per claim.**", entry)
+        self.assertIn("**Only these docs are touched, never code.**", entry)
+        self.assertIn("maintenance/reports/<YYYY-MM-DD>-agent-doc-drift.md", entry)
+
+    def test_entry_never_runs_a_command_that_writes_outside_the_tree(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn("A command that writes outside the tree", entry)
+        self.assertIn("`git push`", entry)
+        self.assertIn("installs hooks is never run", entry)
+
+    def test_a_name_counts_only_in_its_defining_file(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn(
+            "a `git grep` hit counts only in that defining file, never in the doc being"
+            " checked",
+            entry,
+        )
+
+    def test_labels_are_checked_over_rest_not_graphql(self):
+        # `gh label list` is GraphQL-backed and fails where GraphQL is blocked (#366).
+        rest = """`gh api --paginate "repos/{owner}/{repo}/labels" --jq '.[].name'`"""
+        for doc in (JOBS, ROOT / "MAINTENANCE.md"):
+            text = doc.read_text(encoding="utf-8")
+            with self.subTest(doc=doc.name):
+                self.assertNotIn("gh label list", text)
+                self.assertIn(rest, text)
+
+    def test_ad_hoc_job_runs_it_in_both_modes(self):
+        cells = (
+            mode_cells(AD_HOC_SKILL.read_text(encoding="utf-8"), column)
+            for column in ("Repo mode", "Diff mode")
+        )
+        self.assertEqual(["yes", "yes"], [c["agent-doc-drift"] for c in cells])
+
+    def test_job_runner_delivers_it_as_a_change_job(self):
+        runner = JOB_RUNNER.read_text(encoding="utf-8")
+        delivery = " ".join(section(runner, "Read-only delivery").split())
+        self.assertIn("`agent-doc-drift`, `dead-exports`", delivery)
+        self.assertIn("(`agent-doc-drift`)", section(runner, "Diff mode"))
+
+
 class BootstrapList(unittest.TestCase):
     def setUp(self):
         self.text = bootstrap_list()

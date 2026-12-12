@@ -18,7 +18,7 @@ from tests.asset_support import (
     TempRepo,
     run_script,
     sha256,
-    without_mutation_survivors,
+    without_newest_job,
 )
 
 TOKEN_SCRIPT = "scripts/hooks/check-file-tokens.sh"
@@ -191,7 +191,7 @@ class SummaryCounts(HookRepo):
         scanner.write_bytes(scanner.read_bytes() + b"# local\n")
         template = TEMPLATE.read_text(encoding="utf-8")
         (self.repo / "MAINTENANCE.md").write_text(
-            without_mutation_survivors(template)
+            without_newest_job(template)
             .replace("| PR | 14d |", "| PR | 7d |", 1)
             .replace("Proven by running the", "Proven by reading the"),
             encoding="utf-8",

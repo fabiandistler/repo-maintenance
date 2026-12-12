@@ -17,8 +17,10 @@ from tests.asset_support import (
     TempRepo,
     asset_list,
     catalog,
+    newest_job,
     run_script,
-    without_mutation_survivors,
+    without_job,
+    without_newest_job,
 )
 
 
@@ -42,8 +44,16 @@ class CatalogJobs(TempRepo):
     def write_catalog(self, text: str) -> None:
         self.catalog.write_text(text, encoding="utf-8")
 
-    def without_mutation_survivors(self) -> str:
-        return without_mutation_survivors(self.template)
+    def without_newest_job(self) -> str:
+        return without_newest_job(self.template)
+
+    @property
+    def newest(self) -> str:
+        return newest_job(self.template)
+
+    @property
+    def newest_number(self) -> int:
+        return catalog.parse_catalog(self.template, "template").rows[self.newest].number
 
     def test_the_template_parses_and_lists_mutation_survivors(self):
         # #236: one report job on a 30-day cooldown, after asset-drift.
@@ -53,13 +63,43 @@ class CatalogJobs(TempRepo):
         self.assertEqual((9, ("yes", "Report", "30d")), (job.number, job.fields))
         self.assertEqual(set(template.rows), set(template.questions))
 
-    def test_a_missing_job_is_appended_and_nothing_else_changes(self):
-        self.write_catalog(self.without_mutation_survivors())
+    def test_the_template_lists_agent_doc_drift(self):
+        # #362: a change job on a 14-day cooldown, whose question states the evidence
+        # rule (one command per claim) and the docs-only boundary.
+        template = catalog.parse_catalog(self.template, "template")
+        job = template.rows["agent-doc-drift"]
+        self.assertEqual((10, ("no", "PR", "14d")), (job.number, job.fields))
+        question = " ".join(template.questions["agent-doc-drift"].text.split())
+        self.assertIn("proven by one command", question)
+        self.assertIn("Only these docs are touched.", question)
+        self.assertEqual(
+            catalog.parse_catalog(
+                (ROOT / "MAINTENANCE.md").read_text(encoding="utf-8"), "MAINTENANCE.md"
+            )
+            .rows["agent-doc-drift"]
+            .fields,
+            job.fields,
+        )
+
+    def test_a_catalog_without_agent_doc_drift_reports_it_missing(self):
+        # #362: asset-drift carries the job to repos bootstrapped before it existed.
+        self.write_catalog(without_job(self.template, "agent-doc-drift"))
         out = self.run_ok("check", "--ci", "none")
-        self.assertIn("missing-job      mutation-survivors: not in MAINTENANCE.md", out)
+        self.assertIn("missing-job      agent-doc-drift: not in MAINTENANCE.md", out)
+        self.assertIn("appended agent-doc-drift as job", self.run_ok("append-jobs"))
+        self.assertIn(
+            "| `agent-doc-drift` | no | PR | 14d |",
+            self.catalog.read_text(encoding="utf-8"),
+        )
+
+    def test_a_missing_job_is_appended_and_nothing_else_changes(self):
+        self.write_catalog(self.without_newest_job())
+        out = self.run_ok("check", "--ci", "none")
+        self.assertIn(f"missing-job      {self.newest}: not in MAINTENANCE.md", out)
         self.assertIn("summary   1 for `update` or `append-jobs`", out)
         self.assertEqual(
-            "appended mutation-survivors as job 9\n", self.run_ok("append-jobs")
+            f"appended {self.newest} as job {self.newest_number}\n",
+            self.run_ok("append-jobs"),
         )
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), self.template)
 
@@ -67,30 +107,36 @@ class CatalogJobs(TempRepo):
         # A catalog from before the run records (#90), with the Last run column: a run
         # date, a local-only job, and an edited cooldown survive; the new job is numbered
         # after the local one and gets `-` in the old column.
-        local = with_last_run_column(self.without_mutation_survivors()).replace(
+        local = with_last_run_column(self.without_newest_job()).replace(
             "| 2 | `doc-drift` | no | PR | 14d | - |",
             "| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |",
         )
+        own = self.newest_number
+        last_row = next(
+            line
+            for line in reversed(local.splitlines(keepends=True))
+            if re.match(r"\| \d+ \| `", line)
+        )
         local = local.replace(
-            "| 8 | `asset-drift` | yes | PR or report | 30d | - |\n",
-            "| 8 | `asset-drift` | yes | PR or report | 30d | - |\n"
-            "| 9 | `own-job` | no | Report | 7d | - |\n",
+            last_row, last_row + f"| {own} | `own-job` | no | Report | 7d | - |\n"
         )
         self.write_catalog(local)
-        self.assertIn("as job 10, Last run -", self.run_ok("append-jobs"))
+        self.assertIn(f"as job {own + 1}, Last run -", self.run_ok("append-jobs"))
         after = self.catalog.read_text(encoding="utf-8")
         self.assertIn("| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |", after)
+        row = catalog.parse_catalog(self.template, "template").rows[self.newest]
+        scanner, output, cooldown = row.fields
         self.assertIn(
-            "| 9 | `own-job` | no | Report | 7d | - |\n"
-            "| 10 | `mutation-survivors` | yes | Report | 30d | - |\n",
+            f"| {own} | `own-job` | no | Report | 7d | - |\n"
+            f"| {own + 1} | `{self.newest}` | {scanner} | {output} | {cooldown} | - |\n",
             after,
         )
-        self.assertIn("\n10. **mutation-survivors** - ", after)
+        self.assertIn(f"\n{own + 1}. **{self.newest}** - ", after)
         self.assertEqual(
             [
                 line
                 for line in after.splitlines()
-                if not line.startswith(("| 10 |", "10. ", "   "))
+                if not line.startswith((f"| {own + 1} |", f"{own + 1}. ", "   "))
             ],
             [line for line in local.splitlines() if not line.startswith("   ")],
         )
@@ -129,18 +175,19 @@ class CatalogJobs(TempRepo):
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), retired)
 
     def test_a_retired_job_does_not_hide_a_missing_one(self):
-        retired = self.without_mutation_survivors().replace(
+        retired = self.without_newest_job().replace(
             "| 3 | `dead-exports` | yes | PR | 14d |",
             "| 3 | `dead-exports` | yes | PR | off |",
         )
         self.write_catalog(retired)
-        missing = "missing-job      mutation-survivors: not in MAINTENANCE.md"
+        missing = f"missing-job      {self.newest}: not in MAINTENANCE.md"
         self.assertEqual(
             [f"{missing}: `append-jobs` adds it"],
             catalog.catalog_drift(self.repo, asset_list.Plugin(PLUGIN, None)),
         )
         self.assertEqual(
-            "appended mutation-survivors as job 9\n", self.run_ok("append-jobs")
+            f"appended {self.newest} as job {self.newest_number}\n",
+            self.run_ok("append-jobs"),
         )
         self.assertIn(
             "| 3 | `dead-exports` | yes | PR | off |",
@@ -148,18 +195,18 @@ class CatalogJobs(TempRepo):
         )
 
     def test_append_dry_run_writes_nothing(self):
-        self.write_catalog(self.without_mutation_survivors())
+        self.write_catalog(self.without_newest_job())
         self.assertIn(
-            "would append mutation-survivors", self.run_ok("append-jobs", "--dry-run")
+            f"would append {self.newest}", self.run_ok("append-jobs", "--dry-run")
         )
         self.assertEqual(
-            self.catalog.read_text(encoding="utf-8"), self.without_mutation_survivors()
+            self.catalog.read_text(encoding="utf-8"), self.without_newest_job()
         )
 
     def test_a_symlinked_catalog_is_not_written_through(self):
         with tempfile.TemporaryDirectory() as outside:
             elsewhere = Path(outside) / "MAINTENANCE.md"
-            elsewhere.write_text(self.without_mutation_survivors(), encoding="utf-8")
+            elsewhere.write_text(self.without_newest_job(), encoding="utf-8")
             self.catalog.symlink_to(elsewhere)
             proc = run_script(self.repo, "append-jobs")
             self.assertEqual(proc.returncode, 4)
@@ -167,7 +214,7 @@ class CatalogJobs(TempRepo):
                 "MAINTENANCE.md: is a symlink; not writing through it", proc.stderr
             )
             self.assertEqual(
-                elsewhere.read_text(encoding="utf-8"), self.without_mutation_survivors()
+                elsewhere.read_text(encoding="utf-8"), self.without_newest_job()
             )
 
     def test_an_unreadable_job_table(self):

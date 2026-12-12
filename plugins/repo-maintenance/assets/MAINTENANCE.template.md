@@ -67,6 +67,7 @@ and the triage half of `deps-audit`.
 | 7 | `semantic-duplication` | no | Report | 30d |
 | 8 | `asset-drift` | yes | PR or report | 30d |
 | 9 | `mutation-survivors` | yes | Report | 30d |
+| 10 | `agent-doc-drift` | no | PR | 14d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -93,6 +94,10 @@ Open question per job (details in the skill under `references/jobs.md`):
    The scanner mutates Backlog files, changed sources and the sources of changed tests, up
    to 300 mutants a run, and lists only survivors of the full suite. Report, no PR: the run
    writes no tests.
+10. **agent-doc-drift** - Do the claims in the agent-facing docs still hold? `AGENTS.md`
+   or `CLAUDE.md`, `GLOSSARY.md`, the ADRs and `docs/agents/`, each claim proven by one
+   command: the path exists, the command runs, the named job, workflow or label exists,
+   the ADR's status matches the code. Only these docs are touched.
 
 ## Backlog
 
