@@ -1,7 +1,9 @@
 # The vendored Bats submodules ship their own Python docs scripts; they are not
 # this repository's code (same exclusion as ruff.toml, #73).
+# The fixture repositories of the content evals (docs/evals/<skill>/fixtures/) import
+# their own modules, which ty cannot resolve from the repository root.
 [src]
-exclude = ["test/bats"]
+exclude = ["test/bats", "docs/evals/*/fixtures/"]
 
 # maintenance-assets.py imports its maintenance_assets package from its own directory
 # (python3 puts the script's directory on sys.path); the tests do the same (#98).
