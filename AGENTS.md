@@ -1,6 +1,7 @@
 ## Checks
 
 Run the checks before every push: [README *Run the checks*](README.md#run-the-checks).
+Before merging a change to `plugins/repo-maintenance/skills/maintenance-run/SKILL.md`, run its hand-run content eval: [`docs/evals/maintenance-run/`](docs/evals/maintenance-run/README.md).
 
 ## Agent skills
 

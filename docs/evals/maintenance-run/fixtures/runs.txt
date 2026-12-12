@@ -1,0 +1,9 @@
+deps-audit 1
+doc-drift 20
+dead-exports 1
+error-edges 1
+test-flakiness 1
+perf-quickwins 1
+semantic-duplication 1
+asset-drift 1
+mutation-survivors 1
