@@ -63,6 +63,8 @@ repos:
   # Shell: linting and formatting.
   # shellcheck runs before shfmt (shellcheck only reports, it does not
   # format). -S warning gates on real problems and skips info/style notes;
+  # the second shellcheck hook gates one info code, SC2086 (unquoted
+  # variables), the check agent-written Bash most often needs.
   # -i 2 -ci is two-space indent with indented case branches. The shfmt
   # default args are [--write], so custom args must repeat --write.
   # shellcheck-py instead of koalaman/shellcheck-precommit: no Docker, runs
@@ -73,6 +75,9 @@ repos:
     hooks:
       - id: shellcheck
         args: [-S, warning]
+      - id: shellcheck
+        name: shellcheck (quoting, SC2086)
+        args: [-S, info, -i, SC2086]
 
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: v3.14.1-1
