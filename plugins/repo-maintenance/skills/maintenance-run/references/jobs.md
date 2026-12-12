@@ -1,6 +1,6 @@
 # Job details
 
-Nine jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+Ten jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
 A job's row and its open question live in one place: the numbered list under `## Jobs` in
 the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in a
 bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
@@ -324,3 +324,41 @@ not run; `asset-drift` updates or reports that copy.
 
 **No PR** - a test that kills a survivor is a new test, not maintenance. If no language of
 the repo has a backend, every run is no coverage: retire the job with the cooldown `off`.
+
+---
+
+## agent-doc-drift
+
+**Baseline:** green, as required by precondition 3. Red or missing -> report the drift
+instead of correcting the documentation.
+
+`doc-drift` covers README, vignettes and docstrings. This job covers the docs written for
+agents and maintainers: `AGENTS.md` or `CLAUDE.md` at the repo's top level (and the files
+they import), `GLOSSARY.md`, the ADRs (`docs/adr/`, or wherever the agent docs place them)
+and the files under `docs/agents/`. Without any of them, the run is `Nothing found` with
+that reason: no coverage, not "no drift".
+
+A claim is a statement a command can check:
+
+- a path, file or directory the doc names: `test -e <path>` (`git ls-files` for a tracked
+  file);
+- a command the doc tells the reader to run: run it, in a temp copy of the tree if it
+  writes, and keep the exit status and the first error line;
+- a script, job, skill, workflow or Make target the doc names: `git grep`, or the list
+  that defines it (`maintenance-runs.py due` for a catalog job, `ls .github/workflows/`,
+  the skill's `SKILL.md`);
+- a label: `gh label list` (or the tracker the doc names); without access, the claim is
+  `[not checked]`, not a finding;
+- a cross-reference: the linked file and its anchor exist;
+- an ADR's status: the decision it states is (`accepted`) or is no longer (`superseded`,
+  `deprecated`) what the code does, shown by `git grep` for the construct it names.
+
+**Evidence rule: one command per claim.** Each finding names the doc, the line, the claim,
+the command and its output. A claim no command can check (a style rule, a rationale) is
+not a finding. Reading the doc and judging it plausible is no evidence.
+
+**Only these docs are touched, never code.** A claim the code broke, where the doc states
+what the code should do (a rule, an ADR still `accepted`), is a code finding: it goes into
+`maintenance/reports/<YYYY-MM-DD>-agent-doc-drift.md` in the same PR, not into the diff,
+and SKILL.md step 6 files it as an issue. A doc that names something removed on purpose is
+corrected in the doc.

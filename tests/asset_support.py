@@ -45,19 +45,34 @@ SCANNER_SIBLINGS = (
 GATE = ".github/workflows/maintenance-gate.yml"
 
 
-def without_mutation_survivors(template: str) -> str:
-    """The catalog template as it was before job 9 existed, as target repos have it (#236)."""
+def newest_job(template: str) -> str:
+    """The template's last job: the one a repo bootstrapped before it existed lacks."""
+    return list(catalog.parse_catalog(template, "template").rows)[-1]
+
+
+def without_job(template: str, job: str) -> str:
+    """The catalog template without JOB's row and open question, as a target repo that
+    was bootstrapped before the job existed has it (#236, #362)."""
     lines = template.splitlines(keepends=True)
-    row = next(i for i, line in enumerate(lines) if "`mutation-survivors`" in line)
+    row = next(
+        i
+        for i, line in enumerate(lines)
+        if line.startswith("| ") and f"`{job}`" in line
+    )
     item = next(
         i
         for i, line in enumerate(lines)
-        if line.startswith("9. **mutation-survivors**")
+        if re.match(rf"\d+\. \*\*{re.escape(job)}\*\*", line)
     )
     end = item + 1
-    while lines[end].startswith("   "):
+    while end < len(lines) and lines[end].startswith("   "):
         end += 1
     return "".join(lines[:row] + lines[row + 1 : item] + lines[end:])
+
+
+def without_newest_job(template: str) -> str:
+    """The catalog template without its last job: `append-jobs` restores it exactly."""
+    return without_job(template, newest_job(template))
 
 
 def cli_docstring() -> str:
@@ -151,7 +166,9 @@ __all__ = [
     "catalog",
     "cli_docstring",
     "lock",
+    "newest_job",
     "run_script",
     "sha256",
-    "without_mutation_survivors",
+    "without_job",
+    "without_newest_job",
 ]

@@ -92,6 +92,7 @@ gate contents): those are product changes for a normal PR, not maintenance.
 | 7 | `semantic-duplication` | no | Report | off |
 | 8 | `asset-drift` | yes | PR or report | 30d |
 | 9 | `mutation-survivors` | yes | Report | 30d |
+| 10 | `agent-doc-drift` | no | PR | 14d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -118,6 +119,10 @@ Open question per job (details in the skill under `references/jobs.md`):
    The scanner mutates Backlog files, changed sources and the sources of changed tests, up
    to 300 mutants a run, and lists only survivors of the full suite. Report, no PR: the run
    writes no tests.
+10. **agent-doc-drift** - Do the claims in the agent-facing docs still hold? `AGENTS.md`
+   or `CLAUDE.md`, `GLOSSARY.md`, the ADRs and `docs/agents/`, each claim proven by one
+   command: the path exists, the command runs, the named job, workflow or label exists,
+   the ADR's status matches the code. Only these docs are touched.
 
 ## Retired jobs
 
@@ -155,6 +160,7 @@ The catalog-relevant analogues in this repository are:
 |---|---|
 | `deps-audit` | the SHA-pinned actions in `plugins/repo-maintenance/assets/ci/*.yml` that ship to every target repo (newer releases, advisories, breaking changes), the minimum tool versions named in `plugins/repo-maintenance/README.md` (uv 0.11.22+ for `uv audit`), the zizmor `version` pinned in `assets/ci/github-maintenance-gate.yml` (Dependabot bumps the action SHA, not this input), the ruff and bandit versions the two maintenance gates in `assets/ci/` pass to `uvx` (ruff equals the `ruff-pre-commit` rev in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml`; `tests/test_gate_template.py` keeps them in step), and the Bats release tags pinned in `plugins/repo-maintenance/skills/prek-hooks/references/fragments/bats.yaml` and vendored under `test/bats/` (newer tags via `git ls-remote --tags`; Dependabot does not cover them, its submodule updates track the branch head) |
 | `doc-drift` | both READMEs and `SKILL.md` against what `assets/` actually contain (job list vs. template, gate list vs. `assets/ci/`, scanner jobs vs. `maintenance-scan.sh`) |
+| `agent-doc-drift` | `AGENTS.md`, `GLOSSARY.md`, `docs/adr/` and `docs/agents/` against the repo: the workflows `AGENTS.md` names exist in `.github/workflows/` and pin one agents commit (`tests/test_factory_callers.py`), the labels in `docs/agents/triage-labels.md` exist (`gh label list`), the jobs and run records the docs name exist (`maintenance-runs.py due`), the routines' paths and commands run, and each ADR's status matches the code. A rule the factory in fabiandistler/agents breaks is a report finding filed there |
 | `dead-exports` | assets, scanner sub-commands or catalog jobs nothing references |
 | `error-edges` | `maintenance-scan.sh`, `maintenance-new-deps.py`, `maintenance-r-advisories.py`, `maintenance-instruction-unicode.py` and `maintenance-assets.py` (with `maintenance_assets/`) paths that turn a failure into an empty result |
 | `test-flakiness` | `tests/test_python_eol.py`, `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`, `tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py` and `tests/test_docs_*.py` (offline unittests) and the Bats suite `test/*.bats`, all part of the baseline; `test/setup-hooks.bats` calls `prek update`, which needs network and only warns without it |

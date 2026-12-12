@@ -292,6 +292,32 @@ class OpenQuestionHome(unittest.TestCase):
         )
 
 
+class AgentDocDrift(unittest.TestCase):
+    """#362: the job's entry states its evidence rule and boundary, and the readers that
+    sort jobs by kind name it as a change job."""
+
+    def test_entry_states_the_evidence_rule_and_the_docs_only_boundary(self):
+        entry = " ".join(
+            job_entries(JOBS.read_text(encoding="utf-8"))["agent-doc-drift"].split()
+        )
+        self.assertIn("**Evidence rule: one command per claim.**", entry)
+        self.assertIn("**Only these docs are touched, never code.**", entry)
+        self.assertIn("maintenance/reports/<YYYY-MM-DD>-agent-doc-drift.md", entry)
+
+    def test_ad_hoc_job_runs_it_in_both_modes(self):
+        cells = (
+            mode_cells(AD_HOC_SKILL.read_text(encoding="utf-8"), column)
+            for column in ("Repo mode", "Diff mode")
+        )
+        self.assertEqual(["yes", "yes"], [c["agent-doc-drift"] for c in cells])
+
+    def test_job_runner_delivers_it_as_a_change_job(self):
+        runner = JOB_RUNNER.read_text(encoding="utf-8")
+        delivery = " ".join(section(runner, "Read-only delivery").split())
+        self.assertIn("`agent-doc-drift`, `dead-exports`", delivery)
+        self.assertIn("(`agent-doc-drift`)", section(runner, "Diff mode"))
+
+
 class BootstrapList(unittest.TestCase):
     def setUp(self):
         self.text = bootstrap_list()

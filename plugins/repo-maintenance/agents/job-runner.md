@@ -61,8 +61,9 @@ searching. A candidate is in scope when the diff causes it, and the scope cell n
 that:
 
 - `yes`: the finding sits on a line the diff adds or changes, or the diff changed what it
-  depends on: a doc describing code the diff changed (`doc-drift`), an export whose last
-  reference the diff removed (`dead-exports`).
+  depends on: a doc describing code the diff changed (`doc-drift`), an agent doc whose
+  claim names a path, command, job, workflow or label the diff changed (`agent-doc-drift`),
+  an export whose last reference the diff removed (`dead-exports`).
 - `changed deps only` (`deps-audit`): dependencies the diff adds or whose version or
   constraint it changes in `DESCRIPTION`, `renv.lock`, `pyproject.toml`, `uv.lock` or
   `requirements*.txt`. Drop scanner lines about other packages. The Renovate and
@@ -80,8 +81,8 @@ diff that touches nothing in scope is `Nothing found.` with that reason.
 
 Wherever the entry says to change files, open a PR, write a report or run record, edit
 *Backlog* or file an issue, deliver a finding instead. For a change job (`doc-drift`,
-`dead-exports`, `test-flakiness`) the finding's proposal is the change itself: the diff
-you would apply, as a fenced `diff` block.
+`agent-doc-drift`, `dead-exports`, `test-flakiness`) the finding's proposal is the change
+itself: the diff you would apply, as a fenced `diff` block.
 
 ## Writes
 

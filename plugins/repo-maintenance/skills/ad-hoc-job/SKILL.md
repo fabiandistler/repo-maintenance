@@ -87,6 +87,7 @@ would merge, compared from their merge base. Uncommitted changes are outside it.
 | `semantic-duplication` | yes | new code vs existing |
 | `asset-drift` | bootstrapped repos only | no |
 | `mutation-survivors` | yes, not in `all` | no |
+| `agent-doc-drift` | yes | yes |
 
 ## Issues on request
 
