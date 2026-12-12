@@ -1,0 +1,21 @@
+"""Tests for inventory."""
+
+import unittest
+
+from inventory import low_stock, restock
+
+
+class InventoryTest(unittest.TestCase):
+    """Stock count behavior."""
+
+    def test_restock_adds_to_count(self) -> None:
+        """Restocking adds the amount to the current count."""
+        self.assertEqual(restock({'tea':2},'tea',3), {'tea':5})
+
+    def test_low_stock_lists_items_under_threshold(self) -> None:
+        """Only items under the threshold are listed."""
+        self.assertEqual(low_stock({'tea':1,'rice':9}), ['tea'])
+
+
+if __name__ == '__main__':
+    unittest.main()

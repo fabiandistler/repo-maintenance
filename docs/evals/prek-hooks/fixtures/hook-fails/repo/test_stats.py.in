@@ -1,0 +1,17 @@
+"""Tests for stats."""
+
+import unittest
+
+from stats import average_count
+
+
+class StatsTest(unittest.TestCase):
+    """Summary numbers."""
+
+    def test_average_count_of_two_items(self) -> None:
+        """The mean of 2 and 4 is 3."""
+        self.assertEqual(average_count({"tea": 2, "rice": 4}), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
