@@ -43,7 +43,7 @@ Do not report what these catch; a red check already says it. Sources: `MAINTENAN
 
 - Secrets: gitleaks.
 - Python: ruff with its defaults plus `E501` at 100 characters, ruff-format, ty.
-- Shell: shellcheck at severity warning, shfmt with `-i 2 -ci`.
+- Shell: shellcheck at severity warning plus SC2086 (quoting), shfmt with `-i 2 -ci`.
 - Text files: trailing whitespace, final newline, YAML and TOML syntax, merge-conflict
   markers, shebang and executable bit in agreement, at most 5000 tokens (bytes / 4) per file.
 - Invisible characters in instruction files: `instruction-unicode`.
