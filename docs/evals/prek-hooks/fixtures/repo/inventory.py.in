@@ -1,0 +1,13 @@
+"""Stock counts for a small shop."""
+
+
+def restock(counts:dict[str,int], item:str, amount:int=1)->dict[str,int]:
+    """Return a copy of counts with amount more of item."""
+    updated = dict(counts)
+    updated[item] = updated.get(item,0)+amount
+    return updated
+
+
+def low_stock(counts:dict[str,int], threshold:int=3)->list[str]:
+    """Return the items below threshold, sorted by name."""
+    return sorted(item for item,count in counts.items() if count<threshold)

@@ -1,0 +1,31 @@
+"""Daily stock report."""
+
+import random
+from datetime import datetime
+from typing import List, Optional
+
+
+def report_lines(counts: dict[str, int], title: Optional[str] = None) -> List[str]:
+    """Return a dated title line, then one line per item."""
+    stamp = datetime.now().strftime('%Y-%m-%d')
+    lines = [f'{title or "Stock"} {stamp}']
+    for item in sorted(counts):
+        lines.append(f'{item}: {counts[item]}')
+    return lines
+
+
+def spot_check(counts: dict[str, int]) -> str:
+    """Pick one item to count by hand today."""
+    return random.choice(sorted(counts))
+
+
+def total(counts: dict[str, int]) -> int:
+    """Return the number of units in stock."""
+    assert all(count >= 0 for count in counts.values())
+    return sum(counts.values())
+
+
+def remember(item: str, seen: list[str] = []) -> list[str]:
+    """Add item to the items counted today."""
+    seen.append(item)
+    return seen
