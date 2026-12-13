@@ -299,6 +299,6 @@ dependabot_repo() {
 @test "the dependency audit reference and pre-stage notes describe the Dependabot finding" {
   run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/deps-audit.md"
   assert_success
-  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/MAINTENANCE.md"
+  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/docs/maintenance-pre-stages.md"
   assert_success
 }
