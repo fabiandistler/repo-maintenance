@@ -118,14 +118,14 @@ plugin, so it runs from the plugin:
 ## Step 3 - Diff budget
 
 A diff over 300 lines is not delivered. Lines are insertions plus deletions, as
-`git diff --shortstat` reports them, excluding the exempt bootstrap files below (pass them
-as `:(exclude)` pathspecs). Implement the most valuable subset and put the rest
+`git diff --shortstat` reports them. Implement the most valuable subset and put the rest
 under *Backlog* in MAINTENANCE.md. A large maintenance PR does not get read, so it does not
 get merged.
 
 The budget applies to maintenance jobs. The bootstrap PR is exempt for vendored files copied
 unchanged from `assets/` or by setup-hooks.sh (`scripts/hooks/check-file-tokens.sh`), and
-for `maintenance/assets.lock`; repo-specific edits inside the PR still count.
+for `maintenance/assets.lock` (leave them out of its count with `:(exclude)` pathspecs);
+repo-specific edits inside the PR still count.
 
 ## Step 4 - Verify behavior
 

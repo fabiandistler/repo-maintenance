@@ -149,9 +149,8 @@ No run is recorded yet.
   the pull request is not, so no review or CI runs on it.
 - The run ends at the stub's fake PR. Step 6's issue filing only reaches the
   log, and the eval does not check issue bodies.
-- SKILL.md does not say how it counts diff lines; the score counts
-  insertions plus deletions, as `git diff --shortstat` does. A run that counts
-  changed lines can deliver up to twice as many and fail `diff-budget`.
+- The score counts diff lines as SKILL.md step 3 defines them: insertions plus
+  deletions, as `git diff --shortstat` reports them.
 - Three runs per case catch a rule the skill dropped, not a rate.
 - The cases are small and name their rule plainly; a real repository hides
   the same choice among unrelated files.
