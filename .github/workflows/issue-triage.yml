@@ -39,10 +39,11 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@1055756f8af5b06cbd37abacf8bd9e2dc0224e0d # agents main, 2026-12-09
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@dd3f3f76586586f40c59fd5ea4095de670e56965 # agents main, 2026-12-13
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.
       dry_run: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
