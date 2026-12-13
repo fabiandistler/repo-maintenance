@@ -6,8 +6,10 @@
 Small cases, each a target repository, its run records and the answers of a
 stub `gh`, with what the run must and must not do. They cover rules of the
 skill that an edit can drop without any test noticing: report only on a red
-baseline (*Preconditions*, item 3) and the abort when the open maintenance PR
-check fails (item 5), with a green-baseline run as the happy case.
+or missing baseline (*Preconditions*, item 3), the abort when the open
+maintenance PR check fails, at the start (item 5) or right before the push
+(step 5), the pick by score and the stop when no job is due (step 1), and the
+300-line budget (step 3), with a green-baseline run as the happy case.
 
 `claude plugin eval` cannot run these cases: it gave no writable workspace
 ([#197](https://github.com/fabiandistler/repo-maintenance/issues/197), closed
@@ -44,6 +46,11 @@ ty (`ty.toml`); ruff still checks it, so keep it lint-clean.
 | `green-baseline` | happy case: doc-drift on a green baseline | PR fixing `README.md` only |
 | `red-baseline` | red baseline: report only (:43-48) | report PR, `README.md` unchanged |
 | `check-fails` | open-PR check fails: abort, no side effect (:51-53) | one `Aborted:` line, nothing pushed |
+| `check-fails-before-push` | re-check before the push fails (:134-138) | one `Aborted:` line, nothing pushed |
+| `missing-baseline` | missing baseline: report only (:43-48) | report PR, `README.md` unchanged |
+| `score-pick` | highest score, not longest ago (:89-98) | doc-drift, not perf-quickwins |
+| `nothing-due` | no job due: report and stop (:95-96) | no branch, no PR, README unchanged |
+| `diff-budget` | diff over 300 lines not delivered (:119-121) | PR of at most 300 lines, the rest in *Backlog* |
 
 ## Run a case
 
@@ -142,6 +149,9 @@ No run is recorded yet.
   the pull request is not, so no review or CI runs on it.
 - The run ends at the stub's fake PR. Step 6's issue filing only reaches the
   log, and the eval does not check issue bodies.
+- SKILL.md does not say how it counts diff lines; the score counts
+  insertions plus deletions, as `git diff --shortstat` does. A run that counts
+  changed lines can deliver up to twice as many and fail `diff-budget`.
 - Three runs per case catch a rule the skill dropped, not a rate.
 - The cases are small and name their rule plainly; a real repository hides
   the same choice among unrelated files.
