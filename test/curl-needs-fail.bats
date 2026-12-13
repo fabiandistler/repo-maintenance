@@ -61,6 +61,19 @@ script() {
   done
 }
 
+@test "a # that starts no comment does not hide the call" {
+  script hashes.sh \
+    '[ $# -gt 0 ] && CURL -s "$1"' \
+    'n=${#urls[@]}; CURL -s "$u"' \
+    'u="https://x/#a"; CURL -s "$u"'
+  run prek run curl-needs-fail --files hashes.sh
+  assert_failure
+  local n
+  for n in 2 3 4; do
+    assert_output --partial "hashes.sh:${n}:"
+  done
+}
+
 @test "-f spellings, comments, dependency checks and curl as a word pass" {
   script quiet.sh \
     'CURL -sSf URL' \
@@ -69,6 +82,7 @@ script() {
     'CURL --fail URL | tar -xzf -' \
     'CURL -sS URL --fail' \
     '# needs CURL' \
+    'true # CURL -s URL' \
     'command -v CURL' \
     'which CURL' \
     'hash CURL' \
