@@ -13,21 +13,16 @@ import re
 import unittest
 
 from tests.asset_support import JOB_RUNNER, PLUGIN, ROOT, TEMPLATE, catalog
+from tests.test_docs_coverage import section
 
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
 HOTSPOTS = PLUGIN / "skills/maintenance-run/references/hotspots.md"
 AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
 
 
-def entry(text: str, job: str) -> str:
-    match = re.search(rf"^## {job}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
-    assert match is not None, f"no ## {job} entry"
-    return match.group(1)
-
-
 def hotspots_reference() -> str:
     """The job's `## hotspots` entry links to the file that holds its rules."""
-    assert "(hotspots.md)" in entry(JOBS.read_text(encoding="utf-8"), "hotspots")
+    assert "(hotspots.md)" in section(JOBS.read_text(encoding="utf-8"), "hotspots")
     return HOTSPOTS.read_text(encoding="utf-8")
 
 

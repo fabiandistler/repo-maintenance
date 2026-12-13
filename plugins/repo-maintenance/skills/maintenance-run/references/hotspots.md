@@ -56,6 +56,6 @@ window that touched it (`git log --since=<window start> -p -- <file>`, or `git l
 read gets none and is not reported. A window with no commit to a source is `Nothing found.`
 with the window named, not a reason to widen it.
 
-**No PR** - a refactor changes behaviour risk: each refactor verdict goes into
+**No PR** - a refactor risks a behavior change: each refactor verdict goes into
 `maintenance/reports/<YYYY-MM-DD>-hotspots.md`, and SKILL.md step 6 files it as an issue.
 The leave verdicts stay in the report, so the next run can see why a file was left.
