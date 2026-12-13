@@ -52,11 +52,11 @@ class AgentDocDrift(unittest.TestCase):
     def test_labels_are_checked_over_rest_not_graphql(self):
         # `gh label list` is GraphQL-backed and fails where GraphQL is blocked (#366).
         rest = """`gh api --paginate "repos/{owner}/{repo}/labels" --jq '.[].name'`"""
+        self.assertIn(rest, AGENT_DOC_DRIFT.read_text(encoding="utf-8"))
+        # The analogues row refers to the reference instead of restating the command.
         for doc in (AGENT_DOC_DRIFT, ROOT / "docs" / "maintenance-scanners.md"):
-            text = doc.read_text(encoding="utf-8")
             with self.subTest(doc=doc.name):
-                self.assertNotIn("gh label list", text)
-                self.assertIn(rest, text)
+                self.assertNotIn("gh label list", doc.read_text(encoding="utf-8"))
 
     def test_ad_hoc_job_runs_it_in_both_modes(self):
         cells = (
