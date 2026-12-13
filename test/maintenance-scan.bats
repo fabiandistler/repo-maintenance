@@ -199,6 +199,79 @@ python_fixture() {
   assert_output --partial "[not checked] Python __all__ exports"
 }
 
+# two_package_fixture - #382: two packages whose names overlap (foo, foo_bar), repeat (dup),
+# are used only inside their package (only_inside) or only in a binary file (in_binary).
+two_package_fixture() {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo" || return
+  mkdir pkg_a pkg_b
+  printf '[project]\nname = "fixture"\n' >pyproject.toml
+  printf '__all__ = ["foo", "foo_bar", "only_inside", "in_binary", "dup"]\n' >pkg_a/__init__.py
+  printf '__all__ = ["dup", "unused_a"]\nonly_inside = 1\n' >pkg_a/mod.py
+  printf '__all__ = ("bar", "unused_b")\n' >pkg_b/__init__.py
+  printf 'from pkg_a import foo_bar\nfrom pkg_b import bar\n' >consumer.py
+  printf 'in_binary\0\n' >data.bin
+  git add -A
+}
+
+# git_logging_grep - put a git first on PATH that logs each `git grep` call to $STUB_LOG
+# and runs the real git.
+git_logging_grep() {
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/usr/bin/env bash\n[ "$1" = grep ] && echo "git $*" >>"%s"\nexec "%s" "$@"\n' \
+    "$STUB_LOG" "$(command -v git)" >"${BATS_TEST_TMPDIR}/bin/git"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/git"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+}
+
+@test "dead-exports candidates match the former one-git-grep-per-name check (#382)" {
+  two_package_fixture
+  # The check before #382: one `git grep -q -w -F -e <name>` per __all__ entry.
+  local expected="" entry value package file
+  for entry in "foo pkg_a pkg_a/__init__.py" "foo_bar pkg_a pkg_a/__init__.py" \
+    "only_inside pkg_a pkg_a/__init__.py" "in_binary pkg_a pkg_a/__init__.py" \
+    "dup pkg_a pkg_a/__init__.py" "dup pkg_a pkg_a/mod.py" "unused_a pkg_a pkg_a/mod.py" \
+    "bar pkg_b pkg_b/__init__.py" "unused_b pkg_b pkg_b/__init__.py"; do
+    read -r value package file <<<"$entry"
+    git grep -q -w -F -e "$value" -- . ":(exclude)$package" || expected+="- $value  ($file)"$'\n'
+  done
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_equal "$(grep -E '^- [^ ]+  \(' <<<"$output")" "${expected%$'\n'}"
+  assert_equal "${expected%$'\n'}" "- foo  (pkg_a/__init__.py)
+- only_inside  (pkg_a/__init__.py)
+- dup  (pkg_a/__init__.py)
+- dup  (pkg_a/mod.py)
+- unused_a  (pkg_a/mod.py)
+- unused_b  (pkg_b/__init__.py)"
+}
+
+@test "dead-exports runs one git grep per package, not per __all__ name (#382)" {
+  two_package_fixture
+  git config grep.lineNumber true
+  git config grep.column true
+  git_logging_grep
+  run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_line "- unused_b  (pkg_b/__init__.py)"
+  refute_line "- bar  (pkg_b/__init__.py)"
+  [ "$(grep -c '^git grep ' "$STUB_LOG")" -eq 2 ]
+  grep -q -- '-- \. :(exclude)pkg_a$' "$STUB_LOG"
+  grep -q -- '-- \. :(exclude)pkg_b$' "$STUB_LOG"
+}
+
+@test "dead-exports names a failing git grep as not checked, not as no candidates (#382)" {
+  two_package_fixture
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/usr/bin/env bash\n[ "$1" = grep ] && exit 128\nexec "%s" "$@"\n' \
+    "$(command -v git)" >"${BATS_TEST_TMPDIR}/bin/git"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/git"
+  PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" run --separate-stderr "$SCAN" dead-exports
+  assert_success
+  assert_output --partial "[not checked] Python __all__ exports: the check failed (traceback above)"
+  refute_output --partial "- unused_b"
+}
+
 @test "no tests/ directory: exit 0, skip noted on stderr, stdout empty" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
