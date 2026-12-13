@@ -77,26 +77,26 @@ finding is a judgement call; a judgement call alone does not fail the PR.
    `scripts/maintenance-baseline.sh`, `MAINTENANCE.md`, *Baseline*.
 6. **Tests stay offline and deterministic.** The unittests run offline; a time, randomness
    or network dependency is replaced at its source, never by loosening the assertion.
-   Sources: `MAINTENANCE.md` (*Jobs*, question 5, and the test-flakiness row of the table
-   of analogues), the job reference (`test-flakiness`).
+   Sources: `MAINTENANCE.md` (*Jobs*, question 5), the test-flakiness row of the table of
+   analogues in `docs/maintenance-scanners.md`, the job reference (`test-flakiness`).
    The unittests also run outside the baseline: `mutation-survivors` runs the suite under
    `tests/` in a clean copy with the backend's interpreter, without the packages the
    baseline adds through `uv run --with`. A test that needs such a package fails without it
    only where the baseline says it is there and skips elsewhere, as
    `tests/test_mutation_python_pytest.py` does with `MAINTENANCE_BASELINE_PYTEST`; a test
-   that fails without it everywhere is a finding. Source: `MAINTENANCE.md` (the
+   that fails without it everywhere is a finding. Source: `docs/maintenance-scanners.md` (the
    mutation-survivors row of the table of analogues), PR #335.
 7. **A failure never becomes an empty result.** An error, a 403, missing auth or a page not
    fetched means the check failed, not "nothing found". Code that turns a failure into an
    empty list, a skipped section or exit 0 is a finding. Sources:
    `plugins/repo-maintenance/skills/maintenance-run/SKILL.md` (open-PR check),
-   `MAINTENANCE.md` (error-edges row and the note on exit 3 and `[skipped]`).
+   `docs/maintenance-scanners.md` (error-edges row and the note on exit 3 and `[skipped]`).
 8. **Docs follow the change.** A change that adds, removes or renames a job, gate, check,
    script, asset or top-level path updates the places that list it: both READMEs (the
    repository layout table included), `SKILL.md`, the catalog template. Source:
-   `MAINTENANCE.md` (doc-drift row).
+   `docs/maintenance-scanners.md` (doc-drift row).
 9. **A rule lives in one place.** A rule restated in a second file, instead of referenced,
-   is a finding (judgement call). Source: `MAINTENANCE.md` (semantic-duplication row).
+   is a finding (judgement call). Source: `docs/maintenance-scanners.md` (semantic-duplication row).
 10. **Instruction files are checked for invisible characters.** A new instruction file lies
     where the instruction-unicode gate scans, as its `--help` lists it (the docstring of
     `plugins/repo-maintenance/assets/maintenance-instruction-unicode.py`), or is named with

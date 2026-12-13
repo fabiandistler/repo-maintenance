@@ -102,7 +102,7 @@ class Due(RunsRepo):
         self.assertIn("next      deps-audit (score inf, cooldown 7d)", table["next"])
 
     def test_hotspots_is_listed_with_its_60_day_cooldown(self):
-        # #363: the newest template job is scored like any other.
+        # #363: the 60-day job is scored like any other.
         self.assertIn("hotspots                60d  last -", self.due()["hotspots"])
         for job in jobs_except("hotspots"):
             self.record("2026-11-07", job)
@@ -112,6 +112,15 @@ class Due(RunsRepo):
             "last 2026-09-09  due from 2026-11-08  score  1.00  due", table["hotspots"]
         )
         self.assertIn("next      hotspots (score 1.00, cooldown 60d)", table["next"])
+
+    def test_agent_doc_drift_is_listed_with_its_cooldown(self):
+        # #362: the job is due until its first run, then after 14 days.
+        self.assertIn("score   inf  due", self.due()["agent-doc-drift"])
+        self.record("2026-10-25", "agent-doc-drift")  # 14 / 14
+        self.assertIn(
+            "last 2026-10-25  due from 2026-11-08  score  1.00  due",
+            self.due()["agent-doc-drift"],
+        )
 
     def test_an_empty_runs_dir_is_the_same_as_none(self):
         (self.repo / "maintenance/runs").mkdir(parents=True)

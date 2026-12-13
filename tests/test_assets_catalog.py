@@ -11,15 +11,16 @@ import unittest
 from pathlib import Path
 
 from tests.asset_support import (
-    NEWEST_JOB,
     PLUGIN,
     ROOT,
     TEMPLATE,
     TempRepo,
     asset_list,
     catalog,
+    newest_job,
     run_script,
     without_job,
+    without_newest_job,
 )
 
 
@@ -44,7 +45,15 @@ class CatalogJobs(TempRepo):
         self.catalog.write_text(text, encoding="utf-8")
 
     def without_newest_job(self) -> str:
-        return without_job(self.template)
+        return without_newest_job(self.template)
+
+    @property
+    def newest(self) -> str:
+        return newest_job(self.template)
+
+    @property
+    def newest_number(self) -> int:
+        return catalog.parse_catalog(self.template, "template").rows[self.newest].number
 
     def test_the_template_parses_and_lists_mutation_survivors(self):
         # #236: one report job on a 30-day cooldown, after asset-drift.
@@ -54,12 +63,11 @@ class CatalogJobs(TempRepo):
         self.assertEqual((9, ("yes", "Report", "30d")), (job.number, job.fields))
         self.assertEqual(set(template.rows), set(template.questions))
 
-    def test_the_template_lists_hotspots_last(self):
+    def test_the_template_lists_hotspots(self):
         # #363: a report job on a 60-day cooldown, no scanner, after mutation-survivors.
         template = catalog.parse_catalog(self.template, "template")
         job = template.rows["hotspots"]
         self.assertEqual((10, ("no", "Report", "60d")), (job.number, job.fields))
-        self.assertEqual(max(row.number for row in template.rows.values()), 10)
         self.assertIn("busy but healthy?", template.questions["hotspots"].text)
 
     def test_a_catalog_without_hotspots_reports_it_missing(self):
@@ -74,13 +82,43 @@ class CatalogJobs(TempRepo):
             self.run_ok("check", "--ci", "none"),
         )
 
+    def test_the_template_lists_agent_doc_drift(self):
+        # #362: a change job on a 14-day cooldown, whose question states the evidence
+        # rule (one command per claim) and the docs-only boundary.
+        template = catalog.parse_catalog(self.template, "template")
+        job = template.rows["agent-doc-drift"]
+        self.assertEqual((11, ("no", "PR", "14d")), (job.number, job.fields))
+        question = " ".join(template.questions["agent-doc-drift"].text.split())
+        self.assertIn("proven by one command", question)
+        self.assertIn("Only these docs are touched.", question)
+        self.assertEqual(
+            catalog.parse_catalog(
+                (ROOT / "MAINTENANCE.md").read_text(encoding="utf-8"), "MAINTENANCE.md"
+            )
+            .rows["agent-doc-drift"]
+            .fields,
+            job.fields,
+        )
+
+    def test_a_catalog_without_agent_doc_drift_reports_it_missing(self):
+        # #362: asset-drift carries the job to repos bootstrapped before it existed.
+        self.write_catalog(without_job(self.template, "agent-doc-drift"))
+        out = self.run_ok("check", "--ci", "none")
+        self.assertIn("missing-job      agent-doc-drift: not in MAINTENANCE.md", out)
+        self.assertIn("appended agent-doc-drift as job", self.run_ok("append-jobs"))
+        self.assertIn(
+            "| `agent-doc-drift` | no | PR | 14d |",
+            self.catalog.read_text(encoding="utf-8"),
+        )
+
     def test_a_missing_job_is_appended_and_nothing_else_changes(self):
         self.write_catalog(self.without_newest_job())
         out = self.run_ok("check", "--ci", "none")
-        self.assertIn(f"missing-job      {NEWEST_JOB}: not in MAINTENANCE.md", out)
+        self.assertIn(f"missing-job      {self.newest}: not in MAINTENANCE.md", out)
         self.assertIn("summary   1 for `update` or `append-jobs`", out)
         self.assertEqual(
-            f"appended {NEWEST_JOB} as job 10\n", self.run_ok("append-jobs")
+            f"appended {self.newest} as job {self.newest_number}\n",
+            self.run_ok("append-jobs"),
         )
         self.assertEqual(self.catalog.read_text(encoding="utf-8"), self.template)
 
@@ -92,26 +130,32 @@ class CatalogJobs(TempRepo):
             "| 2 | `doc-drift` | no | PR | 14d | - |",
             "| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |",
         )
+        own = self.newest_number
+        last_row = next(
+            line
+            for line in reversed(local.splitlines(keepends=True))
+            if re.match(r"\| \d+ \| `", line)
+        )
         local = local.replace(
-            "| 9 | `mutation-survivors` | yes | Report | 30d | - |\n",
-            "| 9 | `mutation-survivors` | yes | Report | 30d | - |\n"
-            "| 10 | `own-job` | no | Report | 7d | - |\n",
+            last_row, last_row + f"| {own} | `own-job` | no | Report | 7d | - |\n"
         )
         self.write_catalog(local)
-        self.assertIn("as job 11, Last run -", self.run_ok("append-jobs"))
+        self.assertIn(f"as job {own + 1}, Last run -", self.run_ok("append-jobs"))
         after = self.catalog.read_text(encoding="utf-8")
         self.assertIn("| 2 | `doc-drift` | no | PR | 7d | 2026-10-08 |", after)
+        row = catalog.parse_catalog(self.template, "template").rows[self.newest]
+        scanner, output, cooldown = row.fields
         self.assertIn(
-            "| 10 | `own-job` | no | Report | 7d | - |\n"
-            f"| 11 | `{NEWEST_JOB}` | no | Report | 60d | - |\n",
+            f"| {own} | `own-job` | no | Report | 7d | - |\n"
+            f"| {own + 1} | `{self.newest}` | {scanner} | {output} | {cooldown} | - |\n",
             after,
         )
-        self.assertIn(f"\n11. **{NEWEST_JOB}** - ", after)
+        self.assertIn(f"\n{own + 1}. **{self.newest}** - ", after)
         self.assertEqual(
             [
                 line
                 for line in after.splitlines()
-                if not line.startswith(("| 11 |", "11. ", "   "))
+                if not line.startswith((f"| {own + 1} |", f"{own + 1}. ", "   "))
             ],
             [line for line in local.splitlines() if not line.startswith("   ")],
         )
@@ -155,13 +199,14 @@ class CatalogJobs(TempRepo):
             "| 3 | `dead-exports` | yes | PR | off |",
         )
         self.write_catalog(retired)
-        missing = f"missing-job      {NEWEST_JOB}: not in MAINTENANCE.md"
+        missing = f"missing-job      {self.newest}: not in MAINTENANCE.md"
         self.assertEqual(
             [f"{missing}: `append-jobs` adds it"],
             catalog.catalog_drift(self.repo, asset_list.Plugin(PLUGIN, None)),
         )
         self.assertEqual(
-            f"appended {NEWEST_JOB} as job 10\n", self.run_ok("append-jobs")
+            f"appended {self.newest} as job {self.newest_number}\n",
+            self.run_ok("append-jobs"),
         )
         self.assertIn(
             "| 3 | `dead-exports` | yes | PR | off |",
@@ -171,7 +216,7 @@ class CatalogJobs(TempRepo):
     def test_append_dry_run_writes_nothing(self):
         self.write_catalog(self.without_newest_job())
         self.assertIn(
-            f"would append {NEWEST_JOB}", self.run_ok("append-jobs", "--dry-run")
+            f"would append {self.newest}", self.run_ok("append-jobs", "--dry-run")
         )
         self.assertEqual(
             self.catalog.read_text(encoding="utf-8"), self.without_newest_job()

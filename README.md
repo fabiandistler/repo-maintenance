@@ -77,6 +77,7 @@ a pinned version that is not bumped keeps every user on their cached copy.
 | `docs/agents/` | Maintainer documentation, see above |
 | `docs/evals/` | Hand-run content evals of the skills, such as [`maintenance-run`](docs/evals/maintenance-run/README.md) |
 | `MAINTENANCE.md`, `maintenance/` | This repo's own catalog, run records and reports |
+| `docs/maintenance-scanners.md` | What the scanners do not cover here and what each job means in this repo; a run reads it with `MAINTENANCE.md` |
 | `scripts/` | The scanner, its sourced modules and the Bash and Python mutation backends (symlinks to the plugin's), and this repo's baseline checks |
 | `tests/`, `test/` | Python unittests and the Bats suite; Bats is vendored as submodules under `test/bats/` |
 | `.github/` | CI: the maintenance gate and baseline, automated reviews, Dependabot, and the callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) |

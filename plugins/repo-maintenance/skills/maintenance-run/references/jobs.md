@@ -1,6 +1,6 @@
 # Job details
 
-Ten jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
+Eleven jobs. Each has an open question that no tool answers - otherwise it would be a CI gate.
 A job's row and its open question live in one place: the numbered list under `## Jobs` in
 the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in a
 bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
@@ -331,3 +331,10 @@ the repo has a backend, every run is no coverage: retire the job with the cooldo
 
 Read [Hotspots](hotspots.md) for the churn window, the complexity measure per language,
 the verdicts and their evidence.
+
+---
+
+## agent-doc-drift
+
+Read [Agent doc drift](agent-doc-drift.md) for the claims a run checks, the command per
+claim and the docs-only boundary.
