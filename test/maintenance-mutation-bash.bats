@@ -209,6 +209,34 @@ EOF
   assert_equal "${lines[0]}" "baseline suite red: src/foo.sh"
 }
 
+@test "a red suite with every other source deferred for the budget exits 10, not 11 (#383)" {
+  touch src/big.sh test/big.bats
+  mutants_for src/foo.sh 4
+  mutants_for src/big.sh 20
+  stub bats 1
+  run --separate-stderr backend 10 src/foo.sh src/big.sh
+  assert_failure 10
+  assert_equal "${lines[0]}" "baseline suite red: src/foo.sh"
+  sandbox_red src/foo.sh
+  stub bats
+  run --separate-stderr backend 10 src/foo.sh src/big.sh
+  assert_failure 10
+  assert_equal "${lines[0]}" "baseline suite red: src/foo.sh"
+}
+
+@test "main delegates to a planning and a run step; one helper defers red suites and one exit 10 names them (#383)" {
+  run sed -n '/^main() {$/,/^}$/p' "$BACKEND"
+  assert_line '  plan_mutants "$@" || return'
+  assert_line '  run_mutants || return'
+  refute_output --partial 'for file in "$@"'
+  run grep -c ' red+=(' "$BACKEND"
+  assert_output 1
+  run grep -c 'defer_red "$file"' "$BACKEND"
+  assert_output 2
+  run grep -c 'echo "baseline suite red: $first_red"' "$BACKEND"
+  assert_output 1
+}
+
 @test "no bats anywhere exits 10" {
   rm "${BATS_TEST_TMPDIR}/bin/bats"
   run --separate-stderr env PATH="${BATS_TEST_TMPDIR}/bin:$(dirname "$(command -v jq)"):$(dirname "$(command -v bash)")" "$BACKEND" 300 src/foo.sh
