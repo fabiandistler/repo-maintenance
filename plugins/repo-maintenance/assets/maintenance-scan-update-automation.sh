@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # maintenance-scan-update-automation.sh - the deps-audit job, deps_audit (#380), with
 # has_dependabot_config, has_update_automation, github_origin, dependabot_check,
-# requirements_files and pip_audit_requirements, sourced by maintenance-scan.sh for deps-audit. They live in a file
-# of their own to keep the scanner under the token limit of the check-file-tokens hook.
+# requirements_files and pip_audit_requirements, sourced by maintenance-scan.sh for
+# deps-audit. They live in a file of their own to keep the scanner under the token limit
+# of the check-file-tokens hook.
 #
 # bats-exempt: sourced library, not run on its own; its tests are
 # test/maintenance-scan-deps-audit.bats, test/maintenance-scan-dependabot.bats and
@@ -100,20 +101,28 @@ dependabot_check() {
   return 1
 }
 
-# requirements_files - print, NUL-separated, the pip requirement files at any depth (#374):
+# requirements_files - print, one per line, the pip requirement files at any depth (#374):
 # requirements*.txt and *.requirements.txt, tracked or untracked but not ignored, minus those
 # in vendored, virtualenv and test-fixture directories, whose pins are not the repo's own.
+# A top-level requirements.txt comes first and counts even when ignored, e.g. one that
+# uv export or pip-compile writes. Returns git ls-files' status: non-zero means the files
+# other than requirements.txt are unlisted, never that there are none.
 requirements_files() {
-  local f
-  while IFS= read -r -d '' f; do
-    [ -f "$f" ] || continue
+  local f listed status
+  # Unquoted non-ASCII names; a name git still quotes (a newline in it) fails the -f test below.
+  listed="$(git -c core.quotePath=false ls-files --cached --others --exclude-standard -- \
+    ':(glob)**/requirements*.txt' ':(glob)**/*.requirements.txt')"
+  status=$?
+  [ -f requirements.txt ] && echo requirements.txt
+  while IFS= read -r f; do
+    [ -f "$f" ] && [ "$f" != requirements.txt ] || continue
     case "/$f" in
       */vendor/* | */vendored/* | */third_party/* | */third-party/* | */node_modules/* | \
         */site-packages/* | */.venv/* | */venv/* | */fixtures/* | */__fixtures__/* | */testdata/*) continue ;;
     esac
-    printf '%s\0' "$f"
-  done < <(git ls-files -z --cached --others --exclude-standard -- \
-    ':(glob)**/requirements*.txt' ':(glob)**/*.requirements.txt')
+    printf '%s\n' "$f"
+  done <<<"$listed"
+  return "$status"
 }
 
 # pip_audit_requirements FILE - pip-audit on the requirement file FILE. pip-audit exits 1 on
@@ -156,8 +165,11 @@ pip_audit_requirements() {
 # changelog note and the Renovate/Dependabot check. maintenance-scan.sh calls it after its
 # helpers (has, hdr, skip, check_status, sibling_has, is_r_pkg, is_python) are defined.
 deps_audit() {
-  local repo f reqs=()
-  while IFS= read -r -d '' f; do reqs+=("$f"); done < <(requirements_files)
+  local repo f listed reqs=()
+  if ! listed="$(requirements_files)"; then
+    not_checked "pip-audit" "git ls-files failed - requirement files other than requirements.txt unlisted (git error on stderr)"
+  fi
+  while IFS= read -r f; do [ -n "$f" ] && reqs+=("$f"); done <<<"$listed"
   # The changelog note and the Renovate/Dependabot check below need no package.
   if ! is_r_pkg && ! is_python && [ "${#reqs[@]}" -eq 0 ]; then
     skip "no DESCRIPTION, pyproject.toml or requirements*.txt -> R and Python package audit"

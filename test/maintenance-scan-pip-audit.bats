@@ -173,3 +173,33 @@ req_repo() {
   assert_failure 6
   assert_output --partial "[blocked] pip-audit: tool missing - uvx"
 }
+
+# A requirements.txt that uv export or pip-compile writes is often gitignored: still audited.
+@test "deps-audit audits a gitignored top-level requirements.txt, never skips it, exit 0" {
+  pip_audit_repo 0 '{"dependencies": [], "fixes": []}'
+  printf 'requirements.txt\n' >.gitignore
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "pip-audit: no known vulnerabilities in requirements.txt"
+  refute_output --partial "[skipped] no uv.lock or requirements*.txt"
+  run cat "$STUB_LOG"
+  assert_output --partial "uvx pip-audit -r requirements.txt --format json"
+}
+
+# A failing git ls-files must not read as "no nested requirement files".
+@test "deps-audit with git ls-files failing marks the listing not checked and still audits requirements.txt" {
+  pip_audit_repo 0 '{"dependencies": [], "fixes": []}'
+  req_repo requirements.txt scripts/check_all.requirements.txt
+  local real_git
+  real_git="$(command -v git)"
+  printf '#!/usr/bin/env bash\nfor a; do [ "$a" = ls-files ] && { echo "fatal: index file corrupt" >&2; exit 128; }; done\nexec "%s" "$@"\n' \
+    "$real_git" >"${BATS_TEST_TMPDIR}/bin/git"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/git"
+  run --separate-stderr env -u VIRTUAL_ENV "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[not checked] pip-audit: git ls-files failed - requirement files other than requirements.txt unlisted (git error on stderr)"
+  assert_output --partial "pip-audit: no known vulnerabilities in requirements.txt"
+  assert_stderr --partial "fatal: index file corrupt"
+  run cat "$STUB_LOG"
+  refute_output --partial "check_all"
+}

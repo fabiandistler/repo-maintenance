@@ -5,7 +5,9 @@ this file together with the catalog.
 
 `scripts/maintenance-scan.sh` keys its package checks off `DESCRIPTION` (R) and
 `pyproject.toml` / `requirements.txt` (Python) **at the repository root**, and this repo has
-none of them. So the scanners cover only part of each job here:
+none of them. The one exception is the `deps-audit` Python vulnerability check, which also
+audits `requirements*.txt` and `*.requirements.txt` files at any depth (#374); this repo has
+none of those either. So the scanners cover only part of each job here:
 
 - `dead-exports` stops with exit 3 ("Nothing to scan").
 - `deps-audit` prints `[skipped]` for the R and Python package audit and runs only the
