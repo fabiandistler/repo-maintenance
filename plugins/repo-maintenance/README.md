@@ -173,14 +173,15 @@ blocking scan on every PR would turn red for reasons the author did not cause. T
 job triages that weekly report.
 
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
-`.python-version` pin that still admits an end-of-life Python (table: endoflife.date); a
-`pyproject.toml` without `[project].requires-python` admits every version and is flagged too.
-That includes a file with only `[tool.*]` tables and a Poetry project whose
-`[tool.poetry.dependencies].python` the check does not read; the fix is a `[project]` table with
-`name` and a supported `requires-python` lower bound (for Poetry, the same bound). It blocks
-a PR that touches either file; the weekly scheduled run only reports, because the EOL date
-passes while the repo stays unchanged. If endoflife.date is unreachable, the blocking mode
-fails instead of passing a gate that checked nothing.
+`.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
+`pyproject.toml` without `[project].requires-python` admits every version and is flagged too,
+also one with only `[tool.*]` tables or Poetry's unread `[tool.poetry.dependencies].python`.
+Fix: a `[project]` table with `name`, `version` (or `dynamic = ["version"]`) and a supported
+`requires-python` lower bound; Poetry 2 reads `[project]` (see its migration guide). The workflow is
+installed wherever a `pyproject.toml` exists, so after a plugin update a tool-config-only repo
+adds that table or removes the workflow. It blocks a PR that touches either file; the weekly
+run only reports, as the EOL date passes while the repo stays unchanged. If endoflife.date is
+unreachable, the blocking mode fails instead of passing a gate that checked nothing.
 
 ## How a job is chosen
 

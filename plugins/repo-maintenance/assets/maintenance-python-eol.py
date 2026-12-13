@@ -132,6 +132,15 @@ def line_of(text: str, needle: str) -> int:
     return 1
 
 
+PROJECT_HEADER_RE = re.compile(r"^[ \t]*\[project\][ \t]*(#.*)?$", re.MULTILINE)
+
+
+def project_header_line(text: str) -> int:
+    """Line of the `[project]` table header; a comment naming it does not count."""
+    m = PROJECT_HEADER_RE.search(text)
+    return text.count("\n", 0, m.start()) + 1 if m else 1
+
+
 def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
     path = root / "pyproject.toml"
     if not path.is_file():
@@ -149,7 +158,7 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
         line = line_of(text, "requires-python")
         detail = f'requires-python = "{spec}" still admits Python {admitted}'
     elif isinstance(project, dict):
-        line = line_of(text, "[project]")
+        line = project_header_line(text)
         detail = (
             "[project] sets no requires-python, so it admits every Python"
             f" version, including {admitted}; fix: add a supported lower bound,"
@@ -163,9 +172,15 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
             "no [project] table with requires-python"
             + (" ([tool.poetry.dependencies].python is not read)" if poetry else "")
             + f", so every Python version is admitted, including {admitted}"
-            + "; fix: add a [project] table with name and a supported"
-            + ' requires-python lower bound (e.g. ">=3.12")'
-            + (", mirroring the Poetry python bound" if poetry else "")
+            + "; fix: add a [project] table with name, version"
+            + ' (or dynamic = ["version"]) and a supported requires-python'
+            + ' lower bound (e.g. ">=3.12")'
+            + (
+                ", mirroring the Poetry python bound (Poetry 2 reads [project];"
+                " see its migration from [tool.poetry])"
+                if poetry
+                else ""
+            )
         )
     return [
         Finding(

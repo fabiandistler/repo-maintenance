@@ -154,6 +154,25 @@ class Run(unittest.TestCase):
         self.assertIn("fix: add a supported lower bound", out)
         self.assertNotIn("No end-of-life Python version admitted.", out)
 
+    def test_missing_requires_python_points_at_the_table_header(self):
+        # A comment naming [project] above the table must not take the annotation.
+        (self.root / "pyproject.toml").write_text(
+            '# see [project] below\n\n[project]  # metadata\nname = "x"\n',
+            encoding="utf-8",
+        )
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=pyproject.toml,line=3::", out)
+
+    def test_dotted_key_project_falls_back_to_line_one(self):
+        (self.root / "pyproject.toml").write_text(
+            '# [project] is set below\nproject.name = "x"\n', encoding="utf-8"
+        )
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=pyproject.toml,line=1::", out)
+        self.assertIn("sets no requires-python", out)
+
     def test_empty_requires_python_points_at_the_key(self):
         (self.root / "pyproject.toml").write_text(
             '[project]\nname = "x"\nrequires-python = ""\n', encoding="utf-8"
@@ -183,6 +202,7 @@ class Run(unittest.TestCase):
         self.assertIn("no [project] table", out)
         self.assertIn("[tool.poetry.dependencies].python is not read", out)
         self.assertIn("mirroring the Poetry python bound", out)
+        self.assertIn("Poetry 2 reads [project]", out)
         self.assertIn("including 3.10", out)
         code, out = self.run_script("report")
         self.assertEqual(code, 0)
@@ -195,7 +215,8 @@ class Run(unittest.TestCase):
         code, out = self.run_script("block")
         self.assertEqual(code, 1)
         self.assertIn("no [project] table", out)
-        self.assertIn("fix: add a [project] table with name", out)
+        self.assertIn("fix: add a [project] table with name, version", out)
+        self.assertIn('dynamic = ["version"]', out)
         self.assertNotIn("oetry", out)
 
     def test_bound_below_table_blocks(self):
