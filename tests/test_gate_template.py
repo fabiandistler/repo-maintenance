@@ -236,7 +236,13 @@ class AzureGitleaksPinned(unittest.TestCase):
         )
         if match is None:
             raise AssertionError(f"no gitleaks rev in {SECRETS_HOOKS.name}")
-        self.assertEqual(azure_assignments("version"), [match.group(1)])
+        self.assertEqual(
+            azure_assignments("version"),
+            [match.group(1)],
+            f"the gitleaks rev in {SECRETS_HOOKS.name} moved: bump version= and"
+            f" sha256= in {AZURE_GATE.name} with it, the SHA-256 from the"
+            " linux_x64 line of the release's gitleaks_<version>_checksums.txt",
+        )
 
     def test_one_sha256_checked_before_the_binary_runs(self):
         hashes = azure_assignments("sha256")
