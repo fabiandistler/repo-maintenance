@@ -261,6 +261,11 @@ class AzureGitleaksPinned(unittest.TestCase):
 # A curl call without -f/--fail exits 0 on an HTTP error and hands the error page on,
 # so the step fails later with a misleading message, or not at all (#377).
 CURL = re.compile(r"(?:^|[\s;&|(`!{])curl\s")
+# CURL and CURL_FAILS mirror the curl-needs-fail hook in
+# plugins/repo-maintenance/skills/prek-hooks/references/fragments/shell.yaml: curl in
+# command position needs -f or --fail(-with-body) before the next | ; or &. They differ
+# in one point: curl_calls joins backslash continuations, which the line-based hook
+# skips. A change to one rule needs the same change to the other.
 CURL_FAILS = re.compile(
     r"(?:^|\s)(?:-[A-Za-z]*f[A-Za-z]*|--fail(?:-with-body)?)(?=\s|$)"
 )
