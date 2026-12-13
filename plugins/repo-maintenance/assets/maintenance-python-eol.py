@@ -10,6 +10,9 @@ Checked:
 
 - `[project].requires-python` in pyproject.toml: its LOWER bound (`>=`, `>`, `~=`, `==`).
   Flagged when any EOL version lies at or above it; no lower bound admits every version.
+  A pyproject.toml without requires-python (no `[project]` table included, as in a
+  Poetry-only project; `[tool.poetry.dependencies].python` is not read) admits every
+  version too and is flagged the same way.
   An upper bound is not checked - "newest Python missing from the CI matrix" is a
   different question with its own false positives.
 - `.python-version` in the repo root: every pinned version (uv / pyenv format,
@@ -134,19 +137,39 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
     if not path.is_file():
         return []
     text = path.read_text(encoding="utf-8")
-    spec = tomllib.loads(text).get("project", {}).get("requires-python")
-    if not spec:
-        return []
-    admitted = newest_admitted_eol(lower_bound(spec), eol)
+    data = tomllib.loads(text)
+    project = data.get("project")
+    spec = project.get("requires-python") if isinstance(project, dict) else None
+    # A missing requires-python admits every version, like a specifier without a
+    # lower bound; passing it would let a PR turn the gate green by deleting it.
+    admitted = newest_admitted_eol(lower_bound(spec) if spec else None, eol)
     if admitted is None:
         return []
+    if spec:
+        line = line_of(text, "requires-python")
+        detail = f'requires-python = "{spec}" still admits Python {admitted}'
+    elif isinstance(project, dict):
+        line = line_of(text, "[project]")
+        detail = (
+            "[project] sets no requires-python, so it admits every Python"
+            f" version, including {admitted}"
+        )
+    else:
+        line = 1
+        tool = data.get("tool")
+        poetry = isinstance(tool, dict) and "poetry" in tool
+        detail = (
+            "no [project] table with requires-python"
+            + (" ([tool.poetry.dependencies].python is not read)" if poetry else "")
+            + f", so every Python version is admitted, including {admitted}"
+        )
     return [
         Finding(
             file="pyproject.toml",
-            line=line_of(text, "requires-python"),
+            line=line,
             version=admitted,
             eol_from=eol[admitted],
-            detail=f'requires-python = "{spec}" still admits Python {admitted}',
+            detail=detail,
         )
     ]
 

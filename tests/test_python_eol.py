@@ -141,6 +141,50 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("still admits Python 3.10", out)
 
+    def test_missing_requires_python_blocks_like_no_lower_bound(self):
+        (self.root / "pyproject.toml").write_text(
+            '[build-system]\nrequires = ["hatchling"]\n\n[project]\nname = "x"\n',
+            encoding="utf-8",
+        )
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=pyproject.toml,line=4::", out)
+        self.assertIn("sets no requires-python", out)
+        self.assertIn("including 3.10", out)
+        self.assertNotIn("No end-of-life Python version admitted.", out)
+
+    def test_missing_requires_python_reports_without_failing(self):
+        (self.root / "pyproject.toml").write_text(
+            '[project]\nname = "x"\n', encoding="utf-8"
+        )
+        code, out = self.run_script("report")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning file=pyproject.toml,line=1::", out)
+
+    def test_poetry_only_project_is_reported(self):
+        (self.root / "pyproject.toml").write_text(
+            '[tool.poetry]\nname = "x"\n\n[tool.poetry.dependencies]\npython = "^3.11"\n',
+            encoding="utf-8",
+        )
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("::error file=pyproject.toml,line=1::", out)
+        self.assertIn("no [project] table", out)
+        self.assertIn("[tool.poetry.dependencies].python is not read", out)
+        self.assertIn("including 3.10", out)
+        code, out = self.run_script("report")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning file=pyproject.toml", out)
+
+    def test_pyproject_without_project_table_blocks(self):
+        (self.root / "pyproject.toml").write_text(
+            "[tool.ruff]\nline-length = 88\n", encoding="utf-8"
+        )
+        code, out = self.run_script("block")
+        self.assertEqual(code, 1)
+        self.assertIn("no [project] table", out)
+        self.assertNotIn("poetry", out)
+
     def test_bound_below_table_blocks(self):
         self.write_pyproject(">=3.4")
         code, out = self.run_script("block")
