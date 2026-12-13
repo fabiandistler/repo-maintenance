@@ -33,6 +33,9 @@ OWN = ".github/workflows/maintenance-gate.yml"
 PYTHON_HOOKS = (
     "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
 )
+SECRETS_HOOKS = (
+    "plugins/repo-maintenance/skills/prek-hooks/references/fragments/secrets.yaml"
+)
 # What the guard reads.
 FILES = [
     *GUARDS,
@@ -44,6 +47,7 @@ FILES = [
     AZURE,
     OWN,
     PYTHON_HOOKS,
+    SECRETS_HOOKS,
 ]
 
 UNICODE = "python3 scripts/maintenance-instruction-unicode.py"
@@ -213,6 +217,24 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         PYTHON_HOOKS,
         "ruff-pre-commit\n    rev: v",
         "ruff-pre-commit\n    rev: v9",
+    ),
+    # #377: Azure gitleaks download.
+    "D01 Azure gitleaks curl without -f": (AZURE, "curl -fsSL -o", "curl -sSL -o"),
+    "D02 Azure uv install curl without -f": (AZURE, "curl -LsSf", "curl -LsS"),
+    "D03 Azure gitleaks: drop the SHA-256 check": (
+        AZURE,
+        '      echo "${sha256}  $dir/$tarball" | sha256sum -c -\n',
+        "",
+    ),
+    "D04 Azure gitleaks: latest release": (
+        AZURE,
+        "releases/download/v${version}/${tarball}",
+        "releases/latest/download/gitleaks_linux_x64.tar.gz",
+    ),
+    "D05 Azure gitleaks hook rev differs": (
+        SECRETS_HOOKS,
+        "gitleaks/gitleaks\n    rev: v",
+        "gitleaks/gitleaks\n    rev: v9",
     ),
 }
 
