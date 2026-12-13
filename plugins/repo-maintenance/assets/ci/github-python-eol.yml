@@ -1,5 +1,8 @@
 # maintenance-python-eol - flags a Python project whose requires-python lower bound or
-# .python-version still admits an end-of-life interpreter (EOL table: endoflife.date).
+# .python-version still admits an end-of-life interpreter (EOL table: endoflife.date);
+# a pyproject.toml without [project].requires-python admits every version and is flagged
+# too. Fix: add [project] with name, version (or dynamic = ["version"]) and a supported
+# requires-python lower bound.
 #
 # Why two modes, like maintenance-deps-audit: the EOL date passes while the repo stays
 # unchanged, so a blocking check on every PR would turn red for a reason the author did
