@@ -142,17 +142,18 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
     spec = project.get("requires-python") if isinstance(project, dict) else None
     # A missing requires-python admits every version, like a specifier without a
     # lower bound; passing it would let a PR turn the gate green by deleting it.
-    admitted = newest_admitted_eol(lower_bound(spec) if spec else None, eol)
+    admitted = newest_admitted_eol(lower_bound(spec) if spec is not None else None, eol)
     if admitted is None:
         return []
-    if spec:
+    if spec is not None:
         line = line_of(text, "requires-python")
         detail = f'requires-python = "{spec}" still admits Python {admitted}'
     elif isinstance(project, dict):
         line = line_of(text, "[project]")
         detail = (
             "[project] sets no requires-python, so it admits every Python"
-            f" version, including {admitted}"
+            f" version, including {admitted}; fix: add a supported lower bound,"
+            ' e.g. requires-python = ">=3.12"'
         )
     else:
         line = 1
@@ -162,6 +163,9 @@ def check_pyproject(root: Path, eol: dict[str, str]) -> list[Finding]:
             "no [project] table with requires-python"
             + (" ([tool.poetry.dependencies].python is not read)" if poetry else "")
             + f", so every Python version is admitted, including {admitted}"
+            + "; fix: add a [project] table with name and a supported"
+            + ' requires-python lower bound (e.g. ">=3.12")'
+            + (", mirroring the Poetry python bound" if poetry else "")
         )
     return [
         Finding(
