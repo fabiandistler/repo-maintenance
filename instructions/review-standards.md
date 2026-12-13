@@ -103,8 +103,9 @@ finding is a judgement call; a judgement call alone does not fail the PR.
     `--include` in the gate. Sources: `MAINTENANCE.md` (*What does NOT belong*, invisible
     characters row), `GLOSSARY.md` (instruction file).
 11. **A shipped contract change states its update order.** When one shipped asset reads what
-    another writes (a record kind, an output line, an exit code), a change to that format
+    another writes (a record kind, an output line, an exit code) or calls a function another
+    defines (its arguments), a change to that format
     either keeps an old copy of the reader working or says in the PR body which copy must be
     updated first and what an old copy does with the new output. `maintenance-assets.py
     update` replaces an unchanged copy but only reports an adapted one, so a target repo can
-    run a new writer against an old reader. Source: `README.md` (*Updates*), PR #291.
+    run a new writer against an old reader. Source: `README.md` (*Updates*), PR #291, PR #398.
