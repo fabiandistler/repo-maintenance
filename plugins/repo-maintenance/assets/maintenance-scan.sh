@@ -99,8 +99,9 @@ not_checked() {
 
 # check_status STATUS CHECK RULE... - map the exit STATUS of CHECK to its outcome. A RULE is
 # CODES=OUTCOME[:REASON]: CODES is a |-list of exit codes, or * for any non-zero one; OUTCOME
-# is pass, blocked, not_checked or skip (skip prints REASON, else CHECK). The first rule
-# naming STATUS wins; status 0 and a status no rule names are a pass. {status} in REASON
+# is pass, blocked, not_checked or skip (skip prints REASON, else CHECK); any other OUTCOME
+# is a bug in the rule and makes CHECK [not checked]. The first rule naming STATUS wins;
+# status 0 and a status no rule names are a pass. {status} in REASON
 # becomes STATUS.
 check_status() {
   local status="$1" check="$2" rule codes outcome reason
@@ -116,6 +117,8 @@ check_status() {
       blocked) blocked "$check" "$reason" ;;
       not_checked) not_checked "$check" "$reason" ;;
       skip) skip "${reason:-$check}" ;;
+      pass) ;;
+      *) not_checked "$check" "check_status: unknown outcome '$outcome' for exit $status" ;;
     esac
     return 0
   done

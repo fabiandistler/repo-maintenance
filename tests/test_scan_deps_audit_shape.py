@@ -11,6 +11,7 @@ Run: python3 -m unittest tests/test_scan_deps_audit_shape.py
 from __future__ import annotations
 
 import re
+import subprocess
 import unittest
 
 from tests.asset_support import ROOT
@@ -26,6 +27,53 @@ def deps_audit_body() -> str:
     )
     assert match, "no deps_audit() in maintenance-scan-update-automation.sh"
     return match.group(1)
+
+
+def scanner_function(name: str) -> str:
+    match = re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", SCANNER, re.MULTILINE | re.DOTALL)
+    assert match, f"no {name}() in maintenance-scan.sh"
+    return match.group(0)
+
+
+def run_check_status(*args: str) -> str:
+    script = "\n".join(
+        [
+            "NOT_CHECKED=() BLOCKED=()",
+            scanner_function("not_checked"),
+            scanner_function("blocked"),
+            "skip() { printf '[skipped] %s\\n' \"$1\"; }",
+            scanner_function("check_status"),
+            'check_status "$@"',
+        ]
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+class CheckStatusOutcomes(unittest.TestCase):
+    def test_known_outcomes(self):
+        self.assertEqual(run_check_status("3", "c", "3=pass"), "")
+        self.assertEqual(run_check_status("0", "c", "*=blocked:x"), "")
+        self.assertEqual(run_check_status("4", "c", "3=blocked:x"), "")
+        self.assertEqual(
+            run_check_status("2", "c", "*=blocked:x {status}"), "[blocked] c: x 2\n"
+        )
+        self.assertEqual(run_check_status("2", "c", "2|5=skip"), "[skipped] c\n")
+
+    def test_unknown_outcome_is_not_checked(self):
+        # A mistyped rule must not turn a failing check into a silent pass.
+        for rule in ("6=block:unreachable", "*=notchecked:bug"):
+            with self.subTest(rule=rule):
+                outcome = rule.split("=")[1].split(":")[0]
+                self.assertEqual(
+                    run_check_status("6", "c", rule),
+                    f"[not checked] c: check_status: unknown outcome '{outcome}' for exit 6\n",
+                )
 
 
 class DepsAuditShape(unittest.TestCase):
