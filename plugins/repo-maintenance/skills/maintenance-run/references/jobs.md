@@ -335,8 +335,8 @@ instead of correcting the documentation.
 `doc-drift` covers README, vignettes and docstrings. This job covers the docs written for
 agents and maintainers: `AGENTS.md` or `CLAUDE.md` at the repo's top level (and the files
 they import), `GLOSSARY.md`, the ADRs (`docs/adr/`, or wherever the agent docs place them)
-and the files under `docs/agents/`. Without any of them, the run is `Nothing found` with
-that reason: no coverage, not "no drift".
+and the files under `docs/agents/`. Without any of them, every run is `Nothing found`, no
+coverage (not "no drift"): retire the job with the cooldown `off`.
 
 A claim is a statement a command can check:
 

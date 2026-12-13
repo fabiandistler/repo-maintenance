@@ -272,5 +272,23 @@ class JobsSectionSpan(unittest.TestCase):
             catalog.parse_catalog("## Status\n" + ROW, "t")
 
 
+class EvalRunsFixtures(unittest.TestCase):
+    """#362: each eval runs.txt dates every template job, so a new job is not `inf`."""
+
+    def test_every_runs_txt_names_every_template_job(self):
+        jobs = set(
+            catalog.parse_catalog(TEMPLATE.read_text(encoding="utf-8"), "template").rows
+        )
+        fixtures = ROOT / "docs/evals/maintenance-run/fixtures"
+        paths = sorted(fixtures.glob("**/runs.txt"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=str(path.relative_to(fixtures))):
+                lines = path.read_text(encoding="utf-8").splitlines()
+                named = [line.split()[0] for line in lines if line.strip()]
+                self.assertEqual(len(named), len(set(named)))
+                self.assertEqual(jobs, set(named))
+
+
 if __name__ == "__main__":
     unittest.main()
