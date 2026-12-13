@@ -94,9 +94,11 @@ repos:
   # a false alarm), and so are comments and dependency checks (command -v /
   # which / hash curl). -f/--fail counts only up to the next | ; or &, so
   # a later command's -f (curl URL | tar -xzf -) does not hide a hit;
-  # --fail-early is not --fail. Known false alarm: a keyword followed by
-  # curl inside a string (echo "if curl fails"). Python re syntax, under
-  # prek and pre-commit alike.
+  # --fail-early is not --fail. Known false alarms: curl inside a string
+  # after a keyword or one of ; & | ( ` ! { (echo "if curl fails",
+  # echo "install it (curl or wget)", die "wget | curl missing"), and -f
+  # after a & in a quoted URL (curl -s "https://x?a=1&b=2" -f). Python re
+  # syntax, under prek and pre-commit alike.
   - repo: local
     hooks:
       - id: curl-needs-fail

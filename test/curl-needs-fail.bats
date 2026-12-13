@@ -12,7 +12,7 @@ setup() {
   # Only the hook's own block, so prek clones none of the remote shell hooks.
   {
     echo 'repos:'
-    sed -n '/^  # curl exits 0/,$p' \
+    sed -n '/^  # curl exits 0/,/^        types: \[shell\]$/p' \
       "${REPO_ROOT}/plugins/repo-maintenance/skills/prek-hooks/references/fragments/shell.yaml"
   } >.pre-commit-config.yaml
   grep -q 'id: curl-needs-fail' .pre-commit-config.yaml
@@ -81,4 +81,18 @@ script() {
     'chmod +x bin/CURL'
   run prek run curl-needs-fail --files quiet.sh
   assert_success
+}
+
+@test "known false alarms stay hits until the regex is narrowed" {
+  script alarms.sh \
+    'echo "if CURL fails"' \
+    'echo "install it (CURL or wget)"' \
+    'die "wget | CURL missing"' \
+    'CURL -s "https://x?a=1&b=2" -f'
+  run prek run curl-needs-fail --files alarms.sh
+  assert_failure
+  local n
+  for n in 2 3 4 5; do
+    assert_output --partial "alarms.sh:${n}:"
+  done
 }
