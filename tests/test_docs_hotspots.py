@@ -1,0 +1,98 @@
+"""The `hotspots` job (#363) is described the same way wherever a reader meets it.
+
+The job reference (`hotspots.md`) names the churn window, the complexity measure per
+language and the evidence rule; the job-runner agent uses the same first-run window; the
+ad-hoc mode table and this repo's catalog carry the job.
+
+Run: python3 -m unittest tests/test_docs_hotspots.py
+"""
+
+from __future__ import annotations
+
+import re
+import unittest
+
+from tests.asset_support import JOB_RUNNER, PLUGIN, ROOT, TEMPLATE, catalog
+
+JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
+HOTSPOTS = PLUGIN / "skills/maintenance-run/references/hotspots.md"
+AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
+
+
+def entry(text: str, job: str) -> str:
+    match = re.search(rf"^## {job}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    assert match is not None, f"no ## {job} entry"
+    return match.group(1)
+
+
+def hotspots_reference() -> str:
+    """The job's `## hotspots` entry links to the file that holds its rules."""
+    assert "(hotspots.md)" in entry(JOBS.read_text(encoding="utf-8"), "hotspots")
+    return HOTSPOTS.read_text(encoding="utf-8")
+
+
+def first_run_days(text: str) -> list[str]:
+    return re.findall(r"(\d+) days", " ".join(text.split()))
+
+
+class HotspotsEntry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.entry = hotspots_reference()
+        cls.flat = " ".join(cls.entry.split())
+
+    def test_names_the_churn_window(self):
+        self.assertIn(
+            "**Churn window:** the commits since the job's last run", self.flat
+        )
+        self.assertEqual(first_run_days(self.entry), ["90"])
+        self.assertIn("git log --since=<window start>", self.entry)
+
+    def test_names_a_complexity_measure_per_language(self):
+        for language, tool in (
+            ("Python", "--select C901"),
+            ("R", "lintr::cyclocomp_linter"),
+            ("Bash", "decision points"),
+        ):
+            with self.subTest(language=language):
+                item = re.search(
+                    rf"^- {language}: (.*?)(?=^- |^\S)",
+                    self.entry,
+                    re.MULTILINE | re.DOTALL,
+                )
+                assert item is not None, f"no '- {language}:' item"
+                self.assertIn(tool, item.group(1))
+
+    def test_states_the_evidence_rule_and_the_output(self):
+        self.assertIn("**No evidence, no finding.**", self.flat)
+        for verdict in ("**refactor**", "**leave**"):
+            self.assertIn(verdict, self.flat)
+        self.assertIn("the commit count", self.flat)
+        self.assertIn("maintenance/reports/<YYYY-MM-DD>-hotspots.md", self.flat)
+        self.assertIn("**No PR**", self.flat)
+
+
+class HotspotsElsewhere(unittest.TestCase):
+    def test_job_runner_uses_the_same_first_run_window(self):
+        runner = " ".join(JOB_RUNNER.read_text(encoding="utf-8").split())
+        days = first_run_days(hotspots_reference())
+        self.assertIn(f"(`hotspots`: {days[0]} days)", runner)
+
+    def test_ad_hoc_mode_table_runs_it_in_repo_mode_only(self):
+        skill = AD_HOC_SKILL.read_text(encoding="utf-8")
+        self.assertIn("| `hotspots` | yes | no |", skill)
+        self.assertIn("`hotspots` ranks", " ".join(skill.split()))
+
+    def test_this_repo_catalog_has_the_template_row_and_question(self):
+        template = catalog.parse_catalog(TEMPLATE.read_text(encoding="utf-8"), "t")
+        here = catalog.parse_catalog(
+            (ROOT / "MAINTENANCE.md").read_text(encoding="utf-8"), "MAINTENANCE.md"
+        )
+        self.assertEqual(here.rows["hotspots"].fields, template.rows["hotspots"].fields)
+        self.assertEqual(
+            here.questions["hotspots"].text, template.questions["hotspots"].text
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
