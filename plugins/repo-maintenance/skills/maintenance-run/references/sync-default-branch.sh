@@ -60,7 +60,9 @@ if ((changed > 0)); then
   exit 4
 fi
 
-default=$(git ls-remote --symref origin HEAD 2>/dev/null |
+# git's own stderr passes through, before the message below: an auth failure, a
+# wrong URL and an empty remote need different fixes.
+default=$(git ls-remote --symref origin HEAD |
   awk '$1 == "ref:" && $3 == "HEAD" { sub("^refs/heads/", "", $2); print $2 }') || true
 [ -n "$default" ] || {
   echo "Could not read origin's default branch (git ls-remote --symref origin HEAD)." >&2

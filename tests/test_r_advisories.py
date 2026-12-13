@@ -288,5 +288,35 @@ class Main(unittest.TestCase):
         )
 
 
+class PluginReadme(unittest.TestCase):
+    """The README says how the scanner reaches the R helpers (issue #384)."""
+
+    def test_scanner_runs_the_advisory_check_which_imports_new_deps(self):
+        root = Path(__file__).resolve().parents[1]
+        readme = " ".join(
+            (root / "plugins/repo-maintenance/README.md")
+            .read_text(encoding="utf-8")
+            .split()
+        )
+        self.assertIn(
+            "`scripts/maintenance-r-advisories.py`, which it runs; "
+            "that imports `scripts/maintenance-new-deps.py`,",
+            readme,
+        )
+        self.assertNotIn("`scripts/maintenance-new-deps.py`, which it imports", readme)
+        # The facts the sentence states: the scanner runs the check as a subprocess,
+        # the check loads new-deps from its own directory. The deps-audit job lives in the
+        # sibling the scanner sources (#380).
+        scan = (
+            root
+            / "plugins/repo-maintenance/assets/maintenance-scan-update-automation.sh"
+        ).read_text(encoding="utf-8")
+        self.assertIn('python3 "$SCRIPT_DIR/maintenance-r-advisories.py"', scan)
+        self.assertIn(
+            'Path(__file__).with_name("maintenance-new-deps.py")',
+            SCRIPT.read_text(encoding="utf-8"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

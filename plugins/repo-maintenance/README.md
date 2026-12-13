@@ -53,7 +53,7 @@ first; uncommitted changes or untracked files stop it.
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`
   and `scripts/maintenance-scan-mutation.sh`, which it sources; for R projects also
-  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports,
+  `scripts/maintenance-r-advisories.py`, which it runs; that imports `scripts/maintenance-new-deps.py`,
   and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
 - for Python projects, `scripts/maintenance-mutation-python`, the mutation backend
   the scanner calls (cosmic-ray through `uvx`), with `scripts/maintenance_mutation_suite.py`
@@ -173,10 +173,15 @@ blocking scan on every PR would turn red for reasons the author did not cause. T
 job triages that weekly report.
 
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
-`.python-version` pin that still admits an end-of-life Python (table: endoflife.date). It blocks
-a PR that touches either file; the weekly scheduled run only reports, because the EOL date
-passes while the repo stays unchanged. If endoflife.date is unreachable, the blocking mode
-fails instead of passing a gate that checked nothing.
+`.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
+`pyproject.toml` without `[project].requires-python` admits every version and is flagged too,
+also one with only `[tool.*]` tables or Poetry's unread `[tool.poetry.dependencies].python`.
+Fix: a `[project]` table with `name`, `version` (or `dynamic = ["version"]`) and a supported
+`requires-python` lower bound; Poetry 2 reads `[project]` (see its migration guide). The workflow is
+installed wherever a `pyproject.toml` exists, so after a plugin update a tool-config-only repo
+adds that table or removes the workflow. It blocks a PR that touches either file; the weekly
+run only reports, as the EOL date passes while the repo stays unchanged. If endoflife.date is
+unreachable, the blocking mode fails instead of passing a gate that checked nothing.
 
 ## How a job is chosen
 
@@ -246,7 +251,7 @@ plugins/repo-maintenance/
   assets/maintenance-runs.py                 run records: next due job, check report references, record a run, migrate old catalogs; runs from the plugin, never copied
   assets/maintenance_assets/                 the modules of both scripts, one per topic (asset list, lock, pins, catalog, runs); never copied
   assets/maintenance-scan.sh                 deterministic scanner (deps-audit, dead-exports, test-flakiness, mutation-survivors)
-  assets/maintenance-scan-update-automation.sh  deps-audit job: R and Python checks, Renovate/Dependabot config detection, the Dependabot update-run check and pip-audit, sourced by the scanner
+  assets/maintenance-scan-update-automation.sh  deps-audit job (R and Python checks, Renovate/Dependabot config, Dependabot update runs, pip-audit), sourced by the scanner
   assets/maintenance-scan-mutation.sh        mutation-survivors job: scope, cap, dispatch to the language backends, sourced by the scanner
   assets/maintenance-mutation-bash           Bash backend of mutation-survivors: bashtion at a pinned version and SHA-256, run against the Bats tests of each source
   assets/maintenance-mutation-r              R backend of mutation-survivors: muttest 0.3.0, else the CRAN tarball at a pinned SHA-256 in a temporary library; runs the driver (R projects)

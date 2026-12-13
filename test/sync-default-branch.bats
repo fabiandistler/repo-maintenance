@@ -2,7 +2,8 @@
 # sync-default-branch.sh: a clean checkout on a feature branch, a detached HEAD
 # or a stale default branch ends on origin's default branch, fast-forwarded; a
 # dirty tree, untracked files or a diverged local default branch exit 4 without
-# switching; exit codes 2, 3 and 6. Needs git only; origin is a local bare repo.
+# switching; exit codes 2, 3 and 6, with git's own error shown before the
+# exit-6 message. Needs git only; origin is a local bare repo.
 
 setup() {
   load test_helper
@@ -137,4 +138,22 @@ on_feature_branch() {
   run --separate-stderr "$SYNC"
   assert_failure 6
   assert_equal "$(git branch --show-current)" feat/left-behind
+}
+
+@test "an unreachable origin prints git's own error before the script's message" {
+  git remote set-url origin "${BATS_TEST_TMPDIR}/missing.git"
+  run --separate-stderr "$SYNC"
+  assert_failure 6
+  assert_stderr --partial "does not appear to be a git repository"
+  [[ "${stderr_lines[0]}" == *"does not appear to be a git repository"* ]]
+  assert_equal "${stderr_lines[${#stderr_lines[@]} - 1]}" \
+    "Could not read origin's default branch (git ls-remote --symref origin HEAD)."
+}
+
+@test "an empty origin exits 6 with the script's message only" {
+  git init -q --bare "${BATS_TEST_TMPDIR}/empty.git"
+  git remote set-url origin "${BATS_TEST_TMPDIR}/empty.git"
+  run --separate-stderr "$SYNC"
+  assert_failure 6
+  assert_stderr "Could not read origin's default branch (git ls-remote --symref origin HEAD)."
 }
