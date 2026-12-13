@@ -1,0 +1,6 @@
+"""Summary numbers for the stock counts."""
+
+
+def average_count(counts: dict[str, int]) -> int:
+    """Return the mean count per item."""
+    return sum(counts.values()) / len(counts)

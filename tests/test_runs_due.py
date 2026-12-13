@@ -16,10 +16,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.asset_support import SCRIPT, TEMPLATE, TempRepo
+from tests.asset_support import SCRIPT, TEMPLATE, TempRepo, catalog
 
 RUNS_SCRIPT = SCRIPT.parent / "maintenance-runs.py"
 TODAY = "2026-11-08"
+# The template's jobs in catalog order, read with the parser the scripts use (#361), so
+# a job added to the template does not break the tests that record "every other job".
+CATALOG_JOBS = tuple(
+    catalog.parse_catalog(TEMPLATE.read_text(encoding="utf-8"), TEMPLATE.name).rows
+)
+
+
+def jobs_except(*jobs: str) -> list[str]:
+    """Every template job but `jobs`, in catalog order; each of `jobs` must exist."""
+    unknown = [job for job in jobs if job not in CATALOG_JOBS]
+    if unknown:
+        raise ValueError(f"not in the template job table: {unknown}")
+    return [job for job in CATALOG_JOBS if job not in jobs]
 
 
 def run_runs(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -101,16 +114,7 @@ class Due(RunsRepo):
         )
 
     def test_the_highest_score_wins_and_never_run_beats_any_score(self):
-        for job in (
-            "doc-drift",
-            "dead-exports",
-            "error-edges",
-            "test-flakiness",
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        for job in jobs_except("deps-audit"):
             self.record("2026-11-07", job)
         self.record("2026-10-11", "deps-audit")  # 28 / 7 = 4.00
         self.assertIn("next      deps-audit (score 4.00", self.due()["next"])
@@ -118,16 +122,10 @@ class Due(RunsRepo):
         self.assertIn("score  0.07  not due", self.due()["doc-drift"])
 
     def test_ties_go_to_catalog_order(self):
-        for job in (
-            "deps-audit",
-            "test-flakiness",
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        tied = ("dead-exports", "doc-drift", "error-edges")
+        for job in jobs_except(*tied):
             self.record("2026-11-07", job)
-        for job in ("dead-exports", "doc-drift", "error-edges"):  # 14 / 14 each
+        for job in tied:  # 14 / 14 each
             self.record("2026-10-25", job)
         self.assertIn("next      doc-drift (score 1.00", self.due()["next"])
 
@@ -136,17 +134,7 @@ class Due(RunsRepo):
         self.assertIn("next      doc-drift", self.due("deps-audit")["next"])
 
     def test_no_job_due_names_the_earliest(self):
-        for job in (
-            "deps-audit",
-            "doc-drift",
-            "dead-exports",
-            "error-edges",
-            "test-flakiness",
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        for job in CATALOG_JOBS:
             self.record("2026-11-07", job)
         self.assertEqual(
             "next      none: no job is due; earliest deps-audit from 2026-11-14",
@@ -191,14 +179,7 @@ class Retired(RunsRepo):
 
     def test_a_long_overdue_retired_job_is_never_due(self):
         self.record("2026-01-01", "dead-exports")
-        for job in ("deps-audit", "doc-drift", "error-edges", "test-flakiness"):
-            self.record("2026-11-07", job)
-        for job in (
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        for job in jobs_except("dead-exports"):
             self.record("2026-11-07", job)
         self.retire("dead-exports")
         table = self.due()
@@ -443,15 +424,7 @@ class Ordering(RunsRepo):
     """Which job `next` names, and the lines around it (#192)."""
 
     def test_the_higher_of_two_finite_scores_wins_against_catalog_order(self):
-        for job in (
-            "dead-exports",
-            "error-edges",
-            "test-flakiness",
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        for job in jobs_except("deps-audit", "doc-drift"):
             self.record("2026-11-07", job)
         self.record("2026-10-25", "deps-audit")  # 14 / 7 = 2.00, first in catalog order
         self.record("2026-10-25", "doc-drift")  # 14 / 14 = 1.00
@@ -463,16 +436,7 @@ class Ordering(RunsRepo):
         )
 
     def test_the_earliest_line_names_the_soonest_job_not_the_first(self):
-        for job in (
-            "deps-audit",  # due from 2026-11-14
-            "dead-exports",
-            "error-edges",
-            "test-flakiness",
-            "perf-quickwins",
-            "semantic-duplication",
-            "asset-drift",
-            "mutation-survivors",
-        ):
+        for job in jobs_except("doc-drift"):  # deps-audit due from 2026-11-14
             self.record("2026-11-07", job)
         self.record("2026-10-26", "doc-drift")  # due from 2026-11-09
         self.assertEqual(
