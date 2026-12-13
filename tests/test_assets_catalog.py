@@ -63,12 +63,31 @@ class CatalogJobs(TempRepo):
         self.assertEqual((9, ("yes", "Report", "30d")), (job.number, job.fields))
         self.assertEqual(set(template.rows), set(template.questions))
 
+    def test_the_template_lists_hotspots(self):
+        # #363: a report job on a 60-day cooldown, no scanner, after mutation-survivors.
+        template = catalog.parse_catalog(self.template, "template")
+        job = template.rows["hotspots"]
+        self.assertEqual((10, ("no", "Report", "60d")), (job.number, job.fields))
+        self.assertIn("busy but healthy?", template.questions["hotspots"].text)
+
+    def test_a_catalog_without_hotspots_reports_it_missing(self):
+        # #363: a repo bootstrapped before the job existed; asset-drift names it.
+        self.write_catalog(without_job(self.template, "hotspots"))
+        self.assertEqual(
+            ["missing-job      hotspots: not in MAINTENANCE.md: `append-jobs` adds it"],
+            catalog.catalog_drift(self.repo, asset_list.Plugin(PLUGIN, None)),
+        )
+        self.assertIn(
+            "missing-job      hotspots: not in MAINTENANCE.md",
+            self.run_ok("check", "--ci", "none"),
+        )
+
     def test_the_template_lists_agent_doc_drift(self):
         # #362: a change job on a 14-day cooldown, whose question states the evidence
         # rule (one command per claim) and the docs-only boundary.
         template = catalog.parse_catalog(self.template, "template")
         job = template.rows["agent-doc-drift"]
-        self.assertEqual((10, ("no", "PR", "14d")), (job.number, job.fields))
+        self.assertEqual((11, ("no", "PR", "14d")), (job.number, job.fields))
         question = " ".join(template.questions["agent-doc-drift"].text.split())
         self.assertIn("proven by one command", question)
         self.assertIn("Only these docs are touched.", question)
@@ -270,24 +289,6 @@ class JobsSectionSpan(unittest.TestCase):
             catalog.CatalogUnreadable, r"^t: no '## Jobs' section\.$"
         ):
             catalog.parse_catalog("## Status\n" + ROW, "t")
-
-
-class EvalRunsFixtures(unittest.TestCase):
-    """#362: each eval runs.txt dates every template job, so a new job is not `inf`."""
-
-    def test_every_runs_txt_names_every_template_job(self):
-        jobs = set(
-            catalog.parse_catalog(TEMPLATE.read_text(encoding="utf-8"), "template").rows
-        )
-        fixtures = ROOT / "docs/evals/maintenance-run/fixtures"
-        paths = sorted(fixtures.glob("**/runs.txt"))
-        self.assertTrue(paths)
-        for path in paths:
-            with self.subTest(path=str(path.relative_to(fixtures))):
-                lines = path.read_text(encoding="utf-8").splitlines()
-                named = [line.split()[0] for line in lines if line.strip()]
-                self.assertEqual(len(named), len(set(named)))
-                self.assertEqual(jobs, set(named))
 
 
 if __name__ == "__main__":

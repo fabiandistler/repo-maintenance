@@ -52,17 +52,13 @@ def newest_job(template: str) -> str:
 
 def without_job(template: str, job: str) -> str:
     """The catalog template without JOB's row and open question, as a target repo that
-    was bootstrapped before the job existed has it (#236, #362)."""
+    was bootstrapped before the job existed has it (#236, #362, #363)."""
     lines = template.splitlines(keepends=True)
-    row = next(
-        i
-        for i, line in enumerate(lines)
-        if line.startswith("| ") and f"`{job}`" in line
-    )
+    row = next(i for i, line in enumerate(lines) if f"| `{job}` |" in line)
     item = next(
         i
         for i, line in enumerate(lines)
-        if re.match(rf"\d+\. \*\*{re.escape(job)}\*\*", line)
+        if re.match(rf"\d+\. \*\*{re.escape(job)}\*\* - ", line)
     )
     end = item + 1
     while end < len(lines) and lines[end].startswith("   "):

@@ -7,4 +7,5 @@ perf-quickwins 50
 semantic-duplication 40
 asset-drift 1
 mutation-survivors 1
+hotspots 1
 agent-doc-drift 1

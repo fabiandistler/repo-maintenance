@@ -239,6 +239,7 @@ commit_script() {
   assert_output --partial 'Added Bats submodule test/bats/bats-core at v1.14.0'
   assert_output --partial 'Wrote test/smoke.bats: --help smoke test for bin/tool.sh'
   grep -q 'id: shellcheck' .pre-commit-config.yaml
+  grep -qF 'args: [-S, info, -i, SC2086]' .pre-commit-config.yaml
   grep -A10 'id: bats$' .pre-commit-config.yaml | grep -qF 'stages: [pre-push]'
   [ -f .git/hooks/pre-commit ]
   [ -f .git/hooks/pre-push ]
