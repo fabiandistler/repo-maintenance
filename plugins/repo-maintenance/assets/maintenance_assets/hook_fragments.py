@@ -9,6 +9,9 @@ so a hook stanza is its `- id:` line and the lines indented deeper below it, key
 `- repo:` entry above it and the hook id. Comments, blank lines and indentation are not
 compared; a hand-reformatted stanza (flow style, reordered keys) reads as changed.
 
+A fragment may define several stanzas under one hook id; each is compared, and one the
+config lacks next to the others reads `missing-hook <id> (<name>)`.
+
 A fragment applies to a repo when the config runs at least one of its hooks under the same
 repo entry, as setup-hooks.sh picked it: an R repo is not told it lacks ruff, and a
 builtin-base repo is not told it lacks the compat base.
@@ -66,8 +69,23 @@ def configured_hooks(root: Path) -> dict[HookKey, list[Stanza]]:
     return hook_stanzas(config.read_text(encoding="utf-8"))
 
 
+def stanza_label(hook_id: str, stanza: Stanza) -> str:
+    """The hook id, and its `name:` when the stanza sets one: `shellcheck (quoting, SC2086)`."""
+    for line in stanza[1:]:
+        if line.startswith("name:"):
+            name = line.removeprefix("name:").strip().strip("'\"")
+            return f"{hook_id} ({name})"
+    return hook_id
+
+
 def hook_drift(root: Path, plugin_root: Path) -> list[str]:
-    """One finding per hook of an applying fragment that the config lacks or changed."""
+    """One finding per stanza of an applying fragment that the config lacks or changed.
+
+    A fragment may define several stanzas under one hook id (two `shellcheck` hooks in
+    shell.yaml, #370), and each is compared. A wanted stanza the config lacks pairs with a
+    configured stanza of that id the fragment does not define: such a pair is a
+    `changed-hook`, a wanted stanza left without one is a `missing-hook`.
+    """
     configured = configured_hooks(root)
     findings = []
     for fragment in sorted((plugin_root / FRAGMENTS).glob("*.yaml")):
@@ -75,16 +93,26 @@ def hook_drift(root: Path, plugin_root: Path) -> list[str]:
         wanted = hook_stanzas(fragment.read_text(encoding="utf-8"))
         if not configured.keys() & wanted.keys():
             continue
-        for (repo, hook_id), (stanza, *_) in wanted.items():
+        for (repo, hook_id), stanzas in wanted.items():
             here = configured.get((repo, hook_id))
             if here is None:
                 findings.append(
                     f"missing-hook {hook_id} from {source}: {HOOK_CONFIG} lacks it under "
                     "the fragment's repo entry"
                 )
-            elif stanza not in here:
-                findings.append(
-                    f"changed-hook {hook_id} from {source}: {HOOK_CONFIG} defines it "
-                    "differently (rev aside)"
-                )
+                continue
+            lacking = [stanza for stanza in stanzas if stanza not in here]
+            unmatched = sum(stanza not in stanzas for stanza in here)
+            for number, stanza in enumerate(lacking):
+                label = stanza_label(hook_id, stanza) if len(stanzas) > 1 else hook_id
+                if number < unmatched:
+                    findings.append(
+                        f"changed-hook {label} from {source}: {HOOK_CONFIG} defines it "
+                        "differently (rev aside)"
+                    )
+                else:
+                    findings.append(
+                        f"missing-hook {label} from {source}: {HOOK_CONFIG} lacks this "
+                        "stanza under the fragment's repo entry"
+                    )
     return findings
