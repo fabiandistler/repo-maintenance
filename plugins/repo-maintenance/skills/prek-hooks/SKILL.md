@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Set up Git hooks with [prek](https://prek.j178.dev/) as the runner, a single-binary replacement for `pre-commit` without a Python runtime dependency. The fragments under `references/fragments/` are the single source; the setup script assembles `.pre-commit-config.yaml` from them based on detected project type (Python, R, shell). There are deliberately no finished per-language configs that could drift apart.
 
-The hooks run on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck and shfmt for shell (Bats tests on push), plus generic whitespace and file checks, gitleaks secret scanning and a 5000-token file limit for every project type.
+The hooks run on every commit: ruff and ty for Python, air and jarl for R (lintr on push), shellcheck, shfmt and a curl-without-`-f` check for shell (Bats tests on push), plus generic whitespace and file checks, gitleaks secret scanning and a 5000-token file limit for every project type.
 
 All paths in this skill are relative to `${CLAUDE_PLUGIN_ROOT}/skills/prek-hooks/`.
 
@@ -49,7 +49,7 @@ Read `references/decisions.md` when you change a fragment, a pin or `setup-hooks
 - `references/fragments/base-builtin.yaml` — same hooks as prek builtins, prek-only.
 - `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`).
 - `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`).
-- `references/fragments/shell.yaml` — shellcheck `-S warning` plus SC2086, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`).
+- `references/fragments/shell.yaml` — shellcheck `-S warning` plus SC2086, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`), and `curl-needs-fail`, a `repo: local` pygrep hook that blocks a `curl` call without `-f`/`--fail`.
 - `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`).
 - `references/fragments/file-tokens.yaml` — the 5000-token file limit as a local hook over staged text files; runs `scripts/hooks/check-file-tokens.sh`.
 - `references/check-file-tokens.sh` — the token check and its split instructions; setup-hooks.sh copies it into the target repo. It has its own Bats test in the plugin repository.

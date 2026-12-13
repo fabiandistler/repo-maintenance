@@ -85,6 +85,22 @@ repos:
       - id: shfmt-src
         args: [-i, '2', '-ci', --write]
 
+  # curl exits 0 on an HTTP error without -f/--fail, and the error page
+  # lands in the output file. Only curl in command position is flagged:
+  # at line start, after ; & | ( ` ! { or after if/then/else/do/while/until/
+  # exec/time/sudo/command. curl as a word in a string, a path or a grep
+  # pattern is not. pygrep reads line by line: a curl call split with a
+  # trailing backslash, or with -f on a later line, is skipped (a miss, not
+  # a false alarm), and so are comments and dependency checks (command -v /
+  # which / hash curl). Python re syntax, under prek and pre-commit alike.
+  - repo: local
+    hooks:
+      - id: curl-needs-fail
+        name: curl in shell scripts uses -f/--fail
+        entry: '^[^#]*(?:^|[;&|(`!{]|\b(?:if|then|else|do|while|until|exec|time|sudo|command)\s)\s*curl(?=\s|$)(?!.*(\s-[A-Za-z]*f|\s--fail))(?!.*\\$)'
+        language: pygrep
+        types: [shell]
+
   # Shell tests: Bats on pre-push, not on commit, so commits stay fast.
   # Runs the vendored bats-core over test/*.bats (not recursive, so the
   # submodules' own tests under test/bats/ stay out). setup-hooks.sh adds the
