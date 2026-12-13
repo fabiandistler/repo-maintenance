@@ -136,10 +136,10 @@ Open question per job (details in the skill under `references/jobs.md`):
 of the runs, and their only job-relevant output was one `.pyc` removal. Their rows and open
 questions stay so `asset-drift` does not append them again; set a cooldown to bring one back.
 
-## Notes on the pre-stages in this repository
+## Notes on the scanners in this repository
 
-Read [`docs/maintenance-pre-stages.md`](docs/maintenance-pre-stages.md) before each run: it says
-which pre-stages cover nothing here and what each job means in this repository.
+Read [`docs/maintenance-scanners.md`](docs/maintenance-scanners.md) before each run: it says
+which scanners cover nothing here and what each job means in this repository.
 
 ## Backlog
 

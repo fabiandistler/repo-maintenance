@@ -1,11 +1,11 @@
-# Notes on the pre-stages in this repository
+# Notes on the scanners in this repository
 
 Moved out of `MAINTENANCE.md` to keep it under the file-token limit; a maintenance run reads
 this file together with the catalog.
 
 `scripts/maintenance-scan.sh` keys its package checks off `DESCRIPTION` (R) and
 `pyproject.toml` / `requirements.txt` (Python) **at the repository root**, and this repo has
-none of them. So the pre-stages cover only part of each job here:
+none of them. So the scanners cover only part of each job here:
 
 - `dead-exports` stops with exit 3 ("Nothing to scan").
 - `deps-audit` prints `[skipped]` for the R and Python package audit and runs only the

@@ -296,9 +296,9 @@ dependabot_repo() {
   refute_output --partial "/jobs"
 }
 
-@test "the dependency audit reference and pre-stage notes describe the Dependabot finding" {
+@test "the dependency audit reference and scanner notes describe the Dependabot finding" {
   run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/deps-audit.md"
   assert_success
-  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/docs/maintenance-pre-stages.md"
+  run grep -F '`[finding] Dependabot:`' "${REPO_ROOT}/docs/maintenance-scanners.md"
   assert_success
 }

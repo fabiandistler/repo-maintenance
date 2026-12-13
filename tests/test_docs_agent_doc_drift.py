@@ -52,7 +52,7 @@ class AgentDocDrift(unittest.TestCase):
     def test_labels_are_checked_over_rest_not_graphql(self):
         # `gh label list` is GraphQL-backed and fails where GraphQL is blocked (#366).
         rest = """`gh api --paginate "repos/{owner}/{repo}/labels" --jq '.[].name'`"""
-        for doc in (AGENT_DOC_DRIFT, ROOT / "docs" / "maintenance-pre-stages.md"):
+        for doc in (AGENT_DOC_DRIFT, ROOT / "docs" / "maintenance-scanners.md"):
             text = doc.read_text(encoding="utf-8")
             with self.subTest(doc=doc.name):
                 self.assertNotIn("gh label list", text)
