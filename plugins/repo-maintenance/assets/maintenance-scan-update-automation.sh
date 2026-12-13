@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# maintenance-scan-update-automation.sh - has_dependabot_config, has_update_automation,
-# github_origin, dependabot_check and pip_audit_requirements, sourced by maintenance-scan.sh
-# for deps-audit. They live in a file of their own to keep the scanner under the token limit
-# of the check-file-tokens hook.
+# maintenance-scan-update-automation.sh - the deps-audit job, deps_audit (#380), with
+# has_dependabot_config, has_update_automation, github_origin, dependabot_check and
+# pip_audit_requirements, sourced by maintenance-scan.sh for deps-audit. They live in a file
+# of their own to keep the scanner under the token limit of the check-file-tokens hook.
 #
 # bats-exempt: sourced library, not run on its own; its tests are
 # test/maintenance-scan-deps-audit.bats, test/maintenance-scan-dependabot.bats and
@@ -133,4 +133,129 @@ pip_audit_requirements() {
     not_checked "pip-audit" "no report - pip-audit exited $status (error above)"
   fi
   rm -f -- "${errors:?}"
+}
+
+# deps_audit - the deps-audit job: R and Python vulnerability and outdated-package checks, the
+# changelog note and the Renovate/Dependabot check. maintenance-scan.sh calls it after its
+# helpers (has, hdr, skip, check_status, sibling_has, is_r_pkg, is_python) are defined.
+deps_audit() {
+  local repo
+  # The changelog note and the Renovate/Dependabot check below need no package.
+  if ! is_r_pkg && ! is_python; then
+    skip "no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  fi
+
+  if is_r_pkg; then
+    if [ -f renv.lock ] && has Rscript; then
+      hdr "R: renv::vulns(lockfile = renv.lock)  [Posit PM Vulnerability API]"
+      Rscript -e 'if (!requireNamespace("renv", quietly = TRUE) || !requireNamespace("curl", quietly = TRUE)) {
+                    cat("renv or curl not installed\n"); quit(status = 3)
+                  }
+                  res <- try(renv::vulns(lockfile = "renv.lock"), silent = TRUE)
+                  if (inherits(res, "try-error")) {
+                    cat("renv::vulns() failed:", conditionMessage(attr(res, "condition")), "\n"); quit(status = 6)
+                  }
+                  hit <- Filter(function(p) length(p$vulns) > 0L, res)
+                  if (!length(hit)) cat("no known vulnerabilities\n") else str(hit, max.level = 3)'
+      check_status $? "renv::vulns()" \
+        "3=blocked:tool missing - R package renv or curl" \
+        "6=blocked:unreachable - Posit PM Vulnerability API (renv::vulns() error above)"
+    elif [ -f renv.lock ]; then
+      blocked "renv::vulns()" "tool missing - Rscript"
+    else
+      skip "no renv.lock -> renv::vulns()"
+    fi
+
+    # Needs neither R nor renv.lock: DESCRIPTION constraints against the OSV dump.
+    hdr "R: DESCRIPTION constraints vs. OSV CRAN advisories  [R Consortium advisory database]"
+    if has python3 && [ -f "$SCRIPT_DIR/maintenance-r-advisories.py" ] && [ -f "$SCRIPT_DIR/maintenance-new-deps.py" ]; then
+      python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1
+      # Exit 3 (dump unreadable) is printed above as "not checked", not blocked.
+      check_status $? "OSV CRAN advisories" "3=pass" \
+        "6=blocked:unreachable - OSV CRAN dump (error above)" \
+        "*=not_checked:maintenance-r-advisories.py exited {status} (error above)"
+    elif has python3; then
+      blocked "OSV CRAN advisories" "tool missing - maintenance-r-advisories.py or maintenance-new-deps.py next to the scanner"
+    else
+      blocked "OSV CRAN advisories" "tool missing - python3"
+    fi
+
+    if has Rscript; then
+      hdr "R: outdated packages (old.packages)"
+      # No package index from any repository would read as "none" outdated.
+      Rscript -e 'ap <- available.packages()
+                  if (!nrow(ap)) { cat("no package index from any repository in getOption(\"repos\")\n"); quit(status = 6) }
+                  op <- old.packages(available = ap); if (is.null(op)) cat("none\n") else print(op[, c("Package","Installed","ReposVer"), drop = FALSE])'
+      check_status $? "old.packages()" "*=blocked:unreachable - CRAN mirror, or none set in the repos option (R message above)"
+    else
+      blocked "old.packages()" "tool missing - Rscript"
+    fi
+  fi
+
+  if is_python; then
+    hdr "Python: outdated packages (uv)"
+    # Without a project environment uv pip list reads the system Python (#149); the lock needs none.
+    if [ -f uv.lock ] && has uv; then
+      uv tree --outdated --depth 1 --frozen 2>&1
+      check_status $? "uv tree --outdated" "*=skip"
+    elif [ -f uv.lock ]; then
+      blocked "uv tree --outdated" "tool missing - uv"
+    elif ! has uv; then
+      blocked "uv pip list --outdated" "tool missing - uv"
+    elif [ -d .venv ] || [ -n "${VIRTUAL_ENV:-}" ]; then
+      uv pip list --outdated 2>&1
+      check_status $? "uv pip list --outdated" "*=skip"
+    else
+      blocked "uv pip list --outdated" "no project environment - no .venv, VIRTUAL_ENV unset"
+    fi
+
+    hdr "Python: Vulnerabilities"
+    if [ -f uv.lock ] && [ -f .github/workflows/maintenance-deps-audit.yml ]; then
+      echo "Scanned in CI (uv audit, workflow maintenance-deps-audit). Triage its latest"
+      echo "weekly report: artifact 'uv-audit' of the last scheduled run."
+      if has gh; then
+        gh run list --workflow maintenance-deps-audit.yml --event schedule --limit 1 2>&1 || true
+      fi
+    elif [ -f uv.lock ] && has uv; then
+      uv audit --locked --preview-features audit-command 2>&1
+      # Exit 1 means findings, printed above. uv exits 2 on any error: an OSV or index
+      # failure, but also a stale uv.lock under --locked - the error above names which.
+      check_status $? "uv audit" \
+        "2=blocked:unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)"
+    elif [ -f requirements.txt ] && has uvx; then
+      # An adapted sibling from before #318 lacks it: asset-drift only reports those.
+      sibling_has "pip-audit" 318 pip_audit_requirements && pip_audit_requirements 2>&1
+    elif [ -f uv.lock ]; then
+      blocked "uv audit" "tool missing - uv"
+    elif [ -f requirements.txt ]; then
+      blocked "pip-audit" "tool missing - uvx"
+    else
+      skip "no uv.lock or requirements.txt -> vulnerability scan"
+    fi
+  fi
+
+  hdr "Changelog sources for the risk assessment"
+  echo "For each candidate, read NEWS.md / CHANGELOG / release notes and cite them in the report."
+  echo "Find call sites in the repo: git grep -n <package-name>"
+
+  hdr "Automation"
+  if has_dependabot_config; then
+    # An adapted sibling from before #331 lacks these: asset-drift only reports those.
+    if ! sibling_has "Dependabot update runs" 331 github_origin dependabot_check; then
+      return 0
+    elif repo="$(github_origin)"; then
+      dependabot_check "$repo"
+      case $? in
+        0) echo "Renovate/Dependabot is configured - the update work belongs there." ;;
+        1) echo "Dependabot is configured but not working ([finding] above): the update work it should do is not covered." ;;
+      esac
+    else
+      skip "Dependabot update runs: origin is not a github.com URL"
+    fi
+  elif has_update_automation; then
+    echo "Renovate/Dependabot is configured - the update work belongs there."
+  else
+    echo "Neither Renovate nor Dependabot is configured. Add a recommendation to the report:"
+    echo "the plain update work belongs there, not in an agent run."
+  fi
 }

@@ -106,6 +106,19 @@ setup() {
   assert_failure 3
 }
 
+# asset-drift only reports an adapted sibling, so a new scanner can meet one from before #380.
+@test "deps-audit next to a sibling without deps_audit marks the job not checked, exit 0" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  mkdir scripts
+  cp "$SCAN" "$(dirname "$SCAN")/maintenance-scan-update-automation.sh" scripts/
+  printf 'unset -f deps_audit\n' >>scripts/maintenance-scan-update-automation.sh
+  run --separate-stderr env PATH="$(bare_path)" scripts/maintenance-scan.sh deps-audit
+  assert_success
+  assert_output "[not checked] deps-audit: maintenance-scan-update-automation.sh predates #380 - update it"
+  assert_stderr --partial "  deps-audit: maintenance-scan-update-automation.sh predates #380 - update it"
+}
+
 @test "deps-audit with the OSV dump unreachable exits 6 after running the other checks" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
