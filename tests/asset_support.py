@@ -45,14 +45,19 @@ SCANNER_SIBLINGS = (
 GATE = ".github/workflows/maintenance-gate.yml"
 
 
-def without_mutation_survivors(template: str) -> str:
-    """The catalog template as it was before job 9 existed, as target repos have it (#236)."""
+# The template's newest job: the one a catalog bootstrapped before it existed lacks (#363).
+NEWEST_JOB = "hotspots"
+
+
+def without_job(template: str, job: str = NEWEST_JOB) -> str:
+    """The catalog template without JOB's row and open question. For the newest job, the
+    catalog as target repos bootstrapped before it have it (#236, #363)."""
     lines = template.splitlines(keepends=True)
-    row = next(i for i, line in enumerate(lines) if "`mutation-survivors`" in line)
+    row = next(i for i, line in enumerate(lines) if f"| `{job}` |" in line)
     item = next(
         i
         for i, line in enumerate(lines)
-        if line.startswith("9. **mutation-survivors**")
+        if re.match(rf"\d+\. \*\*{re.escape(job)}\*\* - ", line)
     )
     end = item + 1
     while lines[end].startswith("   "):
@@ -138,6 +143,7 @@ __all__ = [
     "JOB_RUNNER",
     "LOCK_HEADER",
     "NEWER_SHA",
+    "NEWEST_JOB",
     "NOT_COPIED",
     "PLUGIN",
     "ROOT",
@@ -153,5 +159,5 @@ __all__ = [
     "lock",
     "run_script",
     "sha256",
-    "without_mutation_survivors",
+    "without_job",
 ]

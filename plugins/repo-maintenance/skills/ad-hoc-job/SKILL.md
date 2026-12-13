@@ -73,8 +73,9 @@ Repo mode covers the checked-out tree as it is, uncommitted changes included. Di
 (`--diff <base>`) covers what `<base>...HEAD` brings: the commits a PR from this branch
 would merge, compared from their merge base. Uncommitted changes are outside it. The
 *Diff mode* cell is the job's scope in that mode; `no` means the job has no diff mode:
-`asset-drift` compares the repo's copies with the plugin, not with a base, and
-`mutation-survivors` sets its own scope from tests and run records.
+`asset-drift` compares the repo's copies with the plugin, not with a base,
+`mutation-survivors` sets its own scope from tests and run records, and `hotspots` ranks
+the commits of a time window, which one branch's diff is too short to rank.
 
 | Job | Repo mode | Diff mode |
 |---|---|---|
@@ -87,6 +88,7 @@ would merge, compared from their merge base. Uncommitted changes are outside it.
 | `semantic-duplication` | yes | new code vs existing |
 | `asset-drift` | bootstrapped repos only | no |
 | `mutation-survivors` | yes, not in `all` | no |
+| `hotspots` | yes | no |
 
 ## Issues on request
 

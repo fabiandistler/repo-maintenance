@@ -15,6 +15,7 @@ fragment, a pin or `setup-hooks.sh`, or when a hook behaves in a way `SKILL.md` 
 | Base auto-selected by the script | pure R repo → builtin, everything else → compat; the script decides so the two entry points cannot diverge |
 | shellcheck-py, not koalaman hook | the official koalaman hook is `language: docker_image` and requires Docker on every machine |
 | scop/shfmt prebuilt id, flags `-S warning` / `-i 2 -ci` | `-S warning` gates on real problems, not style notes; `args` must repeat `--write` since it replaces the hook default |
+| A second shellcheck hook with `-S info -i SC2086` | SC2086 (unquoted variables) is severity info, which `-S warning` filters out; quoting is the check agent-written Bash most often needs, and `-i` keeps the other info notes out of the gate |
 | Bats from submodules under `test/bats/`, not a system `bats` | pinned and offline after the first clone; every clone runs the same Bats version |
 | Bats on pre-push, not on commit | the suite can take seconds to minutes; commits stay fast |
 | Bats pins as `# bats-submodule:` lines in the fragment | the fragment stays the single source: setup-hooks.sh reads the lines, the generated config keeps them as comments |

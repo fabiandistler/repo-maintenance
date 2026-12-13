@@ -7,3 +7,4 @@ perf-quickwins 1
 semantic-duplication 1
 asset-drift 1
 mutation-survivors 1
+hotspots 1
