@@ -49,11 +49,14 @@ script() {
     'CURL --form a=b URL' \
     'if ! CURL -s URL; then :; fi' \
     'echo a | CURL -d @- URL' \
-    'true && sudo CURL URL'
+    'true && sudo CURL URL' \
+    'CURL -sSL URL | tar -xzf -' \
+    'CURL -o x URL && rm -f y' \
+    'CURL --fail-early URL'
   run prek run curl-needs-fail --files calls.sh
   assert_failure
   local n
-  for n in 2 3 4 5 6; do
+  for n in 2 3 4 5 6 7 8 9; do
     assert_output --partial "calls.sh:${n}:"
   done
 }
@@ -63,6 +66,8 @@ script() {
     'CURL -sSf URL' \
     'CURL -s -f URL' \
     'CURL --fail-with-body URL' \
+    'CURL --fail URL | tar -xzf -' \
+    'CURL -sS URL --fail' \
     '# needs CURL' \
     'command -v CURL' \
     'which CURL' \

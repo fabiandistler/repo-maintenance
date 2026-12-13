@@ -92,12 +92,16 @@ repos:
   # pattern is not. pygrep reads line by line: a curl call split with a
   # trailing backslash, or with -f on a later line, is skipped (a miss, not
   # a false alarm), and so are comments and dependency checks (command -v /
-  # which / hash curl). Python re syntax, under prek and pre-commit alike.
+  # which / hash curl). -f/--fail counts only up to the next | ; or &, so
+  # a later command's -f (curl URL | tar -xzf -) does not hide a hit;
+  # --fail-early is not --fail. Known false alarm: a keyword followed by
+  # curl inside a string (echo "if curl fails"). Python re syntax, under
+  # prek and pre-commit alike.
   - repo: local
     hooks:
       - id: curl-needs-fail
         name: curl in shell scripts uses -f/--fail
-        entry: '^[^#]*(?:^|[;&|(`!{]|\b(?:if|then|else|do|while|until|exec|time|sudo|command)\s)\s*curl(?=\s|$)(?!.*(\s-[A-Za-z]*f|\s--fail))(?!.*\\$)'
+        entry: '^[^#]*(?:^|[;&|(`!{]|\b(?:if|then|else|do|while|until|exec|time|sudo|command)\s)\s*curl(?=\s|$)(?![^|;&]*(?:\s-[A-Za-z]*f|\s--fail(?:-with-body)?(?![\w-])))(?!.*\\$)'
         language: pygrep
         types: [shell]
 
