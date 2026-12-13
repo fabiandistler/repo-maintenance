@@ -13,9 +13,11 @@
   (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, the outdated Python
   packages (`uv tree --outdated` from `uv.lock`, else `uv pip list --outdated` in the project
   environment), and `uv audit` locally (uv projects without the workflow) or
-  `pip-audit -r requirements.txt`. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
+  `pip-audit -r <file>` for each `requirements*.txt` / `*.requirements.txt` at any depth
+  (not in `vendor/`, `third_party/`, `node_modules/`, virtualenv or `fixtures/`/`testdata/`
+  directories), each its own check. An OSV CRAN `FLAG` says the DESCRIPTION constraint admits
   an affected version, not that one is installed; the fix it names (raise the lower bound)
-  goes into the report. Without `DESCRIPTION`, `pyproject.toml` or `requirements.txt` it
+  goes into the report. Without `DESCRIPTION`, `pyproject.toml` or such a requirement file it
   prints `[skipped]` for the package audit and only checks Renovate and Dependabot (below).
   `[skipped]` means no tooling coverage, not "nothing found", so the run reports deps-audit
   as not covered rather than clean. `[not checked]` means a check failed with an error of

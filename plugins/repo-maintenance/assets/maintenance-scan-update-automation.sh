@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # maintenance-scan-update-automation.sh - the deps-audit job, deps_audit (#380), with
-# has_dependabot_config, has_update_automation, github_origin, dependabot_check and
-# pip_audit_requirements, sourced by maintenance-scan.sh for deps-audit. They live in a file
-# of their own to keep the scanner under the token limit of the check-file-tokens hook.
+# has_dependabot_config, has_update_automation, github_origin, dependabot_check,
+# requirements_files and pip_audit_requirements, sourced by maintenance-scan.sh for
+# deps-audit. They live in a file of their own to keep the scanner under the token limit
+# of the check-file-tokens hook.
 #
 # bats-exempt: sourced library, not run on its own; its tests are
 # test/maintenance-scan-deps-audit.bats, test/maintenance-scan-dependabot.bats and
@@ -100,16 +101,41 @@ dependabot_check() {
   return 1
 }
 
-# pip_audit_requirements - pip-audit on requirements.txt. pip-audit exits 1 on findings and
-# on errors alike (#318), so its JSON report, not its exit code, tells them apart: no report
-# is [blocked] after a network error, else [not checked].
+# requirements_files - print, one per line, the pip requirement files at any depth (#374):
+# requirements*.txt and *.requirements.txt, tracked or untracked but not ignored, minus those
+# in vendored, virtualenv and test-fixture directories, whose pins are not the repo's own.
+# A top-level requirements.txt comes first and counts even when ignored, e.g. one that
+# uv export or pip-compile writes. Returns git ls-files' status: non-zero means the files
+# other than requirements.txt are unlisted, never that there are none.
+requirements_files() {
+  local f listed status
+  # Unquoted non-ASCII names; a name git still quotes (a newline in it) fails the -f test below.
+  listed="$(git -c core.quotePath=false ls-files --cached --others --exclude-standard -- \
+    ':(glob)**/requirements*.txt' ':(glob)**/*.requirements.txt')"
+  status=$?
+  [ -f requirements.txt ] && echo requirements.txt
+  while IFS= read -r f; do
+    [ -f "$f" ] && [ "$f" != requirements.txt ] || continue
+    case "/$f" in
+      */vendor/* | */vendored/* | */third_party/* | */third-party/* | */node_modules/* | \
+        */site-packages/* | */.venv/* | */venv/* | */fixtures/* | */__fixtures__/* | */testdata/*) continue ;;
+    esac
+    printf '%s\n' "$f"
+  done <<<"$listed"
+  return "$status"
+}
+
+# pip_audit_requirements FILE - pip-audit on the requirement file FILE. pip-audit exits 1 on
+# findings and on errors alike (#318), so its JSON report, not its exit code, tells them
+# apart: no report is [blocked] after a network error, else [not checked].
 pip_audit_requirements() {
-  local report status errors vulns skipped
+  local file="$1" check="pip-audit $1" report status errors vulns skipped
+  echo "--- pip-audit -r $file ---"
   errors="$(mktemp)" || {
-    not_checked "pip-audit" "mktemp failed - no temp file for the pip-audit error"
+    not_checked "$check" "mktemp failed - no temp file for the pip-audit error"
     return
   }
-  report="$(uvx pip-audit -r requirements.txt --format json 2>"$errors")"
+  report="$(uvx pip-audit -r "$file" --format json 2>"$errors")"
   status=$?
   cat "$errors"
   # requests, pip and uv wordings for an unreachable PyPI, OSV or package index.
@@ -118,19 +144,19 @@ pip_audit_requirements() {
     printf '%s\n' "$report"
     vulns="$(grep -o '{"id": ' <<<"$report" | grep -c .)"
     if [ "$vulns" -eq 0 ]; then
-      echo "pip-audit: no known vulnerabilities in requirements.txt"
+      echo "pip-audit: no known vulnerabilities in $file"
     else
-      echo "pip-audit: $vulns known vulnerabilities in requirements.txt (JSON report above)"
+      echo "pip-audit: $vulns known vulnerabilities in $file (JSON report above)"
     fi
     # A dependency pip-audit could not audit, e.g. one not on PyPI, carries a skip_reason.
     skipped="$(grep -o '"skip_reason": ' <<<"$report" | grep -c .)"
     [ "$skipped" -eq 0 ] ||
-      not_checked "pip-audit" "$skipped dependencies skipped (skip_reason in the JSON report above)"
+      not_checked "$check" "$skipped dependencies skipped (skip_reason in the JSON report above)"
   elif grep -Eq "$net" "$errors"; then
-    blocked "pip-audit" "unreachable - PyPI, OSV or package index (pip-audit error above)"
+    blocked "$check" "unreachable - PyPI, OSV or package index (pip-audit error above)"
   else
     [ -n "$report" ] && printf '%s\n' "$report"
-    not_checked "pip-audit" "no report - pip-audit exited $status (error above)"
+    not_checked "$check" "no report - pip-audit exited $status (error above)"
   fi
   rm -f -- "${errors:?}"
 }
@@ -139,10 +165,14 @@ pip_audit_requirements() {
 # changelog note and the Renovate/Dependabot check. maintenance-scan.sh calls it after its
 # helpers (has, hdr, skip, check_status, sibling_has, is_r_pkg, is_python) are defined.
 deps_audit() {
-  local repo
+  local repo f listed reqs=()
+  if ! listed="$(requirements_files)"; then
+    not_checked "pip-audit" "git ls-files failed - requirement files other than requirements.txt unlisted (git error on stderr)"
+  fi
+  while IFS= read -r f; do [ -n "$f" ] && reqs+=("$f"); done <<<"$listed"
   # The changelog note and the Renovate/Dependabot check below need no package.
-  if ! is_r_pkg && ! is_python; then
-    skip "no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  if ! is_r_pkg && ! is_python && [ "${#reqs[@]}" -eq 0 ]; then
+    skip "no DESCRIPTION, pyproject.toml or requirements*.txt -> R and Python package audit"
   fi
 
   if is_r_pkg; then
@@ -192,10 +222,13 @@ deps_audit() {
     fi
   fi
 
-  if is_python; then
+  if is_python || [ "${#reqs[@]}" -gt 0 ]; then
     hdr "Python: outdated packages (uv)"
     # Without a project environment uv pip list reads the system Python (#149); the lock needs none.
-    if [ -f uv.lock ] && has uv; then
+    # Requirement files only below the top level pin tools, not a project with an environment.
+    if ! is_python; then
+      skip "no pyproject.toml or top-level requirements.txt -> outdated Python packages"
+    elif [ -f uv.lock ] && has uv; then
       uv tree --outdated --depth 1 --frozen 2>&1
       check_status $? "uv tree --outdated" "*=skip"
     elif [ -f uv.lock ]; then
@@ -222,15 +255,17 @@ deps_audit() {
       # failure, but also a stale uv.lock under --locked - the error above names which.
       check_status $? "uv audit" \
         "2=blocked:unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)"
-    elif [ -f requirements.txt ] && has uvx; then
+    elif [ "${#reqs[@]}" -gt 0 ] && has uvx; then
       # An adapted sibling from before #318 lacks it: asset-drift only reports those.
-      sibling_has "pip-audit" 318 pip_audit_requirements && pip_audit_requirements 2>&1
+      if sibling_has "pip-audit" 318 pip_audit_requirements; then
+        for f in "${reqs[@]}"; do pip_audit_requirements "$f" 2>&1; done
+      fi
     elif [ -f uv.lock ]; then
       blocked "uv audit" "tool missing - uv"
-    elif [ -f requirements.txt ]; then
+    elif [ "${#reqs[@]}" -gt 0 ]; then
       blocked "pip-audit" "tool missing - uvx"
     else
-      skip "no uv.lock or requirements.txt -> vulnerability scan"
+      skip "no uv.lock or requirements*.txt -> vulnerability scan"
     fi
   fi
 

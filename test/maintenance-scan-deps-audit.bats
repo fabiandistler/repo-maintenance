@@ -9,12 +9,12 @@ setup() {
   load scan_helper
 }
 
-@test "deps-audit without DESCRIPTION/pyproject.toml/requirements.txt skips the package audit and recommends Dependabot, no tools needed" {
+@test "deps-audit without DESCRIPTION/pyproject.toml/requirements*.txt at any depth skips the package audit and recommends Dependabot, no tools needed" {
   new_repo "${BATS_TEST_TMPDIR}/repo"
   cd "${BATS_TEST_TMPDIR}/repo"
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
   assert_success
-  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements*.txt -> R and Python package audit"
   assert_output --partial "Neither Renovate nor Dependabot is configured."
   refute_output --partial "[blocked]"
   assert_stderr ""
@@ -256,7 +256,7 @@ setup() {
   stub uv
   run --separate-stderr "$SCAN" deps-audit
   assert_success
-  assert_output --partial "[skipped] no uv.lock or requirements.txt -> vulnerability scan"
+  assert_output --partial "[skipped] no uv.lock or requirements*.txt -> vulnerability scan"
   refute_output --partial "[blocked]"
 }
 
@@ -317,7 +317,7 @@ setup() {
   run --separate-stderr "$SCAN" deps-audit
   assert_success
   assert_output --partial "R: DESCRIPTION constraints vs. OSV CRAN advisories"
-  refute_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt"
+  refute_output --partial "[skipped] no DESCRIPTION"
   rm DESCRIPTION
   printf '[project]\nname = "popcorn"\n' >pyproject.toml
   mkdir .venv
@@ -325,7 +325,7 @@ setup() {
   run --separate-stderr "$SCAN" deps-audit
   assert_success
   assert_output --partial "Python: outdated packages (uv)"
-  refute_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt"
+  refute_output --partial "[skipped] no DESCRIPTION"
 }
 
 # #193 (mutant #72): uv tree failing is noted as skipped; uv tree succeeding is not.
