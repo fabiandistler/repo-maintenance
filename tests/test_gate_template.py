@@ -19,6 +19,15 @@ unless the call names one, so a ruff or bandit release could turn every installe
 with no change in the target repo. Both gates pin the same exact version; ruff's is the rev
 of the ruff-pre-commit hook in the prek-hooks python fragment, so gate and hook agree.
 
+gitleaks in the Azure gate (#377): the step downloads one pinned release, not
+`releases/latest/download/...` (whose asset name lacks the version and 404s), and checks
+its SHA-256 before it runs it. The version is the gitleaks hook rev of the prek-hooks
+secrets fragment, so gate and hook agree.
+
+curl (#377): without -f/--fail curl exits 0 on an HTTP error and hands the error page on,
+so a step fails later with a misleading message (`gzip: stdin: not in gzip format`), or
+not at all. Every curl call in the templates and in this repo's own gate passes it.
+
 What makes a gate block (its jobs, triggers, scopes and blocking steps) is pinned in
 tests/test_gate_shape.py (#200).
 
@@ -43,6 +52,11 @@ DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
 AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
 PYTHON_HOOKS = (
     ROOT / "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
+)
+OWN_GATE = ROOT / ".github/workflows/maintenance-gate.yml"
+SECRETS_HOOKS = (
+    ROOT
+    / "plugins/repo-maintenance/skills/prek-hooks/references/fragments/secrets.yaml"
 )
 UNICODE_RUN = "python3 scripts/maintenance-instruction-unicode.py"
 
@@ -198,6 +212,97 @@ class RuffAndBanditPinned(unittest.TestCase):
         if match is None:
             raise AssertionError(f"no ruff-pre-commit rev in {PYTHON_HOOKS.name}")
         self.assertEqual(uvx_versions(GATE, "ruff"), [match.group(1)])
+
+
+def azure_assignments(name: str) -> list[str]:
+    """The value of each `NAME=VALUE` line in the Azure gate."""
+    return re.findall(
+        rf"^\s*{name}=(\S*)$",
+        AZURE_GATE.read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )
+
+
+class AzureGitleaksPinned(unittest.TestCase):
+    def test_one_exact_version(self):
+        versions = azure_assignments("version")
+        self.assertEqual(len(versions), 1, "one version= line")
+        self.assertRegex(versions[0], r"^\d+\.\d+\.\d+$")
+
+    def test_the_version_is_the_secrets_fragment_hook_rev(self):
+        match = re.search(
+            r"repo: https://github\.com/gitleaks/gitleaks\n\s+rev: v(\S+)",
+            SECRETS_HOOKS.read_text(encoding="utf-8"),
+        )
+        if match is None:
+            raise AssertionError(f"no gitleaks rev in {SECRETS_HOOKS.name}")
+        self.assertEqual(azure_assignments("version"), [match.group(1)])
+
+    def test_one_sha256_checked_before_the_binary_runs(self):
+        hashes = azure_assignments("sha256")
+        self.assertEqual(len(hashes), 1, "one sha256= line")
+        self.assertRegex(hashes[0], r"^[0-9a-f]{64}$")
+        gate = AZURE_GATE.read_text(encoding="utf-8")
+        check = gate.find("| sha256sum -c -")
+        self.assertNotEqual(check, -1, "sha256sum -c - checks the tarball")
+        self.assertLess(check, gate.find("tar -xzf"))
+        self.assertLess(check, gate.find('/gitleaks" detect'))
+
+    def test_downloads_the_versioned_release_asset(self):
+        gate = AZURE_GATE.read_text(encoding="utf-8")
+        self.assertNotIn("releases/latest", gate)
+        self.assertIn(
+            "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${tarball}",
+            gate,
+        )
+        self.assertIn('tarball="gitleaks_${version}_linux_x64.tar.gz"', gate)
+
+
+# A curl call without -f/--fail exits 0 on an HTTP error and hands the error page on,
+# so the step fails later with a misleading message, or not at all (#377).
+CURL = re.compile(r"(?:^|[\s;&|(`!{])curl\s")
+CURL_FAILS = re.compile(
+    r"(?:^|\s)(?:-[A-Za-z]*f[A-Za-z]*|--fail(?:-with-body)?)(?=\s|$)"
+)
+
+
+def curl_calls(text: str) -> list[str]:
+    """Each curl call in TEXT: its code line with backslash continuations joined, cut at
+    the next | ; or & (a later command's -f does not count)."""
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+    joined = re.sub(r"\\\n\s*", " ", "\n".join(lines))
+    return [
+        "curl " + re.split(r"[|;&]", line[match.end() :])[0]
+        for line in joined.splitlines()
+        for match in CURL.finditer(re.sub(r"\s+#.*$", "", line))
+    ]
+
+
+class CurlFailsOnHttpErrors(unittest.TestCase):
+    def test_every_curl_in_the_ci_templates_uses_fail(self):
+        paths = sorted(AZURE_GATE.parent.glob("*.yml"))
+        self.assertIn(AZURE_GATE, paths)
+        for path in [*paths, OWN_GATE]:
+            for call in curl_calls(path.read_text(encoding="utf-8")):
+                with self.subTest(path=path.name, call=call):
+                    self.assertRegex(call, CURL_FAILS)
+
+    def test_the_azure_gate_downloads_with_curl(self):
+        """Keeps the test above from passing on a gate whose curl calls it misses."""
+        self.assertEqual(len(curl_calls(AZURE_GATE.read_text(encoding="utf-8"))), 2)
+
+    def test_curl_calls_sees_calls_without_fail(self):
+        calls = curl_calls(
+            "    curl -sSL URL \\\n      | tar -xz\n"
+            "    x=$(curl -s URL)\n"
+            "    curl URL | tar -xzf -\n"
+            "    curl -fsSL URL\n"
+            "    curl -s --fail URL\n"
+        )
+        self.assertEqual(
+            [bool(CURL_FAILS.search(call)) for call in calls],
+            [False, False, False, True, True],
+        )
 
 
 if __name__ == "__main__":

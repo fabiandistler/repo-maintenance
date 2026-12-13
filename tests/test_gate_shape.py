@@ -5,8 +5,9 @@ what makes a gate block, per template in plugins/repo-maintenance/assets/ci/ and
 .github/workflows/maintenance-gate.yml (an adapted copy with its own job set): the job
 set, the triggers with their branch and paths filters, no continue-on-error and no
 swallowed exit code, the blocking steps line by line with their flags, and scopes no
-wider than today. Action refs, the zizmor `version` and the `uvx <tool>@<version>` pins
-of ruff and bandit are not pinned here (test_assets_pins.py, tests/test_gate_template.py
+wider than today. Action refs, the zizmor
+`version`, the `uvx <tool>@<version>` pins of ruff and bandit and the Azure gitleaks
+`version=`/`sha256=` are not pinned here (test_assets_pins.py, tests/test_gate_template.py
 and the baseline's zizmor cover them), so a pin bump never needs an edit below.
 tests/test_gate_mutations.py breaks each property on purpose and checks that this file
 notices.
@@ -51,6 +52,12 @@ def without_comment(line: str) -> str:
 def without_tool_pin(line: str) -> str:
     """LINE with `uvx TOOL@VERSION` as `uvx TOOL` (pins, guarded elsewhere)."""
     return re.sub(r"(\buvx [\w.-]+)@\S+", r"\1", line)
+
+
+def without_download_pin(line: str) -> str:
+    """LINE with an Azure `version=`/`sha256=` assignment's value as `<pin>` (guarded
+    in tests/test_gate_template.py)."""
+    return re.sub(r"^(\s*(?:version|sha256)=)\S+$", r"\1<pin>", line)
 
 
 def children(lines: list[str], indent: int) -> dict[str, list[str]]:
@@ -117,7 +124,7 @@ def azure_steps(pipeline: str) -> list[list[str]]:
 def azure_step(pipeline: str, display_name: str) -> list[str]:
     for step in azure_steps(pipeline):
         if f'  displayName: "{display_name}"' in step:
-            return [without_tool_pin(line) for line in step]
+            return [without_download_pin(without_tool_pin(line)) for line in step]
     raise AssertionError(f"no Azure step {display_name!r}")
 
 
@@ -377,12 +384,17 @@ AZURE_STEPS = {
     "gitleaks (Secrets)": [
         "- script: |",
         "    set -e",
+        "    version=<pin>",
+        "    sha256=<pin>",
+        '    tarball="gitleaks_${version}_linux_x64.tar.gz"',
+        '    dir="$(mktemp -d)"',
         (
-            "    curl -sSL https://github.com/gitleaks/gitleaks/releases/latest/download/"
-            "gitleaks_linux_x64.tar.gz \\"
+            '    curl -fsSL -o "$dir/$tarball" '
+            '"https://github.com/gitleaks/gitleaks/releases/download/v${version}/${tarball}"'
         ),
-        "      | tar -xz -C /usr/local/bin gitleaks",
-        "    gitleaks detect --no-banner --redact --exit-code 1",
+        '    echo "${sha256}  $dir/$tarball" | sha256sum -c -',
+        '    tar -xzf "$dir/$tarball" -C "$dir" gitleaks',
+        '    "$dir/gitleaks" detect --no-banner --redact --exit-code 1',
         '  displayName: "gitleaks (Secrets)"',
     ],
     "invisible characters (instruction files)": [
@@ -415,7 +427,7 @@ AZURE_STEPS = {
     ],
 }
 AZURE_FLAGS = {
-    "gitleaks (Secrets)": ["--exit-code 1"],
+    "gitleaks (Secrets)": ["--exit-code 1", "curl -fsSL", "sha256sum -c -"],
     "lintr (R)": ["quit(status = 1)"],
 }
 
