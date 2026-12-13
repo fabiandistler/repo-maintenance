@@ -22,7 +22,8 @@
 # survive. Needs jq, bash >= 5 (EPOCHREALTIME), curl and tar for the install.
 
 # On each bump, check that bashtion still prints "baseline test suite failed before mutation
-# testing" for a red sandbox suite: main greps for it, and without it a red FILE is exit 11.
+# testing" for a red sandbox suite: run_mutants greps for it, and without it a red FILE is
+# exit 11.
 # shellcheck disable=SC2034 # the SHA-256 pins are read by indirect expansion in ensure_bashtion
 BASHTION_VERSION="0.2.0"
 BASHTION_URL="https://github.com/noissefnoc/bashtion/releases/download/v${BASHTION_VERSION}"
@@ -36,7 +37,8 @@ TIMEOUT_FACTOR=10 # per-mutant timeout = this many times the baseline suite (#18
 BASHTION="bashtion"
 
 main() {
-  local budget="${1:-}" file bats_files tests n planned=0 filtered=0 ran=() deferred=() red=() jobs first_deferred_count first_red="" mutated=0
+  local budget="${1:-}" bats_files planned=0 filtered=0 ran=() deferred=() red=() first_deferred_count first_red=""
+  local mutated=0 killed=0 timeouts=0 survived=0 tool_errors=0 file
   ((BASH_VERSINFO[0] >= 5)) || {
     echo "tool missing - bash >= 5"
     return 6
@@ -60,6 +62,37 @@ main() {
   }
 
   declare -A tests_of timeout_of mutants_of
+  plan_mutants "$@" || return
+  run_mutants || return
+  # The one "no green suite" exit: no FILE was mutated and a suite was red, in the tree or in
+  # the sandbox. It comes before the budget check, as a red suite is the earlier reason.
+  if [ "$mutated" -eq 0 ] && [ -n "$first_red" ]; then
+    echo "baseline suite red: $first_red"
+    return 10
+  fi
+  # planned is 0 only if nothing ran: then the budget check is the one main had before the run.
+  if [ "$planned" -eq 0 ] && [ "${#deferred[@]}" -gt 0 ]; then
+    echo "no file fits the budget of $budget mutants: ${deferred[0]} needs $first_deferred_count"
+    return 11
+  fi
+
+  printf 'count %s %s\n' planned "$planned" filtered "$filtered" assertion "$killed" crash 0 \
+    timeout "$timeouts" tool-error "$tool_errors" survived "$survived"
+  [ "$filtered" -eq 0 ] || echo "filtered no-test $filtered"
+  cat "$WORKDIR/findings"
+  for file in "${deferred[@]}"; do
+    echo "deferred $file"
+  done
+  for file in "${red[@]}"; do
+    echo "deferred-red $file"
+  done
+}
+
+# plan_mutants FILE... - sort each FILE, in order, into main's ran (green suite, in the
+# budget), deferred (over the budget), red (red suite, see defer_red) or the no-test filter,
+# and add the mutants of ran and filtered FILEs to planned. Exit 11 on a bad listing.
+plan_mutants() {
+  local file n tests
   for file in "$@"; do
     if ! n="$(count_mutants "$file")" || [[ ! $n =~ ^[0-9]+$ ]]; then
       echo "bashtion listing failed or malformed: $file"
@@ -79,23 +112,18 @@ main() {
       mutants_of[$file]="$n"
       ran+=("$file")
     else
-      first_red="${first_red:-$file}"
-      red+=("$file")
+      defer_red "$file"
       continue
     fi
     planned=$((planned + n))
   done
-  if [ "${#ran[@]}" -eq 0 ] && [ -n "$first_red" ]; then
-    echo "baseline suite red: $first_red"
-    return 10
-  fi
-  if [ "$planned" -eq 0 ] && [ "${#deferred[@]}" -gt 0 ]; then
-    echo "no file fits the budget of $budget mutants: ${deferred[0]} needs $first_deferred_count"
-    return 11
-  fi
+}
 
+# run_mutants - mutate each FILE of main's ran, add its counts to main's and its findings to
+# $WORKDIR/findings. Exit 11 if bashtion fails other than on a red sandbox suite.
+run_mutants() {
+  local file jobs k t s e
   jobs="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)"
-  local killed=0 timeouts=0 survived=0 tool_errors=0
   : >"$WORKDIR/findings"
   for file in "${ran[@]}"; do
     if ! run_bashtion "$file" "${tests_of[$file]}" "$jobs" "${timeout_of[$file]}"; then
@@ -104,8 +132,7 @@ main() {
       # Files already deferred for the budget stay deferred: no other FILE gets them.
       if grep -q 'baseline test suite failed before mutation testing' "$WORKDIR/bashtion.err"; then
         echo "baseline suite red in bashtion's sandbox: $file (deferred)" >&2
-        first_red="${first_red:-$file}"
-        red+=("$file")
+        defer_red "$file"
         planned=$((planned - mutants_of[$file]))
         continue
       fi
@@ -120,21 +147,13 @@ main() {
     tool_errors=$((tool_errors + e))
     write_findings "$file" "${tests_of[$file]}" >>"$WORKDIR/findings"
   done
-  if [ "$mutated" -eq 0 ] && [ -n "$first_red" ]; then
-    echo "baseline suite red: $first_red"
-    return 10
-  fi
+}
 
-  printf 'count %s %s\n' planned "$planned" filtered "$filtered" assertion "$killed" crash 0 \
-    timeout "$timeouts" tool-error "$tool_errors" survived "$survived"
-  [ "$filtered" -eq 0 ] || echo "filtered no-test $filtered"
-  cat "$WORKDIR/findings"
-  for file in "${deferred[@]}"; do
-    echo "deferred $file"
-  done
-  for file in "${red[@]}"; do
-    echo "deferred-red $file"
-  done
+# defer_red FILE - record FILE as `deferred-red` in main's red, and as main's first_red if it
+# is the first: the reason of the exit 10 when no FILE is mutated.
+defer_red() {
+  first_red="${first_red:-$1}"
+  red+=("$1")
 }
 
 # ensure_bashtion - set BASHTION to the pinned version: the one on PATH, else the checked
@@ -238,8 +257,8 @@ baseline_timeout() {
 run_bashtion() {
   local status=0
   # A plain file, not `2> >(tee ...)`: bashtion is an external command, so `$!` of such a
-  # process substitution stays empty and nothing waits for tee before main greps the file
-  # (#302). The redirection is complete when bashtion exits.
+  # process substitution stays empty and nothing waits for tee before run_mutants greps the
+  # file (#302). The redirection is complete when bashtion exits.
   "$BASHTION" --target "$1" --test "$2" --bats "$BATS" --no-coverage --no-cache \
     --workspace-include .github --jobs "$3" --timeout "$4" --format json -q \
     >"$WORKDIR/report.json" 2>"$WORKDIR/bashtion.err" || status=$?
