@@ -53,7 +53,7 @@ first; uncommitted changes or untracked files stop it.
   [`assets/MAINTENANCE.template.md`](assets/MAINTENANCE.template.md)
 - `scripts/maintenance-scan.sh`, the scanner, with `scripts/maintenance-scan-update-automation.sh`
   and `scripts/maintenance-scan-mutation.sh`, which it sources; for R projects also
-  `scripts/maintenance-r-advisories.py` and `scripts/maintenance-new-deps.py`, which it imports,
+  `scripts/maintenance-r-advisories.py`, which it runs; that imports `scripts/maintenance-new-deps.py`,
   and the mutation backend `scripts/maintenance-mutation-r` with its driver `scripts/maintenance-mutation-r.R`
 - for Python projects, `scripts/maintenance-mutation-python`, the mutation backend
   the scanner calls (cosmic-ray through `uvx`), with `scripts/maintenance_mutation_suite.py`
