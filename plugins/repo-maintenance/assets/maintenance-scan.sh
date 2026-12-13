@@ -263,7 +263,7 @@ from pathlib import Path
 
 warnings.simplefilter("ignore", SyntaxWarning)
 ls = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], capture_output=True, check=True)
-found, unparsed, unread, candidates = False, [], [], []
+found, unparsed, unread, exports = False, [], [], []
 for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
     try:
         tree = ast.parse(Path(name).read_bytes(), filename=name)
@@ -283,12 +283,20 @@ for name in map(os.fsdecode, filter(None, ls.stdout.split(b"\0"))):
             if not (isinstance(item, ast.Constant) and isinstance(item.value, str)):
                 unread.append(f"{name}:{node.lineno}")
                 continue
-            grep = ["git", "grep", "-q", "-w", "-F", "-e", item.value, "--", ".", f":(exclude){package}"]
-            hit = subprocess.run(grep)
-            if hit.returncode > 1:
-                hit.check_returncode()
-            if hit.returncode == 1:
-                candidates.append(f"- {item.value}  ({name})")
+            exports.append((item.value, package, name))
+# One git grep per package, not per name (#382): -o prints each whole-word hit, -a reads
+# binary files like a text file; the --no-* flags keep grep.* config out of the hit lines.
+used = {}
+for package in dict.fromkeys(package for _, package, _ in exports):
+    names = dict.fromkeys(value for value, where, _ in exports if where == package)
+    grep = ["git", "grep", "-o", "-h", "-a", "-w", "-F", "--no-line-number", "--no-column",
+            "--no-color", "-f", "-", "--", ".", f":(exclude){package}"]
+    hit = subprocess.run(grep, input="\n".join(names).encode() + b"\n", stdout=subprocess.PIPE)
+    if hit.returncode > 1:
+        hit.check_returncode()
+    used[package] = set(hit.stdout.splitlines())
+candidates = [f"- {value}  ({name})" for value, package, name in exports
+              if value.encode() not in used[package]]
 print("\n".join(candidates) or ("none" if found else "no __all__ in any tracked *.py file"))
 for name in unparsed:
     print(f"cannot parse as Python 3: {name}")
