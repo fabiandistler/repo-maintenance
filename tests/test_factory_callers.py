@@ -25,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
 FACTORY = "fabiandistler/agents/.github/workflows/"
 SECRET = "CLAUDE_CODE_OAUTH_TOKEN"
+# Optional; the review and the triage try it first (agents ADR-0036).
+API_KEY = "ANTHROPIC_API_KEY"
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ class Caller:
     # the PR review's pr-review/verdict status (amended 2026-11-14).
     permissions: dict[str, str]
     takes_secret: bool = True
+    takes_api_key: bool = False
     # The trigger zizmor rates as dangerous-triggers, whose line carries the one ignore.
     dangerous_trigger: str | None = None
 
@@ -54,6 +57,7 @@ CALLERS = {
         "triage",
         {"issues": ["opened", "labeled"], "workflow_dispatch": None},
         {"contents": "read", "issues": "write"},
+        takes_api_key=True,
     ),
     "pr-review.yml": Caller(
         "factory-pr-review.yml",
@@ -75,6 +79,7 @@ CALLERS = {
             "statuses": "write",
         },
         dangerous_trigger="pull_request_target",
+        takes_api_key=True,
     ),
     "implementer.yml": Caller(
         "factory-implementer.yml",
@@ -281,17 +286,16 @@ class Token(unittest.TestCase):
 
     def test_the_secret_is_passed_by_name_and_only_where_needed(self):
         # `secrets: inherit` is documented only within an organization (agents ADR-0018).
-        expected = {SECRET: f"${{{{ secrets.{SECRET} }}}}"}
         for name, caller, workflow, job in callers():
+            names = [SECRET] if caller.takes_secret else []
+            names += [API_KEY] if caller.takes_api_key else []
             with self.subTest(caller=name):
                 self.assertNotRegex(workflow, r"secrets:\s*inherit")
                 self.assertEqual(
-                    job_block(job, "secrets"), expected if caller.takes_secret else {}
+                    job_block(job, "secrets"),
+                    {key: f"${{{{ secrets.{key} }}}}" for key in names},
                 )
-                self.assertEqual(
-                    re.findall(r"secrets\.(\w+)", workflow),
-                    [SECRET] if caller.takes_secret else [],
-                )
+                self.assertEqual(re.findall(r"secrets\.(\w+)", workflow), names)
 
     def test_no_caller_sets_a_concurrency_group(self):
         # The called workflows hold the only groups; a shared name cancels the caller.
