@@ -67,6 +67,7 @@ and the triage half of `deps-audit`.
 | 7 | `semantic-duplication` | no | Report | 30d |
 | 8 | `asset-drift` | yes | PR or report | 30d |
 | 9 | `mutation-survivors` | yes | Report | 30d |
+| 10 | `hotspots` | no | Report | 60d |
 
 Open question per job (details in the skill under `references/jobs.md`):
 
@@ -93,6 +94,10 @@ Open question per job (details in the skill under `references/jobs.md`):
    The scanner mutates Backlog files, changed sources and the sources of changed tests, up
    to 300 mutants a run, and lists only survivors of the full suite. Report, no PR: the run
    writes no tests.
+10. **hotspots** - Of the files that change most often, which are worth refactoring and
+   which are just busy but healthy? Git churn since the last run and a complexity measure
+   rank the candidates; the run reads the top ones and gives each a verdict, refactor or
+   leave, with its commit count and locations. Report, no PR: a refactor goes through an issue.
 
 ## Backlog
 

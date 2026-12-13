@@ -180,7 +180,7 @@ fails instead of passing a gate that checked nothing.
 
 ## How a job is chosen
 
-Every run executes one job, but the catalog holds several, with cooldowns from 7 to 30 days.
+Every run executes one job, but the catalog holds several, with cooldowns from 7 to 60 days.
 The run needs a rule that picks the most overdue one and lets no short-cooldown job starve the
 others:
 
@@ -222,6 +222,7 @@ section of the template, the only place a job's open question is stated:
 | `semantic-duplication` |
 | `asset-drift` |
 | `mutation-survivors` |
+| `hotspots` |
 
 The template is the source of truth for open questions, cooldowns and output type (PR or
 report), except that a repo can retire a job by setting its cooldown to `off`: never due,
@@ -234,7 +235,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 ```
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
-  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
+  skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), hotspots.md (hotspots churn window, complexity measures and verdicts), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
   skills/ad-hoc-job/SKILL.md                 ad-hoc jobs: arguments, mode table, issues on request
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh, decisions.md (why each tool and pin, maintainer-only known issues)
