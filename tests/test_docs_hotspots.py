@@ -1,7 +1,7 @@
 """The `hotspots` job (#363) is described the same way wherever a reader meets it.
 
 The job reference (`hotspots.md`) names the churn window, the complexity measure per
-language and the evidence rule; the job-runner agent uses the same first-run window; the
+language and the evidence rule; the job-runner agent defers to the entry's first-run window; the
 ad-hoc mode table and this repo's catalog carry the job.
 
 Run: python3 -m unittest tests/test_docs_hotspots.py
@@ -75,8 +75,24 @@ class HotspotsEntry(unittest.TestCase):
 class HotspotsElsewhere(unittest.TestCase):
     def test_job_runner_uses_the_same_first_run_window(self):
         runner = " ".join(JOB_RUNNER.read_text(encoding="utf-8").split())
-        days = first_run_days(hotspots_reference())
-        self.assertIn(f"(`hotspots`: {days[0]} days)", runner)
+        self.assertTrue(first_run_days(hotspots_reference()))
+        self.assertIn(
+            "else the first-run window the entry names, else 30 days ago", runner
+        )
+
+    def test_plugin_readme_names_the_catalog_cooldown_range(self):
+        cooldowns = [
+            int(days)
+            for days in re.findall(
+                r"^\| \d+ \| `[^`]+` \|.*\| (\d+)d \|$",
+                TEMPLATE.read_text(encoding="utf-8"),
+                re.MULTILINE,
+            )
+        ]
+        readme = " ".join((PLUGIN / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn(
+            f"with cooldowns from {min(cooldowns)} to {max(cooldowns)} days", readme
+        )
 
     def test_ad_hoc_mode_table_runs_it_in_repo_mode_only(self):
         skill = AD_HOC_SKILL.read_text(encoding="utf-8")

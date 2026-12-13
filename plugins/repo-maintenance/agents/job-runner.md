@@ -39,7 +39,7 @@ checked out.
      scanner answers, never a copy vendored into the repo.
    - Where the entry scopes the job to changes since its last run, the last run is the
      date of the job's newest file in `maintenance/runs/`, else the first-run window the
-     entry names (`hotspots`: 90 days), else 30 days ago. Uncommitted changes count as
+     entry names, else 30 days ago. Uncommitted changes count as
      changed. In diff mode the diff replaces that scope.
 2. If the entry names a scanner, run it first from the plugin, with the repo as the working
    directory, and search only where its output points:

@@ -180,7 +180,7 @@ fails instead of passing a gate that checked nothing.
 
 ## How a job is chosen
 
-Every run executes one job, but the catalog holds several, with cooldowns from 7 to 30 days.
+Every run executes one job, but the catalog holds several, with cooldowns from 7 to 60 days.
 The run needs a rule that picks the most overdue one and lets no short-cooldown job starve the
 others:
 
