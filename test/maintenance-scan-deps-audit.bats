@@ -14,7 +14,7 @@ setup() {
   cd "${BATS_TEST_TMPDIR}/repo"
   run --separate-stderr env PATH="$(bare_path)" "$SCAN" deps-audit
   assert_success
-  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements.txt -> R and Python package audit"
+  assert_output --partial "[skipped] no DESCRIPTION, pyproject.toml or requirements*.txt -> R and Python package audit"
   assert_output --partial "Neither Renovate nor Dependabot is configured."
   refute_output --partial "[blocked]"
   assert_stderr ""
@@ -256,7 +256,7 @@ setup() {
   stub uv
   run --separate-stderr "$SCAN" deps-audit
   assert_success
-  assert_output --partial "[skipped] no uv.lock or requirements.txt -> vulnerability scan"
+  assert_output --partial "[skipped] no uv.lock or requirements*.txt -> vulnerability scan"
   refute_output --partial "[blocked]"
 }
 
