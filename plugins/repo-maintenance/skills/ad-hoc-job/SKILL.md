@@ -89,6 +89,7 @@ the commits of a time window, which one branch's diff is too short to rank.
 | `asset-drift` | bootstrapped repos only | no |
 | `mutation-survivors` | yes, not in `all` | no |
 | `hotspots` | yes | no |
+| `agent-doc-drift` | yes | yes |
 
 ## Issues on request
 

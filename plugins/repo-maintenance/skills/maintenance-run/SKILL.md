@@ -42,10 +42,11 @@ CI rule instead.
    `references/bootstrap.md` and follow it) and STOP THERE.
 3. Baseline recorded: `R CMD check` or `pytest` BEFORE the run. Note the status.
    Red or missing baseline -> report jobs only, with no code or documentation corrections.
-   Record doc-drift findings in a report; report artifacts and catalog updates still follow
-   step 5. Step 6 decides which of these findings become issues. Evaluated after
-   precondition 2: the bootstrap is allowed on a red or missing baseline because it changes
-   no package code, and the baseline status goes into the bootstrap PR description.
+   Record doc-drift and agent-doc-drift findings in a report; report artifacts and catalog
+   updates still follow step 5. Step 6 decides which of these findings become issues.
+   Evaluated after precondition 2: the bootstrap is allowed on a red or missing baseline
+   because it changes no package code, and the baseline status goes into the bootstrap PR
+   description.
 4. The catalog has no per-run fields left (no `Last run` column, no run history, no status
    block). If it has: this run is the migration to run records (below), one PR, then STOP.
 5. The open maintenance PR check (below) succeeds. If it fails, abort with no side effect:
