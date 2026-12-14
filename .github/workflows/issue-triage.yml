@@ -1,11 +1,11 @@
 # issue-triage - the software factory's automated triage of new issues (#153,
 # agents ADR-0013 and ADR-0018). A model reads the issue and a checkout of the
 # default branch, `.out-of-scope/` included, and recommends a category and a
-# state. The bot sets `needs-info` itself and nothing else; every other state
-# is the maintainer's, and `ready-for-agent` is what starts implementer.yml.
-# Setting the repository variable TRIAGE_READY_FOR_AGENT_DAILY_CAP to a
-# positive integer lets the bot set `ready-for-agent` too, at most that many a
-# day (agents ADR-0039); unset, it stays a recommendation.
+# state. The bot sets `needs-info` and `ready-for-human` itself; `wontfix` and
+# `ready-for-agent`, which starts implementer.yml, are the maintainer's. Setting
+# the repository variable TRIAGE_READY_FOR_AGENT_DAILY_CAP to a positive
+# integer lets the bot set `ready-for-agent` too, at most that many a day
+# (agents ADR-0039); unset, it stays a recommendation.
 #
 # A thin caller: the jobs, their filter, the per-issue concurrency and each
 # job's permissions live in fabiandistler/agents. This file holds the

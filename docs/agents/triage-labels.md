@@ -16,7 +16,7 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 
 ## Automated triage
 
-`.github/workflows/issue-triage.yml` triages issues by people with write access: a new one filed without a state label or with `needs-triage`, and one the maintainer labels `needs-triage` again. It posts one comment with a category, a recommended state, and questions or a draft agent brief. The bot sets `needs-info` or `ready-for-human`; `ready-for-agent` and `wontfix` are the maintainer's. Details: [Automated triage](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md#automated-triage).
+`.github/workflows/issue-triage.yml` triages issues by people with write access: a new one filed without a state label or with `needs-triage`, and one the maintainer labels `needs-triage` again. It posts one comment with a category, a recommended state, and questions or a draft agent brief. The bot sets `needs-info` or `ready-for-human`; `ready-for-agent` and `wontfix` are the maintainer's. If the repository variable `TRIAGE_READY_FOR_AGENT_DAILY_CAP` is a positive integer N, the bot also replaces `needs-triage` with `ready-for-agent` on a complete triage that recommends it, at most N times in 24 hours ([ADR-0039](https://github.com/fabiandistler/agents/blob/main/docs/adr/0039-triage-sets-ready-for-agent.md)). A label the bot sets starts no workflow, so that issue waits for the implementer queue. Details: [Automated triage](https://github.com/fabiandistler/agents/blob/main/docs/agents/triage-labels.md#automated-triage).
 
 Unlike in agents, a reporter's reply to a `needs-info` issue is not re-triaged until a person re-adds `needs-triage`: the caller has no `issue_comment` trigger (see the comment in `issue-triage.yml`).
 
