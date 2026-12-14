@@ -40,9 +40,11 @@ jobs:
   triage:
     # The union of the called jobs' scopes; each called job asks for less.
     permissions:
+      # agents ADR-0039: publish dispatches implementer-queue.yml.
+      actions: write
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@f22e456b1d9c04df124397ec38788f4e08d304db # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@5d5422666133e77c14c15ec7b59324411da4534a # agents main, 2026-12-14
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.

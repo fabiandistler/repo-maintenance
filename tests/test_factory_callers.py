@@ -56,7 +56,9 @@ CALLERS = {
         "factory-issue-triage.yml",
         "triage",
         {"issues": ["opened", "labeled"], "workflow_dispatch": None},
-        {"contents": "read", "issues": "write"},
+        # actions: write for publish, which dispatches implementer-queue.yml after
+        # it sets ready-for-agent (agents ADR-0039).
+        {"actions": "write", "contents": "read", "issues": "write"},
         takes_api_key=True,
     ),
     "pr-review.yml": Caller(
