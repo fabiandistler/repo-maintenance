@@ -9,6 +9,9 @@ neither says which kind a file is: only reading it does.
 
 **Churn window:** the commits since the job's last run (its `last` date in the
 `maintenance-runs.py due` output); on the first run, without a run record, the last 90 days.
+A run record whose output names `shallow clone` counted no churn and does not move the
+window: then the window starts at the newest record that does not name it (*Full history*
+in [Job details](jobs.md)).
 Churn of a file is the number of commits in the window that touch it:
 
 ```bash
@@ -16,7 +19,8 @@ git log --since=<window start> --no-merges --format= --name-only -- '*.R' '*.py'
   | sort | uniq -c | sort -rn
 ```
 
-Count only sources that still exist at `HEAD`; tests, generated files, lock files and
+Count on the full history: apply *Full history* at the top of [Job details](jobs.md)
+before this command. Count only sources that still exist at `HEAD`; tests, generated files, lock files and
 vendored code are not candidates. A Bash script without an extension counts when its
 shebang names `bash` or `sh`: add it with `git log -- <path>`.
 

@@ -6,6 +6,17 @@ the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in
 bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
 rules and abort criteria. For every job: a finding without evidence is not reported.
 
+**Full history:** a job that reads the commits of a window (`git log --since`: hotspots,
+mutation-survivors, semantic-duplication) needs the whole history: a shallow clone
+undercounts without an error. If `git rev-parse --is-shallow-repository` prints `true`, run
+`git fetch --unshallow origin` first; if that fails, report the job `[blocked]` with the
+reason, never a count from the shallow history, and write its run record with the output
+`report (blocked: shallow clone)`. Such a record counted no churn, so it does not move the
+window: the next run's window starts at the date of the job's newest run record whose output
+does not name `shallow clone` (the first-run window without one), not at the `last` date of
+`maintenance-runs.py due`, which counts every record. The read-only ad-hoc job-runner does
+not fetch: in a shallow clone it reports the job `[blocked]`.
+
 ---
 
 ## deps-audit
@@ -129,7 +140,9 @@ Agent-written code accumulates the same logic written differently in several pla
 Token-based duplicate detectors do not see it, and a diff review only sees one side of it.
 
 Scope: functions added or changed since the job's last run (its `last` date in the
-`maintenance-runs.py due` output), compared against the rest of the package.
+`maintenance-runs.py due` output, unless that record's output names `shallow clone`: then
+the newest record that does not, see *Full history* at the top of this file), compared
+against the rest of the package.
 
 ```bash
 git log --since=<last_run> --name-only --pretty=format: -- '*.R' '*.py' | sort -u
@@ -275,9 +288,12 @@ A survivor is a mutant the full test suite does not detect. It shows a test gap,
 no test pins, unless it is an equivalent mutant, which no test could tell from the original.
 A mutation score cannot tell the two apart, so this is a job and not a gate.
 
-`scripts/maintenance-scan.sh mutation-survivors` takes no flags. Its scope, in this order:
-the `- mutation-survivors: <path>` bullets under *Backlog*, the R, Python and Bash sources
-changed since the job's newest run record (30 days on the first run; most commits first),
+`scripts/maintenance-scan.sh mutation-survivors` takes no flags; its one input besides git
+and *Backlog* is the environment variable `MAINTENANCE_NO_FETCH=1`, which stops it from
+running `git fetch --unshallow origin` in a shallow clone (see below). Its scope, in this
+order: the `- mutation-survivors: <path>` bullets under *Backlog*, the R, Python and Bash
+sources changed since the job's newest run record that counted churn (not one whose output
+names `shallow clone`; 30 days on the first run; most commits first),
 and the sources of changed tests. A test maps to each source whose file stem is a prefix of
 the test's stem without `test_` or `test-`; a test with none prints `[mutation] not mapped`.
 One backend per language, `scripts/maintenance-mutation-<lang>`, checks the unmutated suite,
@@ -293,6 +309,12 @@ gives one, a reproduction.
   SKILL.md step 6 files each. The run writes no tests.
 - `[skipped]`, `[blocked]` or `[not checked]` for a language - no coverage, not zero
   survivors.
+- `[blocked] mutation-survivors: shallow clone, ...` - the scanner applies *Full history*
+  (top of this file) itself; no backend ran. It prints each Backlog file as `[mutation]
+  deferred`, so *Backlog* stays as it is. Write the run record with the output `report
+  (blocked: shallow clone)`: a record whose output names `shallow clone` does not move the
+  window, so the next run still counts the commits since the last run that counted them.
+  With `MAINTENANCE_NO_FETCH=1` the scanner does not fetch and blocks at once.
 - `[not checked] r: run budget exhausted: a mutant timed out, ...` - the R backend treats a
   timeout as a failed run: muttest's timeout is one budget for the whole call, so after one
   mutant times out no kill count is trusted. R always reports `count timeout 0`; the Python
