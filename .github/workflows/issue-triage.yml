@@ -3,6 +3,9 @@
 # default branch, `.out-of-scope/` included, and recommends a category and a
 # state. The bot sets `needs-info` itself and nothing else; every other state
 # is the maintainer's, and `ready-for-agent` is what starts implementer.yml.
+# Setting the repository variable TRIAGE_READY_FOR_AGENT_DAILY_CAP to a
+# positive integer lets the bot set `ready-for-agent` too, at most that many a
+# day (agents ADR-0039); unset, it stays a recommendation.
 #
 # A thin caller: the jobs, their filter, the per-issue concurrency and each
 # job's permissions live in fabiandistler/agents. This file holds the
@@ -39,7 +42,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@7465797d81471824d291257e6e89aec179c78870 # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@f22e456b1d9c04df124397ec38788f4e08d304db # agents main, 2026-12-14
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.
