@@ -53,6 +53,7 @@ MUTATION_PLANNED=0
 # is not run and prints `[mutation] deferred (budget): <lang>, <n> files`.
 mutation_survivors() {
   local since budget share remaining path lang languages=() files=()
+  mutation_full_history || return 0
   since="$(mutation_since)"
   mutation_scope "$since"
   if [ "${#MUTATION_PRIORITY[@]}" -eq 0 ]; then
@@ -98,6 +99,16 @@ mutation_language() {
 is_test_file() {
   local base="${1##*/}"
   [[ /$1 == */test/* || /$1 == */tests/* || $base == test_* || $base == test-* || $base == *_test.py || $base == *.bats ]]
+}
+
+# mutation_full_history - the scope counts commits, so it needs the whole history (#393): a
+# shallow clone undercounts them, and its boundary commit lists every file as added. Fetch
+# the rest from origin; if that fails, the job is [blocked] and runs no backend.
+mutation_full_history() {
+  [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] || return 0
+  git fetch --quiet --unshallow origin >&2 && return 0
+  blocked mutation-survivors "shallow clone, git fetch --unshallow origin failed: churn not counted"
+  return 1
 }
 
 # mutation_since - the date of the newest run record of the job, else 30 days ago.

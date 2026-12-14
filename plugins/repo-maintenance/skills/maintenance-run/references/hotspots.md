@@ -16,7 +16,8 @@ git log --since=<window start> --no-merges --format= --name-only -- '*.R' '*.py'
   | sort | uniq -c | sort -rn
 ```
 
-Count only sources that still exist at `HEAD`; tests, generated files, lock files and
+Count on the full history: apply *Full history* at the top of [Job details](jobs.md)
+before this command. Count only sources that still exist at `HEAD`; tests, generated files, lock files and
 vendored code are not candidates. A Bash script without an extension counts when its
 shebang names `bash` or `sh`: add it with `git log -- <path>`.
 

@@ -6,6 +6,11 @@ the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in
 bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
 rules and abort criteria. For every job: a finding without evidence is not reported.
 
+**Full history:** a job that counts or reads commits (`git log`) needs the whole history: a
+shallow clone undercounts without an error. If `git rev-parse --is-shallow-repository`
+prints `true`, run `git fetch --unshallow origin` first; if that fails, report the job
+`[blocked]` with the reason, never a count from the shallow history.
+
 ---
 
 ## deps-audit
@@ -293,6 +298,8 @@ gives one, a reproduction.
   SKILL.md step 6 files each. The run writes no tests.
 - `[skipped]`, `[blocked]` or `[not checked]` for a language - no coverage, not zero
   survivors.
+- `[blocked] mutation-survivors: shallow clone, ...` - the scanner applies *Full history*
+  (top of this file) itself; no backend ran.
 - `[not checked] r: run budget exhausted: a mutant timed out, ...` - the R backend treats a
   timeout as a failed run: muttest's timeout is one budget for the whole call, so after one
   mutant times out no kill count is trusted. R always reports `count timeout 0`; the Python

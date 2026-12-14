@@ -43,6 +43,23 @@ class HotspotsEntry(unittest.TestCase):
         self.assertEqual(first_run_days(self.entry), ["90"])
         self.assertIn("git log --since=<window start>", self.entry)
 
+    def test_counts_churn_on_the_full_history(self):
+        # A shallow clone undercounts churn without an error (#393).
+        self.assertIn(
+            "apply *Full history* at the top of [Job details](jobs.md)", self.flat
+        )
+        self.assertLess(
+            self.flat.index("*Full history*"), self.flat.index("Count only sources")
+        )
+        jobs = " ".join(JOBS.read_text(encoding="utf-8").split())
+        rule = jobs[jobs.index("**Full history:**") : jobs.index("## deps-audit")]
+        for text in (
+            "git rev-parse --is-shallow-repository",
+            "git fetch --unshallow origin",
+            "`[blocked]`",
+        ):
+            self.assertIn(text, rule)
+
     def test_names_a_complexity_measure_per_language(self):
         for language, tool in (
             ("Python", "--select C901"),

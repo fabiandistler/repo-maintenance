@@ -379,3 +379,34 @@ deferred R/next.R"
   assert_success
   assert_equal "$(cat "$STUB_LOG")" "r 300 R/queued.R"
 }
+
+# shallow_clone DIR - a depth-1 clone of the test repo, origin pointing at it.
+shallow_clone() {
+  git clone -q --depth 1 "file://${BATS_TEST_TMPDIR}/repo" "$1"
+  cd "$1" || return 1
+  [ "$(git rev-parse --is-shallow-repository)" = true ]
+}
+
+@test "a shallow clone is unshallowed from origin before the churn is counted (#393)" {
+  commit "10 days ago" R/z.R
+  commit "8 days ago" R/z.R
+  commit "5 days ago" R/a.R R/z.R
+  shallow_clone "${BATS_TEST_TMPDIR}/shallow"
+  ran_ok r
+  run --separate-stderr scan
+  assert_success
+  assert_equal "$(git rev-parse --is-shallow-repository)" false
+  # The depth-1 history alone would count each file once: R/a.R R/z.R.
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/z.R R/a.R"
+}
+
+@test "a shallow clone that cannot be unshallowed is blocked (exit 6) and runs no backend (#393)" {
+  commit "5 days ago" R/a.R
+  shallow_clone "${BATS_TEST_TMPDIR}/shallow"
+  git remote set-url origin "file://${BATS_TEST_TMPDIR}/gone"
+  ran_ok r
+  run --separate-stderr scan
+  assert_failure 6
+  assert_line "[blocked] mutation-survivors: shallow clone, git fetch --unshallow origin failed: churn not counted"
+  [ ! -e "$STUB_LOG" ]
+}
