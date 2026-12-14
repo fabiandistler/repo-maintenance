@@ -20,6 +20,9 @@ A job's open question has one home, the template's `## Jobs` section (#341): no 
 Markdown file in the plugin may state one, by an `**Open question:**` line, an open-question
 table column or the wording of a template question.
 
+The CI gate and report details have one home too, docs/ci-gates.md, which the README's
+dividing-line section links (#396).
+
 Run: python3 -m unittest tests/test_docs_coverage.py
 """
 
@@ -43,6 +46,7 @@ README = PLUGIN / "README.md"
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
 AD_HOC_SKILL = PLUGIN / "skills/ad-hoc-job/SKILL.md"
 SCANNER = PLUGIN / "assets/maintenance-scan.sh"
+GATE_DETAILS = PLUGIN / "docs/ci-gates.md"
 # Plugin files the layout block does not list: the README itself and the plugin manifest,
 # which the root README's layout covers.
 NOT_IN_LAYOUT = ("README.md", ".claude-plugin/")
@@ -362,6 +366,38 @@ class PluginLayout(unittest.TestCase):
         if listed is None:
             self.fail("no job list in the scanner's layout row")
         self.assertEqual(listed[1].split(", "), usage[1].split("|"))
+
+
+class GateDetails(unittest.TestCase):
+    """The gate and report details live in docs/ci-gates.md, linked from the README's
+    dividing-line section, so the README stays below the file-token limit (#396)."""
+
+    # One sentence per moved paragraph: instruction-unicode, ruff, new-deps, deps-audit,
+    # Python EOL.
+    MOVED = (
+        "adds it to its own gate's call with `--include FILE`",
+        "The `S` rules stay with bandit",
+        '("slopsquatting")',
+        "The catalog job triages that weekly report.",
+        "If endoflife.date is unreachable",
+    )
+
+    def setUp(self):
+        self.readme = " ".join(README.read_text(encoding="utf-8").split())
+        self.details = " ".join(GATE_DETAILS.read_text(encoding="utf-8").split())
+
+    def test_readme_dividing_line_links_the_details(self):
+        text = section(
+            README.read_text(encoding="utf-8"),
+            "The dividing line: CI gate, scanner, or agent",
+        )
+        self.assertIn("](docs/ci-gates.md)", text)
+
+    def test_details_have_one_home(self):
+        for sentence in self.MOVED:
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, self.details)
+                self.assertNotIn(sentence, self.readme)
 
 
 if __name__ == "__main__":
