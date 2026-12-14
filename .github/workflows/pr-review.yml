@@ -48,7 +48,7 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
-    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@f22e456b1d9c04df124397ec38788f4e08d304db # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@5d5422666133e77c14c15ec7b59324411da4534a # agents main, 2026-12-14
     with:
       # Empty on a pull request event, where the called workflow reads the
       # number from the event.
