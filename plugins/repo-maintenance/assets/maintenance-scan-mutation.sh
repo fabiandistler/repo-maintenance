@@ -5,7 +5,8 @@
 # bats-exempt: sourced library; its tests are test/maintenance-scan-mutation.bats.
 #
 # The scanner takes no flags (#187): it computes the scope from git and hands each language
-# its files. A backend is an executable maintenance-mutation-<lang> (r, python, bash) next to
+# its files. Its one environment input is MAINTENANCE_NO_FETCH=1 (#393): in a shallow clone
+# it then does not run `git fetch --unshallow origin` and blocks the job at once. A backend is an executable maintenance-mutation-<lang> (r, python, bash) next to
 # the scanner, called from the repo root as `maintenance-mutation-<lang> BUDGET FILE...`:
 # BUDGET is the number of mutants it may plan (its share of the cap), FILE... are source
 # files, highest churn first. It runs the unmutated suite itself, mutates temporary copies

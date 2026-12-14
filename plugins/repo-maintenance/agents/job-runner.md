@@ -38,7 +38,8 @@ checked out.
    - `scripts/maintenance-<name>` is `<plugin root>/assets/maintenance-<name>`: the plugin's
      scanner answers, never a copy vendored into the repo.
    - Where the entry scopes the job to changes since its last run, the last run is the
-     date of the job's newest file in `maintenance/runs/`, else the first-run window the
+     date of the job's newest file in `maintenance/runs/` whose output does not name
+     `shallow clone` (such a run counted no churn), else the first-run window the
      entry names, else 30 days ago. Uncommitted changes count as
      changed. In diff mode the diff replaces that scope.
 2. If the entry names a scanner, run it first from the plugin, with the repo as the working

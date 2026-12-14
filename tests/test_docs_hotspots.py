@@ -57,8 +57,18 @@ class HotspotsEntry(unittest.TestCase):
             "git rev-parse --is-shallow-repository",
             "git fetch --unshallow origin",
             "`[blocked]`",
+            "`report (blocked: shallow clone)`",
+            "does not move the window",
         ):
             self.assertIn(text, rule)
+
+    def test_a_shallow_clone_block_does_not_move_the_window(self):
+        # A blocked run counted no churn: its record must not start the next window (#393).
+        self.assertIn("names `shallow clone` counted no churn", self.flat)
+        jobs = " ".join(JOBS.read_text(encoding="utf-8").split())
+        scope = jobs[jobs.index("## semantic-duplication") :]
+        scope = scope[: scope.index("```")]
+        self.assertIn("names `shallow clone`", scope)
 
     def test_names_a_complexity_measure_per_language(self):
         for language, tool in (

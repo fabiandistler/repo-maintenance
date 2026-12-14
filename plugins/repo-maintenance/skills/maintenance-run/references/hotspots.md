@@ -9,6 +9,9 @@ neither says which kind a file is: only reading it does.
 
 **Churn window:** the commits since the job's last run (its `last` date in the
 `maintenance-runs.py due` output); on the first run, without a run record, the last 90 days.
+A run record whose output names `shallow clone` counted no churn and does not move the
+window: then the window starts at the newest record that does not name it (*Full history*
+in [Job details](jobs.md)).
 Churn of a file is the number of commits in the window that touch it:
 
 ```bash
