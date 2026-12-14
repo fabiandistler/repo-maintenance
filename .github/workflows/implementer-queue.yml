@@ -3,7 +3,9 @@
 # model-free run dispatches implementer.yml for the next open issue that waits
 # with `ready-for-agent`. The implementer's claim keeps that label on an issue
 # stopped as blocked or at-capacity and comments that it waits in the queue;
-# this file is what starts it again. GITHUB_TOKEN only, no secret.
+# this file is what starts it again. It is also what starts an issue the
+# triage bot labelled under TRIAGE_READY_FOR_AGENT_DAILY_CAP, whose label
+# starts no workflow. GITHUB_TOKEN only, no secret.
 #
 # Triggers: an implementer run completed (unless its job was skipped); an
 # issue closed, which may be a blocker; an hourly schedule, a slow fallback
@@ -63,7 +65,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@7465797d81471824d291257e6e89aec179c78870 # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@f22e456b1d9c04df124397ec38788f4e08d304db # agents main, 2026-12-14
     with:
       workflow_file: implementer.yml
       # Where report-failure files a failed starter of a queue run that the

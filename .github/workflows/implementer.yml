@@ -1,10 +1,12 @@
 # implementer - the software factory's implementer (#153, agents ADR-0014 and
-# ADR-0018): a person adds `ready-for-agent` to an open issue, and one run
-# turns it into one ready-for-review PR on agent/issue-<n>. It pushes and
-# comments as the Claude GitHub App, never pushes to main, never merges and
-# never edits .github/workflows/. A change under plugins/repo-maintenance/ is
-# a product change for every target repo: read it before merging. An issue
-# the claim stops as blocked or at-capacity keeps the label and waits;
+# ADR-0018): a person adds `ready-for-agent` to an open issue (or the triage
+# bot does under TRIAGE_READY_FOR_AGENT_DAILY_CAP, and the queue starts it),
+# and one run turns it into one ready-for-review PR on agent/issue-<n>. It
+# pushes and comments as the Claude GitHub App, never pushes to main, never
+# merges and never edits .github/workflows/. A change under
+# plugins/repo-maintenance/ is a product change for every target repo: read it
+# before merging. An issue the claim stops as blocked or at-capacity keeps the
+# label and waits;
 # implementer-queue.yml starts it later through the manual trigger (#205).
 #
 # A thin caller: the trigger filter, the claim, the per-issue concurrency,
@@ -43,7 +45,7 @@ jobs:
       contents: read
       actions: write
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@7465797d81471824d291257e6e89aec179c78870 # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@f22e456b1d9c04df124397ec38788f4e08d304db # agents main, 2026-12-14
     with:
       issue: ${{ inputs.issue }}
       # maintenance-gate's baseline and hooks jobs: the eight checks of
