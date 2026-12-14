@@ -166,6 +166,53 @@ class FragmentHooks(HookRepo):
         # the compat base under another repo entry.
         self.assertEqual(self.hook_findings(), [])
 
+    def test_a_config_with_both_shellcheck_stanzas_prints_nothing(self):
+        # #370: shell.yaml defines two stanzas under the shellcheck id.
+        self.config.write_text(
+            assembled_config(*PYTHON_REPO_FRAGMENTS, "shell"), encoding="utf-8"
+        )
+        self.assertEqual(self.hook_findings(), [])
+
+    def test_a_config_lacking_the_second_shellcheck_stanza_reports_it_missing(self):
+        # #370: a repo set up before the SC2086 stanza joined shell.yaml.
+        text = assembled_config(*PYTHON_REPO_FRAGMENTS, "shell")
+        older = text.replace(
+            "      - id: shellcheck\n"
+            "        name: shellcheck (quoting, SC2086)\n"
+            "        args: [-S, info, -i, SC2086]\n",
+            "",
+        )
+        self.assertNotEqual(older, text)
+        self.config.write_text(older, encoding="utf-8")
+        self.assertEqual(
+            self.hook_findings(),
+            [
+                (
+                    "missing-hook shellcheck (shellcheck (quoting, SC2086)) from "
+                    "skills/prek-hooks/references/fragments/shell.yaml: "
+                    f"{CONFIG} lacks this stanza under the fragment's repo entry"
+                )
+            ],
+        )
+
+    def test_a_changed_shellcheck_stanza_still_reads_changed(self):
+        # #370: the first stanza edited, the second untouched.
+        text = assembled_config(*PYTHON_REPO_FRAGMENTS, "shell")
+        self.assertIn("args: [-S, warning]", text)
+        self.config.write_text(
+            text.replace("args: [-S, warning]", "args: [-S, error]"), encoding="utf-8"
+        )
+        self.assertEqual(
+            self.hook_findings(),
+            [
+                (
+                    "changed-hook shellcheck from "
+                    "skills/prek-hooks/references/fragments/shell.yaml: "
+                    f"{CONFIG} defines it differently (rev aside)"
+                )
+            ],
+        )
+
     def test_no_verb_writes_the_config(self):
         text = self.config.read_text(encoding="utf-8")
         self.config.write_text(

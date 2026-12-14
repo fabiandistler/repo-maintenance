@@ -196,7 +196,8 @@ One line per asset, by state:
 - `current` and `symlink` need nothing.
 
 Then the hook config against each prek-hooks fragment it runs a hook of (same `repo:`):
-`missing-hook` (a fragment hook the config lacks) and `changed-hook` (a stanza differing in
+`missing-hook` (a fragment hook the config lacks; `missing-hook <id> (<name>)` for one of
+several stanzas under one id) and `changed-hook` (a stanza differing in
 a key other than `rev:`; line-based, so reformatting counts).
 
 Then the catalog against the template: `missing-job` (a template job this `MAINTENANCE.md`
