@@ -142,46 +142,8 @@ have run.
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift, error edges |
 
-`security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
-`dead-exports`, the part no linter can judge across the package boundary.
-
-The `instruction-unicode` job reads every tracked instruction file (`AGENTS.md`, `CLAUDE.md`,
-`SKILL.md`, `.claude/`, ...) and fails on invisible characters: zero-width, bidirectional and tag
-characters that can carry text a reviewer does not see in a diff. Emoji joiners and variation
-selectors pass only inside an emoji. Both gates call `assets/maintenance-instruction-unicode.py`,
-so which files and characters count is decided there alone; its `--help` lists them. Readable
-but malicious text still needs review. A repo whose agents load an instruction file outside
-those paths, such as a routine prompt under `docs/`, adds it to its own gate's call with
-`--include FILE`; an included file that is not tracked fails the job, so moving it needs the
-same edit. The shipped gates pass no `--include`, so a target repo's check is unchanged.
-
-The ruff step has no `--select`: that would replace ruff's default rule set (blind
-`except Exception` as `BLE001`, blocking calls in `async def` as `ASYNC2xx`) and the repo's own
-config. The `S` rules stay with bandit, because a CLI `--extend-select S` would override a
-repo's own ignores such as `S101` in tests.
-
-Newly added dependencies get their own report workflow, `maintenance-new-deps`. Agents invent
-package names, and a name someone registered after the fact ("slopsquatting") passes every
-advisory scan because it has no advisory yet. The workflow looks each new direct dependency up
-on PyPI or CRAN and warns when it is missing, younger than 90 days, or has fewer than three
-releases. It never fails the PR: whether a young package is legitimate is judgment.
-
-`deps-audit` is split the same way. For uv projects the scan runs in CI
-(`maintenance-deps-audit`): it blocks a PR that touches `uv.lock` or `pyproject.toml`, and a
-weekly scheduled run only reports. Advisories keep arriving for an unchanged lockfile, so a
-blocking scan on every PR would turn red for reasons the author did not cause. The catalog
-job triages that weekly report.
-
-`maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
-`.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
-`pyproject.toml` without `[project].requires-python` admits every version and is flagged too,
-also one with only `[tool.*]` tables or Poetry's unread `[tool.poetry.dependencies].python`.
-Fix: a `[project]` table with `name`, `version` (or `dynamic = ["version"]`) and a supported
-`requires-python` lower bound; Poetry 2 reads `[project]` (see its migration guide). The workflow is
-installed wherever a `pyproject.toml` exists, so after a plugin update a tool-config-only repo
-adds that table or removes the workflow. It blocks a PR that touches either file; the weekly
-run only reports, as the EOL date passes while the repo stays unchanged. If endoflife.date is
-unreachable, the blocking mode fails instead of passing a gate that checked nothing.
+What each gate and report checks, and why it blocks or only reports, is in
+[`docs/ci-gates.md`](docs/ci-gates.md).
 
 ## How a job is chosen
 
@@ -264,6 +226,7 @@ plugins/repo-maintenance/
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates
   assets/maintenance-r-advisories.py         R advisory check (OSV CRAN vs. DESCRIPTION), run by the scanner
   assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
+  docs/ci-gates.md                           details of each CI gate and report: what it checks, why it blocks or only reports
 ```
 
 The Python backend runs the suite in parallel copies containing tracked and non-ignored

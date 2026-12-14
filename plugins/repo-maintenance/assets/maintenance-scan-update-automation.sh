@@ -200,8 +200,9 @@ deps_audit() {
     hdr "R: DESCRIPTION constraints vs. OSV CRAN advisories  [R Consortium advisory database]"
     if has python3 && [ -f "$SCRIPT_DIR/maintenance-r-advisories.py" ] && [ -f "$SCRIPT_DIR/maintenance-new-deps.py" ]; then
       python3 "$SCRIPT_DIR/maintenance-r-advisories.py" 2>&1
-      # Exit 3 (dump unreadable) is printed above as "not checked", not blocked.
-      check_status $? "OSV CRAN advisories" "3=pass" \
+      # Exit 3: the dump arrived but could not be read - not blocked, but no pass either (#381).
+      check_status $? "OSV CRAN advisories" \
+        "3=not_checked:OSV CRAN dump unreadable (error above)" \
         "6=blocked:unreachable - OSV CRAN dump (error above)" \
         "*=not_checked:maintenance-r-advisories.py exited {status} (error above)"
     elif has python3; then
