@@ -401,7 +401,10 @@ shallow_clone() {
 }
 
 @test "a shallow clone that cannot be unshallowed is blocked (exit 6) and runs no backend (#393)" {
-  commit "5 days ago" R/a.R
+  commit "5 days ago" R/a.R R/b.R
+  backlog R/a.R
+  git add MAINTENANCE.md
+  git commit -q -m backlog
   shallow_clone "${BATS_TEST_TMPDIR}/shallow"
   git remote set-url origin "file://${BATS_TEST_TMPDIR}/gone"
   ran_ok r
@@ -409,4 +412,29 @@ shallow_clone() {
   assert_failure 6
   assert_line "[blocked] mutation-survivors: shallow clone, git fetch --unshallow origin failed: churn not counted"
   [ ! -e "$STUB_LOG" ]
+  # The Backlog stays as it is; files that only the window would bring are not deferred.
+  assert_line "[mutation] deferred: R/a.R"
+  refute_line "[mutation] deferred: R/b.R"
+}
+
+@test "MAINTENANCE_NO_FETCH=1 blocks a shallow clone without fetching (#393)" {
+  commit "5 days ago" R/a.R
+  shallow_clone "${BATS_TEST_TMPDIR}/shallow"
+  ran_ok r
+  MAINTENANCE_NO_FETCH=1 run --separate-stderr scan
+  assert_failure 6
+  assert_line "[blocked] mutation-survivors: shallow clone, fetch off (MAINTENANCE_NO_FETCH=1): churn not counted"
+  assert_equal "$(git rev-parse --is-shallow-repository)" true
+  [ ! -e "$STUB_LOG" ]
+}
+
+@test "a run record of a shallow-clone block does not move the window (#393)" {
+  commit "30 days ago" R/before.R
+  commit "10 days ago" R/after.R
+  mkdir -p maintenance/runs
+  : >"maintenance/runs/$(date -d "20 days ago" +%F)-mutation-survivors.md"
+  printf -- '- output: report (blocked: shallow clone)\n' >"maintenance/runs/$(date -d "5 days ago" +%F)-mutation-survivors.md"
+  ran_ok r
+  run --separate-stderr scan
+  assert_equal "$(cat "$STUB_LOG")" "r 300 R/after.R"
 }

@@ -6,10 +6,12 @@ the catalog template, `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (in
 bootstrapped repo, the copy in its `MAINTENANCE.md`). This file holds each job's evidence
 rules and abort criteria. For every job: a finding without evidence is not reported.
 
-**Full history:** a job that counts or reads commits (`git log`) needs the whole history: a
-shallow clone undercounts without an error. If `git rev-parse --is-shallow-repository`
-prints `true`, run `git fetch --unshallow origin` first; if that fails, report the job
-`[blocked]` with the reason, never a count from the shallow history.
+**Full history:** a job that reads the commits of a window (`git log --since`: hotspots,
+mutation-survivors, semantic-duplication) needs the whole history: a shallow clone
+undercounts without an error. If `git rev-parse --is-shallow-repository` prints `true`, run
+`git fetch --unshallow origin` first; if that fails, report the job `[blocked]` with the
+reason, never a count from the shallow history. The read-only ad-hoc job-runner does not
+fetch: in a shallow clone it reports the job `[blocked]`.
 
 ---
 
@@ -299,7 +301,11 @@ gives one, a reproduction.
 - `[skipped]`, `[blocked]` or `[not checked]` for a language - no coverage, not zero
   survivors.
 - `[blocked] mutation-survivors: shallow clone, ...` - the scanner applies *Full history*
-  (top of this file) itself; no backend ran.
+  (top of this file) itself; no backend ran. It prints each Backlog file as `[mutation]
+  deferred`, so *Backlog* stays as it is. Write the run record with the output `report
+  (blocked: shallow clone)`: a record whose output names `shallow clone` does not move the
+  window, so the next run still counts the commits since the last run that counted them.
+  With `MAINTENANCE_NO_FETCH=1` the scanner does not fetch and blocks at once.
 - `[not checked] r: run budget exhausted: a mutant timed out, ...` - the R backend treats a
   timeout as a failed run: muttest's timeout is one budget for the whole call, so after one
   mutant times out no kill count is trusted. R always reports `count timeout 0`; the Python

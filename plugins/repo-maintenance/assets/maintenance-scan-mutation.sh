@@ -53,7 +53,12 @@ MUTATION_PLANNED=0
 # is not run and prints `[mutation] deferred (budget): <lang>, <n> files`.
 mutation_survivors() {
   local since budget share remaining path lang languages=() files=()
-  mutation_full_history || return 0
+  if ! mutation_full_history; then
+    mutation_read_backlog
+    MUTATION_DEFERRED=("${MUTATION_PRIORITY[@]+"${MUTATION_PRIORITY[@]}"}")
+    mutation_report
+    return 0
+  fi
   since="$(mutation_since)"
   mutation_scope "$since"
   if [ "${#MUTATION_PRIORITY[@]}" -eq 0 ]; then
@@ -103,19 +108,29 @@ is_test_file() {
 
 # mutation_full_history - the scope counts commits, so it needs the whole history (#393): a
 # shallow clone undercounts them, and its boundary commit lists every file as added. Fetch
-# the rest from origin; if that fails, the job is [blocked] and runs no backend.
+# the rest from origin, unless MAINTENANCE_NO_FETCH=1 (the read-only ad-hoc job-runner);
+# if that fails or is off, the job is [blocked] and runs no backend. The caller then defers
+# the Backlog files as they are, and the run record's output names `shallow clone`, so
+# mutation_since keeps the window.
 mutation_full_history() {
   [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ] || return 0
+  if [ "${MAINTENANCE_NO_FETCH:-}" = 1 ]; then
+    blocked mutation-survivors "shallow clone, fetch off (MAINTENANCE_NO_FETCH=1): churn not counted"
+    return 1
+  fi
   git fetch --quiet --unshallow origin >&2 && return 0
   blocked mutation-survivors "shallow clone, git fetch --unshallow origin failed: churn not counted"
   return 1
 }
 
-# mutation_since - the date of the newest run record of the job, else 30 days ago.
+# mutation_since - the date of the newest run record of the job, else 30 days ago. A record
+# whose output names `shallow clone` counted no churn (#393), so it does not move the window.
 mutation_since() {
   local record date=""
   for record in maintenance/runs/????-??-??-mutation-survivors.md; do
-    [ -f "$record" ] && date="${record#maintenance/runs/}" && date="${date%%-mutation-survivors.md}"
+    [ -f "$record" ] || continue
+    grep -q '^- output: .*shallow clone' "$record" && continue
+    date="${record#maintenance/runs/}" && date="${date%%-mutation-survivors.md}"
   done
   printf '%s\n' "${date:-$MUTATION_FIRST_RUN_DAYS days ago}"
 }

@@ -43,7 +43,7 @@ checked out.
      changed. In diff mode the diff replaces that scope.
 2. If the entry names a scanner, run it first from the plugin, with the repo as the working
    directory, and search only where its output points:
-   `"<plugin root>/assets/maintenance-scan.sh" <job>`, or for `asset-drift`
+   `MAINTENANCE_NO_FETCH=1 "<plugin root>/assets/maintenance-scan.sh" <job>`, or for `asset-drift`
    `python3 "<plugin root>/assets/maintenance-assets.py" check --ci <github|azure|none>`
    (`github` with `.github/workflows/`, `azure` with `azure-pipelines.yml`, else `none`).
    Exit 6 means a check was blocked: keep the findings of the checks that ran, and list
@@ -90,7 +90,9 @@ itself: the diff you would apply, as a fenced `diff` block.
 Write only inside the system temp dir (`${TMPDIR:-/tmp}`). A command that would write into
 the repo (a test run, an example, a benchmark, a build, a check) runs in a copy of the
 working tree under the temp dir: `cp -a` the top level there and run it in the copy.
-Leave `git status`, the branch, the index and `maintenance/` as you found them.
+Leave `git status`, the branch, the index and `maintenance/` as you found them. That
+includes `.git`: never fetch. In a shallow clone a job under *Full history* in the job
+reference is `[blocked]` (`shallow clone, fetch off`), not unshallowed.
 
 Residual risk: your tools include no editor, but Bash can still write anywhere. This
 prompt is the only barrier against a write through Bash, so check each command's write
