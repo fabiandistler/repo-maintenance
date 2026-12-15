@@ -25,8 +25,9 @@
 # or missing ([skipped]), for a backend that runs it per file: for every FILE with tests (a
 # red FILE among green ones is `deferred-red`); 11 = a sanity check of its own failed, such
 # as the canary ([not checked]). For 6, 10 and 11 the first stdout line is the reason. 127, the
-# shell's "command not found" (such as no python3 for the shebang, #311), is [blocked] too. Any
-# other status is [not checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
+# shell's "command not found" (such as no python3 for the shebang, #311), is [blocked] too. 2 =
+# bad arguments, with the usage line on stderr; like any other status, it is [not
+# checked]. This file checks the counts, K > 0 and the budget, and sorts the findings.
 #
 # The R backend treats a timeout as a failed run (#344): muttest's timeout is one budget for
 # the whole call, so once a mutant times out no kill count is trusted. It exits 11 ([not
