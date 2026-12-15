@@ -37,6 +37,7 @@ Source: forge pass 2026-10-13 on Simon Willison's newsletter of 2026-10-12
 Part of: plugin `repo-maintenance`; run by the workflow `maintenance-python-eol`.
 
 Usage:   scripts/maintenance-python-eol.py [--mode block|report] [--eol-data <file.json>]
+         [--root <dir>]
 """
 
 from __future__ import annotations

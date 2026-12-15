@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # maintenance-mutation-r - the R backend of the mutation-survivors job (#237), called by
 # maintenance-scan-mutation.sh as `maintenance-mutation-r BUDGET FILE...` from the repo root.
-# The contract (records, exit codes 0/6/10/11) is the comment at the top of that file.
+# The contract (records, exit codes 0/2/6/10/11) is the comment at the top of that file.
 #
 # This wrapper checks for R and for muttest at the pinned version, then runs
 # maintenance-mutation-r.R next to it. Records go to stdout; everything the driver prints

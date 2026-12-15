@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # maintenance-mutation-bash BUDGET FILE... - the Bash backend of the mutation-survivors job
-# (#236, #239). The contract (records, exit codes 0/6/10/11) is the comment at the top of
+# (#236, #239). The contract (records, exit codes 0/2/6/10/11) is the comment at the top of
 # maintenance-scan-mutation.sh, which calls this from the repo root; the tests are
 # test/maintenance-mutation-bash.bats.
 #
