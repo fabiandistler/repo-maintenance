@@ -236,6 +236,32 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("BadZipFile", err.getvalue())
 
+    def test_record_that_is_not_an_object_checks_nothing(self):
+        # A record must be a JSON object; anything else is "not a zip of OSV records" (#414).
+        cases = {
+            "record is a list": [1, 2],
+            "package is a list": {"id": "X", "affected": [{"package": []}]},
+            "affected is a string": {"id": "X", "affected": "oops"},
+        }
+        for name, rec in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                desc = Path(tmp) / "DESCRIPTION"
+                desc.write_text("Package: p\nImports: dplyr\n", encoding="utf-8")
+                dump = Path(tmp) / "all.zip"
+                with zipfile.ZipFile(dump, "w") as zf:
+                    zf.writestr("X.json", json.dumps(rec))
+                out, err = StringIO(), StringIO()
+                with redirect_stdout(out), redirect_stderr(err):
+                    code = adv_mod.main(
+                        ["--description", str(desc), "--osv-dump", str(dump)]
+                    )
+                self.assertEqual(code, 3)
+                self.assertIn(
+                    "not checked: OSV CRAN advisories not loaded", err.getvalue()
+                )
+                self.assertIn("Nothing was checked", err.getvalue())
+                self.assertEqual(out.getvalue(), "")
+
     def run_download(self, urlopen: mock.Mock) -> tuple[int, str, str]:
         """main() without --osv-dump, the download replaced by `urlopen`."""
         with tempfile.TemporaryDirectory() as tmp:
