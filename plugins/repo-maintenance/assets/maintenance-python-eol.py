@@ -93,8 +93,27 @@ def download_eol_table() -> str:
 def load_eol_table(path: str | None) -> dict[str, str]:
     """Map minor version ("3.10") to its EOL date for every release marked EOL."""
     raw = Path(path).read_text(encoding="utf-8") if path else download_eol_table()
-    releases = json.loads(raw)["result"]["releases"]
-    eol = {r["name"]: r.get("eolFrom") or "?" for r in releases if r.get("isEol")}
+    data = json.loads(raw)
+    # A table of another shape (the older v0 list, a list or string where an
+    # object belongs) must raise TypeError or ValueError, so main() exits 3, not 1.
+    if not isinstance(data, dict):
+        raise TypeError(f"top level is a JSON {type(data).__name__}, not an object")
+    result = data["result"]
+    if not isinstance(result, dict):
+        raise TypeError(f'"result" is a JSON {type(result).__name__}, not an object')
+    releases = result["releases"]
+    if not isinstance(releases, list):
+        raise TypeError(f'"releases" is a JSON {type(releases).__name__}, not a list')
+    eol = {}
+    for r in releases:
+        if not isinstance(r, dict):
+            raise TypeError(f"a release is a JSON {type(r).__name__}, not an object")
+        if not r.get("isEol"):
+            continue
+        name = r.get("name")
+        if not isinstance(name, str) or not re.fullmatch(r"\d+\.\d+", name):
+            raise ValueError(f"EOL release name {name!r} is not a minor version")
+        eol[name] = str(r.get("eolFrom") or "?")
     if not eol:
         # The real table always has EOL releases; none means the format changed.
         raise ValueError("no release marked EOL")
@@ -256,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
             " Nothing was checked."
         )
         return 6 if args.mode == "block" else 0
-    except (OSError, KeyError, ValueError) as exc:
+    except (OSError, KeyError, TypeError, ValueError) as exc:
         print(
             f"::{level}::maintenance-python-eol: EOL table not read"
             f" ({type(exc).__name__}: {exc}). Nothing was checked."

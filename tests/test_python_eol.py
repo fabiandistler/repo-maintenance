@@ -234,6 +234,38 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("Nothing was checked", out)
 
+    def assert_wrong_shape_is_unreadable(self, table: object) -> None:
+        """A table of the wrong JSON shape exits 3 in block mode, 0 with a warning in report."""
+        self.write_pyproject(">=3.10")
+        wrong = self.root / "wrong.json"
+        wrong.write_text(json.dumps(table), encoding="utf-8")
+        code, out = self.run_script("block", str(wrong))
+        self.assertEqual(code, 3)
+        self.assertIn("::error::maintenance-python-eol: EOL table not read", out)
+        self.assertIn("Nothing was checked", out)
+        code, out = self.run_script("report", str(wrong))
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::maintenance-python-eol: EOL table not read", out)
+
+    def test_v0_list_table_is_unreadable(self):
+        self.assert_wrong_shape_is_unreadable([{"cycle": "3.10"}])
+
+    def test_result_list_table_is_unreadable(self):
+        self.assert_wrong_shape_is_unreadable({"result": []})
+
+    def test_releases_of_strings_table_is_unreadable(self):
+        self.assert_wrong_shape_is_unreadable({"result": {"releases": ["3.10"]}})
+
+    def test_releases_object_table_is_unreadable(self):
+        self.assert_wrong_shape_is_unreadable({"result": {"releases": {"3.10": {}}}})
+
+    def test_eol_release_without_minor_version_name_is_unreadable(self):
+        for name in (None, 310, "3"):
+            with self.subTest(name=name):
+                self.assert_wrong_shape_is_unreadable(
+                    {"result": {"releases": [{"name": name, "isEol": True}]}}
+                )
+
     def test_unreadable_table_fails_block_mode_only(self):
         # A local --eol-data is not a data source the environment failed to reach.
         self.write_pyproject(">=3.10")
