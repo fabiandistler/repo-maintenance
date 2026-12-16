@@ -39,11 +39,15 @@ jobs:
     # exchange. The model job asks for actions: read (the claim's count of
     # working runs). actions: write is the cap for the model-free follow-up
     # job (agents #863), which runs only after a run the queue dispatched and
-    # dispatches the two workflows named below. GitHub refuses to start the
-    # run if the cap is lower.
+    # dispatches the two workflows named below. issues and pull-requests: read
+    # are for the model job's pre-check from agents#1523 on, granted ahead of
+    # the pin that needs them. GitHub refuses to start the run if the cap is
+    # lower.
     permissions:
       contents: read
       actions: write
+      issues: read
+      pull-requests: read
       id-token: write
     uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:

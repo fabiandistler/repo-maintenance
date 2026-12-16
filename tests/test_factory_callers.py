@@ -93,7 +93,15 @@ CALLERS = {
         "factory-implementer.yml",
         "implement",
         {"issues": ["labeled"], "workflow_dispatch": None},
-        {"contents": "read", "actions": "write", "id-token": "write"},
+        # issues and pull-requests: read for the model job's pre-check (agents
+        # #1523), granted ahead of the pin that needs them.
+        {
+            "contents": "read",
+            "actions": "write",
+            "issues": "read",
+            "pull-requests": "read",
+            "id-token": "write",
+        },
     ),
     "implementer-queue.yml": Caller(
         "factory-implementer-queue.yml",
