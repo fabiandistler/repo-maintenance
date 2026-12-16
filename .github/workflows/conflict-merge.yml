@@ -1,0 +1,42 @@
+# The agents Conflict merge task (ADR-0040) plans on pushes to main.
+# A manual run can resolve conflicts using the implementer's checks.
+name: conflict-merge
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        type: string
+      dry_run:
+        description: Plan and write nothing
+        type: boolean
+        default: true
+permissions: {}
+jobs:
+  conflict-merge:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    uses: fabiandistler/agents/.github/workflows/factory-conflict-merge.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
+    with:
+      pr: ${{ inputs.pr }}
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      check_command: |
+        status=0
+        scripts/maintenance-baseline.sh || status=1
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure || status=1
+        exit "$status"
+      # The uv both jobs install and the prek the hooks job runs. prek is pinned
+      # once, as PREK= in scripts/maintenance-baseline.sh, read at run time.
+      setup_command: |
+        pipx install uv==0.13.0
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
+      submodules: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

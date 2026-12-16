@@ -2,10 +2,9 @@
 
 The PR review leaves maintenance PRs to maintenance-pr-review.yml, the implementer's check
 and setup run what maintenance-gate runs, the implementer names the queue that starts its
-waiting issues (#205), Rework runs the implementer's checks, the review retry follows and
-dispatches the PR review and Fix watches exactly this repository's factory callers. What
-every caller must satisfy, its events, scopes, pin and secret, is guarded in
-tests/test_factory_callers.py.
+waiting issues (#205), and Rework and Conflict merge run the implementer's checks. Review retry
+follows and dispatches the PR review. Fix watches this repository's factory callers.
+The events, scopes, pin and secret of each caller are guarded in tests/test_factory_callers.py.
 
 Run: python3 -m unittest tests/test_factory_caller_inputs.py
 """
@@ -365,6 +364,24 @@ class PrIssueLinks(unittest.TestCase):
         self.assertIn(f"!startsWith(github.head_ref, '{prefix}')", job)
 
 
+class ConflictMerge(unittest.TestCase):
+    def test_conflict_merge_runs_the_implementers_checks(self):
+        conflict_merge = job_block(
+            github_job(read("conflict-merge.yml"), "conflict-merge"), "with"
+        )
+        implementer = job_block(
+            github_job(read("implementer.yml"), "implement"), "with"
+        )
+        for key in ("check_command", "setup_command", "submodules"):
+            with self.subTest(input=key):
+                self.assertEqual(conflict_merge[key], implementer[key])
+
+    def test_pushes_only_trigger_on_main(self):
+        self.assertRegex(
+            read("conflict-merge.yml"), r"(?m)^  push:\n    branches: \[main\]$"
+        )
+
+
 class FixTask(unittest.TestCase):
     # The caller paths agents scripts/factory_failure_policy.py WATCHED_WORKFLOWS names
     # and this repository has; triage-label.yml is not watched.
@@ -376,6 +393,7 @@ class FixTask(unittest.TestCase):
         "retro.yml",
         "implementer-queue.yml",
         "review-retry.yml",
+        "conflict-merge.yml",
     )
 
     def setUp(self):

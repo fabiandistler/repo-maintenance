@@ -5,8 +5,8 @@
 # comments start no workflow, so nothing here starts a fix.
 #
 # The watch list names this repository's own factory callers by their `name:`:
-# implementer, pr-review, issue-triage, rework, retro, implementer-queue and
-# review-retry, the ones agents scripts/factory_failure_policy.py
+# implementer, pr-review, issue-triage, rework, retro, implementer-queue,
+# review-retry and conflict-merge, the ones agents scripts/factory_failure_policy.py
 # WATCHED_WORKFLOWS files by path. A run that a GITHUB_TOKEN dispatch started
 # starts no workflow_run; the implementer's follow-up job and the queue's
 # report-failure job dispatch this file for it instead (agents #863, #909).
@@ -15,7 +15,7 @@
 # callers.
 #
 # A thin caller: the filter, the per-workflow queue and the filing live in
-# fabiandistler/agents. The pin is shared by the eleven factory callers (header
+# fabiandistler/agents. The pin is shared by the twelve factory callers (header
 # of triage-label.yml); tests/test_factory_callers.py guards it and
 # tests/test_factory_caller_inputs.py the watch list. workflow_run fires only
 # from this file on the default branch.
@@ -23,7 +23,7 @@ name: fix-task
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] model-free, GITHUB_TOKEN only
-    workflows: [implementer, pr-review, issue-triage, rework, retro, implementer-queue, review-retry]
+    workflows: [implementer, pr-review, issue-triage, rework, retro, implementer-queue, review-retry, conflict-merge]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -49,7 +49,7 @@ jobs:
       issues: write
       actions: read
       checks: read
-    uses: fabiandistler/agents/.github/workflows/factory-fix-task.yml@5d5422666133e77c14c15ec7b59324411da4534a # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-fix-task.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:
       # Empty on a workflow_run event, where the called job reads the run.
       run_id: ${{ inputs.run_id }}
