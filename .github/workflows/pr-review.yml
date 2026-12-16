@@ -42,13 +42,13 @@ permissions: {}
 jobs:
   pr-review:
     # The union of the called jobs' scopes. statuses: write is for
-    # pr-review/verdict, which only the publish job sets; id-token: write for the
-    # review's workload identity federation (agents ADR-0041).
+    # pr-review/verdict, which only the publish job sets.
     permissions:
       contents: write
       pull-requests: write
       issues: write
       statuses: write
+      # agents ADR-0041: workload identity federation.
       id-token: write
     uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:

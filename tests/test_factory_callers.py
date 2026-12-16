@@ -57,13 +57,12 @@ CALLERS = {
         "triage",
         {"issues": ["opened", "labeled"], "workflow_dispatch": None},
         # actions: write for publish, which dispatches implementer-queue.yml after
-        # it sets ready-for-agent (agents ADR-0039); id-token: write for the model
-        # job's workload identity federation (agents ADR-0041).
+        # it sets ready-for-agent (agents ADR-0039).
         {
             "actions": "write",
             "contents": "read",
-            "id-token": "write",
             "issues": "write",
+            "id-token": "write",
         },
         takes_api_key=True,
     ),
@@ -85,7 +84,6 @@ CALLERS = {
             "pull-requests": "write",
             "issues": "write",
             "statuses": "write",
-            # The review's workload identity federation (agents ADR-0041).
             "id-token": "write",
         },
         dangerous_trigger="pull_request_target",
@@ -142,6 +140,17 @@ CALLERS = {
         },
         dangerous_trigger="workflow_run",
     ),
+    "conflict-merge.yml": Caller(
+        "factory-conflict-merge.yml",
+        "conflict-merge",
+        {"push": None, "workflow_dispatch": None},
+        {
+            "contents": "read",
+            "pull-requests": "write",
+            "issues": "write",
+            "id-token": "write",
+        },
+    ),
     "fix-task.yml": Caller(
         "factory-fix-task.yml",
         "file",
@@ -193,22 +202,6 @@ CALLERS = {
         {"actions": "write", "pull-requests": "write"},
         takes_secret=False,
         dangerous_trigger="workflow_run",
-    ),
-    "conflict-merge.yml": Caller(
-        "factory-conflict-merge.yml",
-        "conflict-merge",
-        # No schedule: agents keeps the clock for its own caller (agents
-        # docs/agents/factory-onboarding.md, "Caller templates").
-        {"push": None, "workflow_dispatch": None},
-        # pull-requests: write for the gate's try markers, contents: read for the
-        # fix job, id-token: write for the push job's App token, issues: write for
-        # the hand-off (agents ADR-0040).
-        {
-            "contents": "read",
-            "pull-requests": "write",
-            "issues": "write",
-            "id-token": "write",
-        },
     ),
 }
 

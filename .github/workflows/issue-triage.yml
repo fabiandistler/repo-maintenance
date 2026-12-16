@@ -43,9 +43,9 @@ jobs:
       # agents ADR-0039: publish dispatches implementer-queue.yml.
       actions: write
       contents: read
-      # agents ADR-0041: the model job's workload identity federation; no GitHub write.
-      id-token: write
       issues: write
+      # agents ADR-0041: workload identity federation.
+      id-token: write
     uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:
       issue: ${{ inputs.issue }}

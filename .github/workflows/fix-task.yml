@@ -6,11 +6,10 @@
 #
 # The watch list names this repository's own factory callers by their `name:`:
 # implementer, pr-review, issue-triage, rework, retro, implementer-queue,
-# review-retry and conflict-merge, the ones agents
-# scripts/factory_failure_policy.py WATCHED_WORKFLOWS files by path. A run that
-# a GITHUB_TOKEN dispatch started starts no workflow_run; the implementer's
-# follow-up job and the queue's report-failure job dispatch this file for it
-# instead (agents #863, #909).
+# review-retry and conflict-merge, the ones agents scripts/factory_failure_policy.py
+# WATCHED_WORKFLOWS files by path. A run that a GITHUB_TOKEN dispatch started
+# starts no workflow_run; the implementer's follow-up job and the queue's
+# report-failure job dispatch this file for it instead (agents #863, #909).
 # Not triage-label (not watched), not fix-task itself, and not the maintenance
 # workflows (maintenance-pr-review, maintenance-gate), which are no factory
 # callers.
