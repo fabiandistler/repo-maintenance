@@ -134,8 +134,9 @@ pins, after the `uv sync` above:
 uv run --no-sync --with deptry==<version> deptry .
 ```
 
-List its DEP001, DEP002, DEP004 and DEP005 findings in the PR description. Declaring,
-removing or ignoring them in `[tool.deptry]` is not part of the bootstrap PR.
+List its DEP001, DEP002, DEP004 and DEP005 findings in the PR description. Its DEP003
+(transitive) findings are only warnings in the gate, so leave them out. Declaring, removing or
+ignoring the others in `[tool.deptry]` is not part of the bootstrap PR.
 
 In an R package (the repo has a `DESCRIPTION`), read `bootstrap-r.md` and do
 both of its steps before opening the PR: list the r-lint gate's pre-existing findings, and

@@ -227,17 +227,17 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         "--policy weak-copyleft analyze",
     ),
     # #426: the deptry step of the licenses gate.
-    "D01 deptry step removed": (
+    "Y01 deptry step removed": (
         LICENSES,
         "      - name: missing / unused dependencies (blocking)\n",
         "      - name: missing / unused dependencies (removed)\n",
     ),
-    "D02 deptry step: if: false": (
+    "Y02 deptry step: if: false": (
         LICENSES,
         "      - name: missing / unused dependencies (blocking)\n",
         "      - name: missing / unused dependencies (blocking)\n        if: false\n",
     ),
-    "D03 deptry step continue-on-error": (
+    "Y03 deptry step continue-on-error": (
         LICENSES,
         "      - name: missing / unused dependencies (blocking)\n",
         (
@@ -245,23 +245,23 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
             "        continue-on-error: true\n"
         ),
     ),
-    "D04 deptry: tolerate every finding": (
+    "Y04 deptry: tolerate every finding": (
         LICENSES,
         """all(.[]; .error.code == "DEP003")""",
         "true",
     ),
-    "D05 deptry: || true": (
+    "Y05 deptry: || true": (
         LICENSES,
         """== "DEP003")' "$RUNNER_TEMP/deptry.json"\n""",
         """== "DEP003")' "$RUNNER_TEMP/deptry.json" || true\n""",
     ),
-    "D06 deptry: ignore DEP001 on the command line": (
+    "Y06 deptry: ignore DEP001 on the command line": (
         LICENSES,
         "--github-warning-errors DEP003\n",
         "--github-warning-errors DEP003 --ignore DEP001\n",
     ),
-    "D07 deptry: unpinned": (LICENSES, "--with deptry==", "--with deptry>="),
-    "D08 deptry: outside the project's environment": (
+    "Y07 deptry: unpinned": (LICENSES, "--with deptry==", "--with deptry>="),
+    "Y08 deptry: outside the project's environment": (
         LICENSES,
         "uv run --no-sync --with deptry==",
         "uvx --from deptry==",

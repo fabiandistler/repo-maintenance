@@ -56,6 +56,13 @@ repo's `[tool.deptry]` table: `per_rule_ignores` for one finding, `package_modul
 for a package whose module name differs. The gate passes no deptry option that would
 override that table; do not weaken the gate instead.
 
+A repo bootstrapped before the deptry step gets it at its next plugin update, and its next PR
+that touches `pyproject.toml` or `uv.lock` (a Dependabot lockfile bump too) fails on any finding
+that is already there. Before updating, run the bootstrap's deptry command
+(`references/bootstrap.md`) in that repo, then declare or remove each DEP001, DEP002, DEP004 and
+DEP005 dependency, or add a `per_rule_ignores` / `package_module_name_map` entry for a false
+positive, such as a runtime dependency used only as a CLI or server (`uvicorn`, `gunicorn`).
+
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
 `.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
 `pyproject.toml` without `[project].requires-python` admits every version and is flagged too,

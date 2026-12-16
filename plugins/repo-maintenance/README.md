@@ -278,8 +278,10 @@ line in the `deps-audit` catalog job or remove it.
 The zizmor job has its own review date: 2027-03-01. If it has not produced a single finding
 in any target repo by then, raise it to `persona: pedantic` or remove it.
 
-The `maintenance-licenses` gate has its own review date: 2027-03-16. If it has not blocked a
-real GPL or AGPL dependency in any target repo by then, demote it to a line in the
-`deps-audit` catalog job or remove it.
+The `maintenance-licenses` gate has its own review date: 2027-03-16. Its two blocking steps
+are reviewed separately. If the license step has not blocked a real GPL or AGPL dependency in
+any target repo by then, demote it to a line in the `deps-audit` catalog job or remove it. If
+the deptry step has not blocked a real missing or unused dependency in any target repo by
+then, remove it.
 
 Origin: prompt idea by Fabian Distler, 2026-09-01, developed with the `idee-zu-artefakt` skill.

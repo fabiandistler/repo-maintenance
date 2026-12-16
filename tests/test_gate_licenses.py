@@ -28,18 +28,13 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
+from tests.test_gate_template import uvx_versions
+
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = (
     ROOT / "plugins/repo-maintenance/skills/maintenance-run/references/bootstrap.md"
 )
 LICENSES = ROOT / "plugins/repo-maintenance/assets/ci/github-licenses.yml"
-
-
-def uvx_versions(gate: Path, tool: str) -> list[str]:
-    """The version of each `uvx TOOL[@VERSION]` call in GATE; "" for an unpinned call."""
-    return re.findall(
-        rf"\buvx {re.escape(tool)}(?:@(\S+))?\s", gate.read_text(encoding="utf-8")
-    )
 
 
 def step_script(workflow: str, name: str) -> str:
