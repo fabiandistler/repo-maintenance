@@ -37,11 +37,12 @@ cooldown `off` (rule 2).
 | invisible characters in instruction files | `maintenance-instruction-unicode.py` in the maintenance gate |
 | deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
 | new dependencies (slopsquatting) | `maintenance-new-deps`: report on PRs that add a dependency |
+| copyleft dependencies (GPL/AGPL, uv projects) | `maintenance-licenses`: blocking on lockfile PRs |
 
 The language rows apply only once the repo has a package manifest. Without one, the gate skips
-its ruff, bandit and lintr steps, and the bootstrap installs neither the `uv audit` workflow
-(needs `uv.lock`) nor `maintenance-new-deps` (needs `pyproject.toml`, `requirements.txt` or
-`DESCRIPTION`); both are GitHub-only. Then only gitleaks, the instruction-unicode check and, on
+its ruff, bandit and lintr steps, and the bootstrap installs neither the `uv audit` and
+`maintenance-licenses` workflows (need `uv.lock`) nor `maintenance-new-deps` (needs
+`pyproject.toml`, `requirements.txt` or `DESCRIPTION`); all three are GitHub-only. Then only gitleaks, the instruction-unicode check and, on
 GitHub, zizmor run: do not count a row as covered until its check runs in this repo.
 
 Only the open question stays in the catalog: `dead-exports` (exports across the package boundary)

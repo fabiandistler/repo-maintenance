@@ -28,6 +28,7 @@ GATE = f"{CI}/github-maintenance-gate.yml"
 DEPS = f"{CI}/github-deps-audit.yml"
 EOL = f"{CI}/github-python-eol.yml"
 NEW_DEPS = f"{CI}/github-new-deps.yml"
+LICENSES = f"{CI}/github-licenses.yml"
 AZURE = f"{CI}/azure-maintenance-gate.yml"
 OWN = ".github/workflows/maintenance-gate.yml"
 PYTHON_HOOKS = (
@@ -44,6 +45,7 @@ FILES = [
     DEPS,
     EOL,
     NEW_DEPS,
+    LICENSES,
     AZURE,
     OWN,
     PYTHON_HOOKS,
@@ -171,6 +173,53 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         NEW_DEPS,
         "permissions:\n  contents: read",
         "permissions: write-all",
+    ),
+    # #425: the licenses gate.
+    "L01 licenses policy -> network-copyleft": (
+        LICENSES,
+        "--policy weak-copyleft",
+        "--policy network-copyleft",
+    ),
+    "L02 licenses check: || true": (
+        LICENSES,
+        "--no-fail-on-unknown\n",
+        "--no-fail-on-unknown || true\n",
+    ),
+    "L03 licenses blocking step: if: false": (
+        LICENSES,
+        "      - name: GPL / AGPL dependencies (blocking)\n",
+        "      - name: GPL / AGPL dependencies (blocking)\n        if: false\n",
+    ),
+    "L04 licenses blocking step continue-on-error": (
+        LICENSES,
+        "      - name: GPL / AGPL dependencies (blocking)\n",
+        "      - name: GPL / AGPL dependencies (blocking)\n        continue-on-error: true\n",
+    ),
+    "L05 licenses paths -> README.md": (
+        LICENSES,
+        'paths: ["pyproject.toml", "uv.lock"]',
+        'paths: ["README.md"]',
+    ),
+    "L06 licenses drop pull_request": (
+        LICENSES,
+        'on:\n  pull_request:\n    paths: ["pyproject.toml", "uv.lock"]\n',
+        "on:\n  workflow_dispatch:\n",
+    ),
+    "L07 licenses install with dev group": (
+        LICENSES,
+        " --no-default-groups",
+        "",
+    ),
+    "L08 licenses drop job": (LICENSES, "  licenses:\n", "  licenses-off:\n"),
+    "L09 licenses contents: write": (
+        LICENSES,
+        "permissions:\n  contents: read",
+        "permissions:\n  contents: write",
+    ),
+    "L10 licenses check -> analyze": (
+        LICENSES,
+        "--policy weak-copyleft check",
+        "--policy weak-copyleft analyze",
     ),
     # This repo's own gate.
     "O01 disable job secrets": (

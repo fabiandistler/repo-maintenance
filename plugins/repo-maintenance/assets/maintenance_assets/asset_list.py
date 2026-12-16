@@ -201,6 +201,12 @@ ASSETS = (
         ".github/workflows/maintenance-deps-audit.yml",
         lambda r: r.ci == "github" and r.has("uv.lock"),
     ),
+    # Installs the runtime set from uv.lock with `uv sync --locked`.
+    Asset(
+        "assets/ci/github-licenses.yml",
+        ".github/workflows/maintenance-licenses.yml",
+        lambda r: r.ci == "github" and r.has("uv.lock"),
+    ),
     # Needs scripts/maintenance-new-deps.py, which the same markers select.
     Asset(
         "assets/ci/github-new-deps.yml",

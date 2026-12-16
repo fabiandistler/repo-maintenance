@@ -28,6 +28,10 @@ curl (#377): without -f/--fail curl exits 0 on an HTTP error and hands the error
 so a step fails later with a misleading message (`gzip: stdin: not in gzip format`), or
 not at all. Every curl call in the templates and in this repo's own gate passes it.
 
+maintenance-licenses (#425): license-audit runs through `uvx` at one exact version, like
+ruff and bandit. Its report step lists the runtime dependencies with an unknown license as
+warning annotations and in the job summary, and never fails the job on them.
+
 What makes a gate block (its jobs, triggers, scopes and blocking steps) is pinned in
 tests/test_gate_shape.py (#200).
 
@@ -36,10 +40,12 @@ Run: python3 -m unittest tests/test_gate_template.py
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -49,6 +55,7 @@ BOOTSTRAP = (
 )
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
 DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
+LICENSES = ROOT / "plugins/repo-maintenance/assets/ci/github-licenses.yml"
 AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
 PYTHON_HOOKS = (
     ROOT / "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
@@ -164,14 +171,14 @@ class InstructionUnicodeInBothGates(unittest.TestCase):
 
 class SetupUvPin(unittest.TestCase):
     """setup-uv (#177): Dependabot does not read assets/ci/, so the shipped templates
-    are bumped by hand. Both GitHub templates pin the same full commit SHA, and that is
-    v10.4.2 (tag v10.4.2 -> 36300bab3f61b84e19f32b6bd26b7897f3c7e951).
+    are bumped by hand. The GitHub templates that set up uv pin the same full commit SHA,
+    and that is v10.4.2 (tag v10.4.2 -> 36300bab3f61b84e19f32b6bd26b7897f3c7e951).
     """
 
     PIN = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
     def test_both_github_templates_pin_setup_uv_v10_4_2(self):
-        for workflow in (GATE, DEPS_AUDIT):
+        for workflow in (GATE, DEPS_AUDIT, LICENSES):
             with self.subTest(workflow=workflow.name):
                 uses = re.findall(
                     r"uses: (astral-sh/setup-uv@.*)$",
@@ -212,6 +219,97 @@ class RuffAndBanditPinned(unittest.TestCase):
         if match is None:
             raise AssertionError(f"no ruff-pre-commit rev in {PYTHON_HOOKS.name}")
         self.assertEqual(uvx_versions(GATE, "ruff"), [match.group(1)])
+
+
+def step_script(workflow: str, name: str) -> str:
+    """The `run: |` block of the step called NAME, dedented."""
+    match = re.search(
+        rf"^( *)- name: {re.escape(name)}\n"
+        rf"(?:\1  (?!run:)\S.*\n)*\1  run: \|\n((?:\1    .*\n|\n)+)",
+        workflow,
+        flags=re.MULTILINE,
+    )
+    if match is None:
+        raise AssertionError(f"no `run: |` in step {name!r}")
+    return textwrap.dedent(match.group(2))
+
+
+class LicensesGate(unittest.TestCase):
+    REPORT = "unknown licenses (report)"
+
+    def test_license_audit_is_pinned_to_one_exact_version(self):
+        versions = set(uvx_versions(LICENSES, "license-audit"))
+        self.assertEqual(len(versions), 1, versions)
+        self.assertRegex(versions.pop(), r"^\d+\.\d+\.\d+$")
+
+    def test_the_report_step_runs_before_the_blocking_step(self):
+        workflow = LICENSES.read_text(encoding="utf-8")
+        self.assertLess(
+            workflow.index(f"- name: {self.REPORT}"),
+            workflow.index("- name: GPL / AGPL dependencies (blocking)"),
+        )
+
+    def run_report(self, packages: list[dict]) -> tuple[int, str, str]:
+        """Runs the report step as GitHub does (bash -e) with a stub uvx printing
+        license-audit's `analyze --format json` shape (schema_version 2)."""
+        script = step_script(LICENSES.read_text(encoding="utf-8"), self.REPORT)
+        analysis = {"schema_version": 2, "packages": packages, "policy_passed": False}
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "analysis.json").write_text(json.dumps(analysis), "utf-8")
+            uvx = Path(tmp, "uvx")
+            uvx.write_text(f'#!/bin/sh\ncat "{tmp}/analysis.json"\n', encoding="utf-8")
+            uvx.chmod(0o755)
+            summary = Path(tmp, "summary.md")
+            env = {
+                **os.environ,
+                "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}",
+                "RUNNER_TEMP": tmp,
+                "GITHUB_STEP_SUMMARY": str(summary),
+            }
+            proc = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            return proc.returncode, proc.stdout, summary.read_text("utf-8")
+
+    @staticmethod
+    def package(name: str, category: str, declared: str | None = None) -> dict:
+        return {
+            "name": name,
+            "version": "1.0",
+            "license_expression": "UNKNOWN" if category == "unknown" else "MIT",
+            "declared_license": declared,
+            "category": category,
+        }
+
+    def test_unknown_licenses_are_annotated_and_summarized_without_failing(self):
+        code, out, summary = self.run_report(
+            [
+                self.package("requests", "permissive"),
+                self.package("gpl-pkg", "strong-copyleft"),
+                self.package("odd-pkg", "unknown", "Custom | terms"),
+                self.package("bare-pkg", "unknown"),
+            ]
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [line.split("::")[2].split(" ")[0] for line in out.splitlines()],
+            ["odd-pkg", "bare-pkg"],
+        )
+        self.assertTrue(out.startswith("::warning title=unknown license::"))
+        self.assertIn("| odd-pkg | 1.0 | Custom \\| terms |", summary)
+        self.assertIn("| bare-pkg | 1.0 | none |", summary)
+        self.assertNotIn("requests", summary)
+        self.assertNotIn("gpl-pkg", summary)
+
+    def test_no_unknown_license_says_so(self):
+        code, out, summary = self.run_report([self.package("requests", "permissive")])
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(summary, "No runtime dependency with an unknown license.\n")
 
 
 def azure_assignments(name: str) -> list[str]:
