@@ -35,3 +35,7 @@ A person adding `ready-for-agent` to an open issue starts `.github/workflows/imp
 `.github/workflows/hand-part-follow-up.yml` files one `ready-for-human` issue for each top-level `##` section ending in "to add by hand" of a merged implementer PR, because a run cannot write `.github/workflows/`, `.claude/` or `.pre-commit-config.yaml`.
 
 `.github/workflows/review-retry.yml` re-runs, once per head, a review that the usage limit left `review:unavailable`, after the limit's reset, by dispatching `pr-review.yml`. It runs after each `pr-review` run and hourly, and a reset due within 5h40m gets a waiter that sweeps then; a manual run is a dry run unless its `dry_run` box is cleared. It is model-free, but each retry is one more review run. Details: [ADR-0029](https://github.com/fabiandistler/agents/blob/main/docs/adr/0029-review-retry-after-usage-limit.md).
+
+## Conflict merge hand-offs
+
+`.github/workflows/conflict-merge.yml` writes its plan to the run summary on pushes to `main`. When a manual fix hands a conflict back to a person, it comments on the pull request and adds `needs-review`. For an `agent/issue-<n>` branch it also moves the linked issue from `ready-for-agent` to `ready-for-human`. The [repository's factory notes](../../AGENTS.md#software-factory) describe how to review a fix pushed to a `maintenance/` branch. [Conflict merge runbook](https://github.com/fabiandistler/agents/blob/921a699442b4a946a364f6f6fee3152526761b3d/docs/agents/conflict-merge.md)
