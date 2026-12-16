@@ -45,6 +45,17 @@ dependency tree, so a GPL dependency that is already there fails the next PR tha
 either file. Exceptions and classifications go in the repo's `[tool.license-audit]` table
 (`ignored-packages`, `overrides`, `license-classifications`). It has no scheduled run: a locked version's license does not change.
 
+The same job then runs `deptry` inside the environment it installed, so deptry knows which
+modules each installed package provides. It fails the PR when the runtime code imports a
+package the project does not declare (DEP001, or DEP004 for a dev-only dependency) or when the
+project declares a runtime dependency its code never imports (DEP002, or DEP005 for a
+standard-library module). A transitive import (DEP003) is a warning annotation, not a failure.
+deptry skips `tests/` and `.venv` by default. A false positive, such as a dynamic import, a
+plugin entry point or the module of an extra (extras are not installed), is silenced in the
+repo's `[tool.deptry]` table: `per_rule_ignores` for one finding, `package_module_name_map`
+for a package whose module name differs. The gate passes no deptry option that would
+override that table; do not weaken the gate instead.
+
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
 `.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
 `pyproject.toml` without `[project].requires-python` admits every version and is flagged too,
