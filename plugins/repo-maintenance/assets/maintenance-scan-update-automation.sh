@@ -189,7 +189,8 @@ deps_audit() {
                   if (!length(hit)) cat("no known vulnerabilities\n") else str(hit, max.level = 3)'
       check_status $? "renv::vulns()" \
         "3=blocked:tool missing - R package renv or curl" \
-        "6=blocked:unreachable - Posit PM Vulnerability API (renv::vulns() error above)"
+        "6=blocked:unreachable - Posit PM Vulnerability API (renv::vulns() error above)" \
+        "*=not_checked:renv::vulns() exited {status} (error above)"
     elif [ -f renv.lock ]; then
       blocked "renv::vulns()" "tool missing - Rscript"
     else
@@ -255,9 +256,12 @@ deps_audit() {
       # Exit 1 means findings, printed above. uv exits 2 on any error: an OSV or index
       # failure, but also a stale uv.lock under --locked - the error above names which.
       check_status $? "uv audit" \
-        "2=blocked:unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)"
+        "1=pass" \
+        "2=blocked:unreachable - OSV or package index (uv exit 2, error above; a stale uv.lock exits 2 too)" \
+        "*=not_checked:uv audit exited {status} (error above)"
     elif [ "${#reqs[@]}" -gt 0 ] && has uvx; then
-      # An adapted sibling from before #318 lacks it: asset-drift only reports those.
+      # The scanner checks for deps_audit (#380) first. This guard covers adapted copies
+      # that kept deps_audit but omitted the pip-audit helper.
       if sibling_has "pip-audit" 318 pip_audit_requirements; then
         for f in "${reqs[@]}"; do pip_audit_requirements "$f" 2>&1; done
       fi
@@ -276,7 +280,8 @@ deps_audit() {
 
   hdr "Automation"
   if has_dependabot_config; then
-    # An adapted sibling from before #331 lacks these: asset-drift only reports those.
+    # The scanner checks for deps_audit (#380) first. This guard covers adapted copies
+    # that kept deps_audit but omitted a Dependabot helper.
     if ! sibling_has "Dependabot update runs" 331 github_origin dependabot_check; then
       return 0
     elif repo="$(github_origin)"; then

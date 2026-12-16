@@ -87,13 +87,12 @@ pip_audit_repo() {
   refute_output --partial "pip-audit: no known vulnerabilities"
 }
 
-# asset-drift only reports an adapted sibling, so a new scanner can meet one from before #318.
+# An adapted sibling can keep deps_audit while omitting its pip-audit helper.
 @test "deps-audit next to a sibling without pip_audit_requirements marks the audit not checked" {
   pip_audit_repo 0 '{"dependencies": [], "fixes": []}'
   local assets="${BATS_TEST_TMPDIR}/assets"
   mkdir "$assets"
   cp "$SCAN" "$assets/maintenance-scan.sh"
-  # The current sibling minus pip_audit_requirements stands in for one from before #318.
   cp "$(dirname "$SCAN")/maintenance-scan-update-automation.sh" "$assets/"
   printf 'unset -f pip_audit_requirements\n' >>"$assets/maintenance-scan-update-automation.sh"
   run --separate-stderr env -u VIRTUAL_ENV "$assets/maintenance-scan.sh" deps-audit
