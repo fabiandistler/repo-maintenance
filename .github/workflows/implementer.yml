@@ -12,7 +12,7 @@
 # A thin caller: the trigger filter, the claim, the per-issue concurrency,
 # the timeout, the prompt and the report live in fabiandistler/agents. This
 # file sets this repository's inputs; rework.yml passes the same check, setup
-# and submodules. The pin is shared by the eleven factory callers (header of
+# and submodules. The pin is shared by the twelve factory callers (header of
 # triage-label.yml). tests/test_factory_callers.py guards the pin,
 # tests/test_factory_caller_inputs.py the inputs.
 name: implementer
@@ -45,7 +45,7 @@ jobs:
       contents: read
       actions: write
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@5d5422666133e77c14c15ec7b59324411da4534a # agents main, 2026-12-14
+    uses: fabiandistler/agents/.github/workflows/factory-implementer.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:
       issue: ${{ inputs.issue }}
       # maintenance-gate's baseline and hooks jobs: the eight checks of

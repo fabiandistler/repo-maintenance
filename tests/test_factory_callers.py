@@ -1,6 +1,6 @@
-"""Guards the eleven callers of the software factory's reusable workflows (#153, #162, #205).
+"""Guards the twelve callers of the software factory's reusable workflows (#153, #162, #205).
 
-Each caller runs a workflow of fabiandistler/agents in this repository, five of them with
+Each caller runs a workflow of fabiandistler/agents in this repository, six of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
 events that start a caller, the scopes it grants, the agents commit it pins and how it
 passes the secret. The inputs that tie the callers to this repository are checked in
@@ -58,7 +58,12 @@ CALLERS = {
         {"issues": ["opened", "labeled"], "workflow_dispatch": None},
         # actions: write for publish, which dispatches implementer-queue.yml after
         # it sets ready-for-agent (agents ADR-0039).
-        {"actions": "write", "contents": "read", "issues": "write"},
+        {
+            "actions": "write",
+            "contents": "read",
+            "issues": "write",
+            "id-token": "write",
+        },
         takes_api_key=True,
     ),
     "pr-review.yml": Caller(
@@ -79,6 +84,7 @@ CALLERS = {
             "pull-requests": "write",
             "issues": "write",
             "statuses": "write",
+            "id-token": "write",
         },
         dangerous_trigger="pull_request_target",
         takes_api_key=True,
@@ -125,6 +131,17 @@ CALLERS = {
             "id-token": "write",
         },
         dangerous_trigger="workflow_run",
+    ),
+    "conflict-merge.yml": Caller(
+        "factory-conflict-merge.yml",
+        "conflict-merge",
+        {"push": None, "workflow_dispatch": None},
+        {
+            "contents": "read",
+            "pull-requests": "write",
+            "issues": "write",
+            "id-token": "write",
+        },
     ),
     "fix-task.yml": Caller(
         "factory-fix-task.yml",
