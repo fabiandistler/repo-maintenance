@@ -237,6 +237,31 @@ GITHUB_GATES = [
         },
         {"Python end of life (blocking)": ["--mode block"]},
     ),
+    # Blocks on GPL / AGPL runtime dependencies (#425); the install step decides which
+    # dependencies count, so it is pinned too. No schedule: licenses do not drift.
+    GithubGate(
+        f"{CI}/github-licenses.yml",
+        ["licenses"],
+        {"pull_request": ['paths: ["pyproject.toml", "uv.lock"]']},
+        {TOP: READ},
+        {
+            "install the runtime dependencies": [
+                "- name: install the runtime dependencies",
+                "  run: uv sync --locked --no-default-groups --no-install-project",
+            ],
+            "GPL / AGPL dependencies (blocking)": [
+                "- name: GPL / AGPL dependencies (blocking)",
+                (
+                    "  run: uvx license-audit --policy weak-copyleft check"
+                    " --no-fail-on-unknown"
+                ),
+            ],
+        },
+        {
+            "install the runtime dependencies": ["--locked"],
+            "GPL / AGPL dependencies (blocking)": ["--policy weak-copyleft", " check"],
+        },
+    ),
     # A report, not a gate: its triggers, jobs and scopes are pinned, its step is not.
     GithubGate(
         f"{CI}/github-new-deps.yml",

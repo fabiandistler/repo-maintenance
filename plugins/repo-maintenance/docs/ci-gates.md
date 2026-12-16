@@ -34,6 +34,17 @@ weekly scheduled run only reports. Advisories keep arriving for an unchanged loc
 blocking scan on every PR would turn red for reasons the author did not cause. The catalog
 job triages that weekly report.
 
+Dependency licenses get their own gate, `maintenance-licenses`, for uv projects. A GPL or AGPL
+runtime dependency, direct or transitive, can put the whole codebase under copyleft terms, and no
+advisory scan sees it. On a PR that touches `pyproject.toml` or `uv.lock` it installs the
+locked runtime dependencies (no dependency groups, no extras) and runs `license-audit` with the
+policy `weak-copyleft`: GPL and AGPL fail, LGPL, MPL and permissive licenses pass. A license the
+tool cannot classify, such as a free-text license string that is no SPDX identifier, is listed
+in the job summary and does not fail the job, so read that list. The check covers the whole
+dependency tree, so a GPL dependency that is already there fails the next PR that touches
+either file. Exceptions and classifications go in the repo's `[tool.license-audit]` table
+(`ignored-packages`, `overrides`, `license-classifications`). It has no scheduled run: a locked version's license does not change.
+
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
 `.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
 `pyproject.toml` without `[project].requires-python` admits every version and is flagged too,
