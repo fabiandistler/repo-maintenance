@@ -177,7 +177,7 @@ class SetupUvPin(unittest.TestCase):
 
     PIN = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
-    def test_both_github_templates_pin_setup_uv_v10_4_2(self):
+    def test_github_templates_pin_setup_uv_v10_4_2(self):
         for workflow in (GATE, DEPS_AUDIT, LICENSES):
             with self.subTest(workflow=workflow.name):
                 uses = re.findall(
@@ -241,6 +241,18 @@ class LicensesGate(unittest.TestCase):
         versions = set(uvx_versions(LICENSES, "license-audit"))
         self.assertEqual(len(versions), 1, versions)
         self.assertRegex(versions.pop(), r"^\d+\.\d+\.\d+$")
+
+    def test_bootstrap_runs_the_gates_install_and_check_commands(self):
+        """The bootstrap lists pre-existing GPL/AGPL dependencies in the init PR, so it
+        runs the gate's own install and check commands."""
+        workflow = LICENSES.read_text(encoding="utf-8")
+        bootstrap = BOOTSTRAP.read_text(encoding="utf-8")
+        install = "uv sync --locked --no-default-groups --no-install-project"
+        check = "--policy weak-copyleft check --no-fail-on-unknown"
+        for command in (install, check):
+            self.assertIn(command, workflow)
+            self.assertIn(command, bootstrap)
+        self.assertIn(f"uvx license-audit@<version> {check}", bootstrap)
 
     def test_the_report_step_runs_before_the_blocking_step(self):
         workflow = LICENSES.read_text(encoding="utf-8")

@@ -42,8 +42,8 @@ policy `weak-copyleft`: GPL and AGPL fail, LGPL, MPL and permissive licenses pas
 tool cannot classify, such as a free-text license string that is no SPDX identifier, is listed
 in the job summary and does not fail the job, so read that list. The check covers the whole
 dependency tree, so a GPL dependency that is already there fails the next PR that touches
-either file. Exceptions go in the repo's `[tool.license-audit]` table (`ignored-packages`,
-`overrides`). It has no scheduled run: a locked version's license does not change.
+either file. Exceptions and classifications go in the repo's `[tool.license-audit]` table
+(`ignored-packages`, `overrides`, `license-classifications`). It has no scheduled run: a locked version's license does not change.
 
 `maintenance-python-eol` follows the same split. It flags a `requires-python` lower bound or a
 `.python-version` pin that admits an end-of-life Python (table: endoflife.date). A
