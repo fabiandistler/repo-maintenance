@@ -1,9 +1,10 @@
 """Breaks the gates on purpose and asserts that their guard notices (#200).
 
-Each mutation is a `(file, old, new)` replacement from the hand run in #170 (G..) or for
-this repo's own gate (O..). It is applied to a temporary copy of the gate files and of
-their guards (tests/test_gate_template.py, tests/test_gate_shape.py), the copied guards
-run against it, and at least one of their tests must fail. An `old` that no longer
+Each mutation is a `(file, old, new)` replacement from the hand run in #170 (G..), for a
+later gate (L.., D..) or for this repo's own gate (O..). It is applied to a temporary copy
+of the gate files and of their guards (tests/test_gate_template.py,
+tests/test_gate_licenses.py, tests/test_gate_shape.py), the copied guards run against it,
+and at least one of their tests must fail. An `old` that no longer
 occurs exactly once fails here instead of being skipped: rewrite the mutation together
 with the gate. No `old` holds an action ref, the zizmor version or a ruff or bandit
 version, so a pin bump never breaks this file.
@@ -22,7 +23,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # The guards the mutations must turn red.
-GUARDS = ["tests/test_gate_template.py", "tests/test_gate_shape.py"]
+GUARDS = [
+    "tests/test_gate_template.py",
+    "tests/test_gate_licenses.py",
+    "tests/test_gate_shape.py",
+]
 CI = "plugins/repo-maintenance/assets/ci"
 GATE = f"{CI}/github-maintenance-gate.yml"
 DEPS = f"{CI}/github-deps-audit.yml"
@@ -220,6 +225,46 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         LICENSES,
         "--policy weak-copyleft check",
         "--policy weak-copyleft analyze",
+    ),
+    # #426: the deptry step of the licenses gate.
+    "Y01 deptry step removed": (
+        LICENSES,
+        "      - name: missing / unused dependencies (blocking)\n",
+        "      - name: missing / unused dependencies (removed)\n",
+    ),
+    "Y02 deptry step: if: false": (
+        LICENSES,
+        "      - name: missing / unused dependencies (blocking)\n",
+        "      - name: missing / unused dependencies (blocking)\n        if: false\n",
+    ),
+    "Y03 deptry step continue-on-error": (
+        LICENSES,
+        "      - name: missing / unused dependencies (blocking)\n",
+        (
+            "      - name: missing / unused dependencies (blocking)\n"
+            "        continue-on-error: true\n"
+        ),
+    ),
+    "Y04 deptry: tolerate every finding": (
+        LICENSES,
+        """all(.[]; .error.code == "DEP003")""",
+        "true",
+    ),
+    "Y05 deptry: || true": (
+        LICENSES,
+        """== "DEP003")' "$RUNNER_TEMP/deptry.json"\n""",
+        """== "DEP003")' "$RUNNER_TEMP/deptry.json" || true\n""",
+    ),
+    "Y06 deptry: ignore DEP001 on the command line": (
+        LICENSES,
+        "--github-warning-errors DEP003\n",
+        "--github-warning-errors DEP003 --ignore DEP001\n",
+    ),
+    "Y07 deptry: unpinned": (LICENSES, "--with deptry==", "--with deptry>="),
+    "Y08 deptry: outside the project's environment": (
+        LICENSES,
+        "uv run --no-sync --with deptry==",
+        "uvx --from deptry==",
     ),
     # This repo's own gate.
     "O01 disable job secrets": (

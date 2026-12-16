@@ -137,7 +137,7 @@ have run.
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, GPL/AGPL dependency licenses on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, GPL/AGPL dependency licenses and missing or unused dependencies (deptry) on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift, error edges |
@@ -278,8 +278,10 @@ line in the `deps-audit` catalog job or remove it.
 The zizmor job has its own review date: 2027-03-01. If it has not produced a single finding
 in any target repo by then, raise it to `persona: pedantic` or remove it.
 
-The `maintenance-licenses` gate has its own review date: 2027-03-16. If it has not blocked a
-real GPL or AGPL dependency in any target repo by then, demote it to a line in the
-`deps-audit` catalog job or remove it.
+The `maintenance-licenses` gate has its own review date: 2027-03-16. Its two blocking steps
+are reviewed separately. If the license step has not blocked a real GPL or AGPL dependency in
+any target repo by then, demote it to a line in the `deps-audit` catalog job or remove it. If
+the deptry step has not blocked a real missing or unused dependency in any target repo by
+then, remove it.
 
 Origin: prompt idea by Fabian Distler, 2026-09-01, developed with the `idee-zu-artefakt` skill.

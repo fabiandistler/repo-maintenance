@@ -20,6 +20,16 @@
 # Separate from maintenance-gate on purpose: a paths filter on that workflow would also
 # switch off gitleaks, ruff and zizmor for every other PR.
 #
+# The same job also fails a PR whose runtime code imports a package the project does not
+# declare (deptry DEP001, or DEP004 for a dev-only dependency), or that declares a runtime
+# dependency its code never imports (DEP002, or DEP005 for a standard-library module).
+# deptry runs inside the environment the install step builds, so it maps each installed
+# package to the modules it provides. A transitive import (DEP003) is reported as a
+# warning annotation, not failed. A false positive, such as a dynamic import,
+# a plugin entry point or an extra's module (extras are not installed), is silenced in the
+# repo's [tool.deptry] table (`per_rule_ignores`, `package_module_name_map`), never here:
+# the gate passes no deptry option that would override that table.
+#
 # Needs uv.lock.
 #
 # Location: .github/workflows/maintenance-licenses.yml
@@ -61,3 +71,12 @@ jobs:
       # environment lacks, or when the check cannot run.
       - name: GPL / AGPL dependencies (blocking)
         run: uvx license-audit@1.0.0 --policy weak-copyleft check --no-fail-on-unknown
+      # deptry exits 1 on any finding, a transitive one (DEP003) too, so on exit 1 jq
+      # decides: it fails on any other finding, and also when deptry crashed and wrote no
+      # report. DEP003 findings show up as warning annotations.
+      - name: missing / unused dependencies (blocking)
+        run: >-
+          uv run --no-sync --with deptry==0.25.1 deptry . --no-ansi
+          --github-output --github-warning-errors DEP003
+          --json-output "$RUNNER_TEMP/deptry.json"
+          || jq -e 'all(.[]; .error.code == "DEP003")' "$RUNNER_TEMP/deptry.json"

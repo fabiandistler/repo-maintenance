@@ -38,6 +38,7 @@ cooldown `off` (rule 2).
 | deps-audit, scan half (uv projects) | `uv audit`: blocking on lockfile PRs, weekly report |
 | new dependencies (slopsquatting) | `maintenance-new-deps`: report on PRs that add a dependency |
 | copyleft dependencies (GPL/AGPL, uv projects) | `maintenance-licenses`: blocking on lockfile PRs |
+| missing or unused dependencies (uv projects) | `maintenance-licenses` (deptry): blocking on lockfile PRs |
 
 The language rows apply only once the repo has a package manifest. Without one, the gate skips
 its ruff, bandit and lintr steps, and the bootstrap installs neither the `uv audit` and
