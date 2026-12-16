@@ -248,6 +248,20 @@ setup() {
   run --separate-stderr "$SCAN" deps-audit
   assert_success
   refute_output --partial "[blocked]"
+  refute_output --partial "[not checked]"
+}
+
+@test "deps-audit marks an unexpected uv audit exit as not checked" {
+  new_repo "${BATS_TEST_TMPDIR}/repo"
+  cd "${BATS_TEST_TMPDIR}/repo"
+  printf '[project]\nname = "popcorn"\n' >pyproject.toml
+  : >uv.lock
+  stub uv 42
+  run --separate-stderr "$SCAN" deps-audit
+  assert_success
+  assert_output --partial "[not checked] uv audit: uv audit exited 42"
+  assert_stderr --partial "  uv audit: uv audit exited 42"
+  refute_output --partial "[blocked]"
 }
 
 @test "deps-audit in a Python repo with nothing to audit skips the vulnerability scan, exit 0" {

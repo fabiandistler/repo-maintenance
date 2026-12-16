@@ -101,8 +101,8 @@ not_checked() {
 # CODES=OUTCOME[:REASON]: CODES is a |-list of exit codes, or * for any non-zero one; OUTCOME
 # is pass, blocked, not_checked or skip (skip prints REASON, else CHECK); any other OUTCOME
 # is a bug in the rule and makes CHECK [not checked]. The first rule naming STATUS wins;
-# status 0 and a status no rule names are a pass. {status} in REASON
-# becomes STATUS.
+# status 0 passes and any unmatched non-zero status is [not checked].
+# {status} in REASON becomes STATUS.
 check_status() {
   local status="$1" check="$2" rule codes outcome reason
   shift 2
@@ -122,6 +122,7 @@ check_status() {
     esac
     return 0
   done
+  not_checked "$check" "unexpected exit status $status"
 }
 
 # sibling_has CHECK ISSUE FUNCTION... - true if every FUNCTION is defined. A sibling adapted
