@@ -34,6 +34,7 @@ steps:
       sha256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
       tarball="gitleaks_${version}_linux_x64.tar.gz"
       dir="$(mktemp -d)"
+      trap 'rm -rf -- "${dir:?}"' EXIT
       curl -fsSL -o "$dir/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${tarball}"
       echo "${sha256}  $dir/$tarball" | sha256sum -c -
       tar -xzf "$dir/$tarball" -C "$dir" gitleaks

@@ -388,6 +388,7 @@ AZURE_STEPS = {
         "    sha256=<pin>",
         '    tarball="gitleaks_${version}_linux_x64.tar.gz"',
         '    dir="$(mktemp -d)"',
+        "    trap 'rm -rf -- \"${dir:?}\"' EXIT",
         (
             '    curl -fsSL -o "$dir/$tarball" '
             '"https://github.com/gitleaks/gitleaks/releases/download/v${version}/${tarball}"'

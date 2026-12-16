@@ -263,6 +263,21 @@ class AzureGitleaksPinned(unittest.TestCase):
         )
         self.assertIn('tarball="gitleaks_${version}_linux_x64.tar.gz"', gate)
 
+    def test_removes_download_directory_when_curl_fails(self):
+        gate = AZURE_GATE.read_text(encoding="utf-8")
+        before_display_name, _ = gate.split('    displayName: "gitleaks (Secrets)"', 1)
+        script = before_display_name.rsplit("  - script: |\n", 1)[1]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            download = subprocess.run(
+                ["bash", "-c", "curl() { return 7; }\n" + script],
+                env={**os.environ, "TMPDIR": temp_dir},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(download.returncode, 7, download.stderr)
+            self.assertEqual(list(Path(temp_dir).iterdir()), [])
+
 
 # A curl call without -f/--fail exits 0 on an HTTP error and hands the error page on,
 # so the step fails later with a misleading message, or not at all (#377).
