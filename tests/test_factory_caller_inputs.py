@@ -365,20 +365,29 @@ class PrIssueLinks(unittest.TestCase):
 
 
 class ConflictMerge(unittest.TestCase):
+    def setUp(self):
+        self.workflow = read("conflict-merge.yml")
+        self.inputs = job_block(github_job(self.workflow, "conflict-merge"), "with")
+
     def test_conflict_merge_runs_the_implementers_checks(self):
-        conflict_merge = job_block(
-            github_job(read("conflict-merge.yml"), "conflict-merge"), "with"
-        )
         implementer = job_block(
             github_job(read("implementer.yml"), "implement"), "with"
         )
         for key in ("check_command", "setup_command", "submodules"):
             with self.subTest(input=key):
-                self.assertEqual(conflict_merge[key], implementer[key])
+                self.assertEqual(self.inputs[key], implementer[key])
 
     def test_pushes_only_trigger_on_main(self):
+        self.assertRegex(self.workflow, r"(?m)^  push:\n    branches: \[main\]$")
+
+    def test_pushes_and_default_dispatches_plan_only(self):
+        self.assertEqual(
+            self.inputs["dry_run"],
+            "${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}",
+        )
         self.assertRegex(
-            read("conflict-merge.yml"), r"(?m)^  push:\n    branches: \[main\]$"
+            self.workflow,
+            r"(?m)^      dry_run:\n(?:        .*\n)*        default: true$",
         )
 
 

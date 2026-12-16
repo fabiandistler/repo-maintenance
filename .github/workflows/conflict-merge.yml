@@ -16,6 +16,9 @@ on:
 permissions: {}
 jobs:
   conflict-merge:
+    # The gate reads contents and posts PR markers, the fix reads contents,
+    # the push exchanges an OIDC token for the App token, and the hand-off
+    # writes PR comments and issue labels.
     permissions:
       contents: read
       pull-requests: write
@@ -24,7 +27,7 @@ jobs:
     uses: fabiandistler/agents/.github/workflows/factory-conflict-merge.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
     with:
       pr: ${{ inputs.pr }}
-      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      dry_run: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
       check_command: |
         status=0
         scripts/maintenance-baseline.sh || status=1
