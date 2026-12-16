@@ -59,11 +59,16 @@ class CheckStatusOutcomes(unittest.TestCase):
     def test_known_outcomes(self):
         self.assertEqual(run_check_status("3", "c", "3=pass"), "")
         self.assertEqual(run_check_status("0", "c", "*=blocked:x"), "")
-        self.assertEqual(run_check_status("4", "c", "3=blocked:x"), "")
         self.assertEqual(
             run_check_status("2", "c", "*=blocked:x {status}"), "[blocked] c: x 2\n"
         )
         self.assertEqual(run_check_status("2", "c", "2|5=skip"), "[skipped] c\n")
+
+    def test_unmatched_failure_is_not_checked(self):
+        self.assertEqual(
+            run_check_status("4", "c", "3=blocked:x"),
+            "[not checked] c: unexpected exit status 4\n",
+        )
 
     def test_unknown_outcome_is_not_checked(self):
         # A mistyped rule must not turn a failing check into a silent pass.
