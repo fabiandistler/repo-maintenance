@@ -1,0 +1,68 @@
+# conflict-merge - the software factory's Conflict merge task (agents ADR-0040, spec
+# agents#1461): when main moves, a model-free gate finds the open bot pull requests
+# (agent/, maintenance/ and claude/ branches) that GitHub reports as conflicted, and a
+# fix and a push leg merge main into each. A thin caller: the gate, the concurrency, the
+# timeouts, the prompt and the hand-off live in fabiandistler/agents.
+#
+# Triggers: a push to main, which only plans and writes nothing (the called file says
+# why); a manual run, dry unless dry_run is set to false, the only run that fixes. No
+# schedule: agents keeps the clock for its own caller (agents
+# docs/agents/factory-onboarding.md, "Caller templates").
+#
+# A fix pushed to a maintenance/ PR gets no automated review: pr-review.yml skips that
+# prefix and maintenance-pr-review.yml runs on `opened` only.
+#
+# The pin is shared by the twelve factory callers (header of triage-label.yml);
+# tests/test_factory_callers.py guards trigger, permissions, pin and secret, and
+# tests/test_factory_caller_inputs.py the implementer's checks.
+name: conflict-merge
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number; empty plans every open pull request
+        required: false
+        type: string
+      dry_run:
+        description: Plan and write nothing
+        required: false
+        type: boolean
+        default: true
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  conflict-merge:
+    # The gate posts try markers with pull-requests, the fix job reads contents, the
+    # push job exchanges id-token for the App token, and the hand-off job labels and
+    # comments with pull-requests and issues. GitHub refuses to start the run if the
+    # cap is lower.
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    uses: fabiandistler/agents/.github/workflows/factory-conflict-merge.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
+    with:
+      pr: ${{ inputs.pr }}
+      # A push only plans in the called file; a manual run is dry unless set false.
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      # implementer.yml's check, setup and submodules, so a resolution passes what
+      # maintenance-gate runs (tests/test_factory_caller_inputs.py keeps them equal).
+      check_command: |
+        status=0
+        scripts/maintenance-baseline.sh || status=1
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" run --all-files --show-diff-on-failure || status=1
+        exit "$status"
+      setup_command: |
+        pipx install uv==0.13.0
+        prek="$(sed -n 's/^PREK=//p' scripts/maintenance-baseline.sh)"
+        uvx "prek@${prek:?no PREK= line in scripts/maintenance-baseline.sh}" --version
+      submodules: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

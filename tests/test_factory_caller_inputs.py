@@ -2,10 +2,10 @@
 
 The PR review leaves maintenance PRs to maintenance-pr-review.yml, the implementer's check
 and setup run what maintenance-gate runs, the implementer names the queue that starts its
-waiting issues (#205), Rework runs the implementer's checks, the review retry follows and
-dispatches the PR review and Fix watches exactly this repository's factory callers. What
-every caller must satisfy, its events, scopes, pin and secret, is guarded in
-tests/test_factory_callers.py.
+waiting issues (#205), Rework and the Conflict merge run the implementer's checks, the
+review retry follows and dispatches the PR review and Fix watches exactly this repository's
+factory callers. What every caller must satisfy, its events, scopes, pin and secret, is
+guarded in tests/test_factory_callers.py.
 
 Run: python3 -m unittest tests/test_factory_caller_inputs.py
 """
@@ -309,6 +309,31 @@ def cron_minutes(workflow: str) -> list[str]:
     ]
 
 
+class ConflictMerge(unittest.TestCase):
+    def setUp(self):
+        self.workflow = read("conflict-merge.yml")
+        self.inputs = job_block(github_job(self.workflow, "conflict-merge"), "with")
+        self.implementer = job_block(
+            github_job(read("implementer.yml"), "implement"), "with"
+        )
+
+    def test_the_model_runs_the_implementers_checks(self):
+        for key in ("check_command", "setup_command", "submodules"):
+            with self.subTest(input=key):
+                self.assertEqual(self.inputs[key], self.implementer[key])
+
+    def test_a_push_to_main_plans_and_only_a_manual_run_is_dry(self):
+        # The called gate only plans on a push (agents factory-conflict-merge.yml).
+        self.assertRegex(
+            top_level(self.workflow, "on"), r"(?m)^  push:\n    branches: \[main\]$"
+        )
+        self.assertEqual(
+            self.inputs["dry_run"],
+            "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}",
+        )
+        self.assertRegex(self.workflow, r"(?m)^        default: true$")
+
+
 class ReviewRetry(unittest.TestCase):
     # agents scripts/review_retry.py dispatches pr-review.yml with `pr` and `dry_run`
     # (ADR-0029); a review it dispatched itself starts no workflow_run (agents #858).
@@ -376,6 +401,7 @@ class FixTask(unittest.TestCase):
         "retro.yml",
         "implementer-queue.yml",
         "review-retry.yml",
+        "conflict-merge.yml",
     )
 
     def setUp(self):

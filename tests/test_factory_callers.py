@@ -1,6 +1,6 @@
-"""Guards the eleven callers of the software factory's reusable workflows (#153, #162, #205).
+"""Guards the twelve callers of the software factory's reusable workflows (#153, #162, #205).
 
-Each caller runs a workflow of fabiandistler/agents in this repository, five of them with
+Each caller runs a workflow of fabiandistler/agents in this repository, six of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
 events that start a caller, the scopes it grants, the agents commit it pins and how it
 passes the secret. The inputs that tie the callers to this repository are checked in
@@ -57,8 +57,14 @@ CALLERS = {
         "triage",
         {"issues": ["opened", "labeled"], "workflow_dispatch": None},
         # actions: write for publish, which dispatches implementer-queue.yml after
-        # it sets ready-for-agent (agents ADR-0039).
-        {"actions": "write", "contents": "read", "issues": "write"},
+        # it sets ready-for-agent (agents ADR-0039); id-token: write for the model
+        # job's workload identity federation (agents ADR-0041).
+        {
+            "actions": "write",
+            "contents": "read",
+            "id-token": "write",
+            "issues": "write",
+        },
         takes_api_key=True,
     ),
     "pr-review.yml": Caller(
@@ -79,6 +85,8 @@ CALLERS = {
             "pull-requests": "write",
             "issues": "write",
             "statuses": "write",
+            # The review's workload identity federation (agents ADR-0041).
+            "id-token": "write",
         },
         dangerous_trigger="pull_request_target",
         takes_api_key=True,
@@ -177,6 +185,22 @@ CALLERS = {
         {"actions": "write", "pull-requests": "write"},
         takes_secret=False,
         dangerous_trigger="workflow_run",
+    ),
+    "conflict-merge.yml": Caller(
+        "factory-conflict-merge.yml",
+        "conflict-merge",
+        # No schedule: agents keeps the clock for its own caller (agents
+        # docs/agents/factory-onboarding.md, "Caller templates").
+        {"push": None, "workflow_dispatch": None},
+        # pull-requests: write for the gate's try markers, contents: read for the
+        # fix job, id-token: write for the push job's App token, issues: write for
+        # the hand-off (agents ADR-0040).
+        {
+            "contents": "read",
+            "pull-requests": "write",
+            "issues": "write",
+            "id-token": "write",
+        },
     ),
 }
 
