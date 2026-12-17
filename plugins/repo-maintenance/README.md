@@ -66,7 +66,7 @@ first; uncommitted changes or untracked files stop it.
   On GitHub that is `maintenance-gate` (plus zizmor for workflow security),
   `maintenance-new-deps` for Python and R projects (with `scripts/maintenance-new-deps.py`),
   `maintenance-python-eol` for Python projects (with `scripts/maintenance-python-eol.py`),
-  and, for uv projects, `maintenance-deps-audit`.
+  and, for uv projects, `maintenance-deps-audit` and `maintenance-licenses`.
 - `.github/dependabot.yml` on GitHub, so the SHA-pinned actions stay current: weekly, with a
   7-day cooldown, for the actions and each package ecosystem Dependabot supports in the repo
   (R has none), and for the hook revs in `.pre-commit-config.yaml`. An existing config gets
@@ -137,7 +137,7 @@ have run.
 
 | Layer | Decides | Examples |
 |---|---|---|
-| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
+| CI gate (blocks) | The tool | gitleaks, ruff default rules, bandit, lintr (via the repo's `.lintr`), zizmor, invisible characters in instruction files, `uv audit` on lockfile PRs, GPL/AGPL dependency licenses and missing or unused dependencies (deptry) on lockfile PRs, Python EOL on `pyproject.toml` / `.python-version` PRs |
 | CI report (flags) | The tool | `maintenance-new-deps`: new dependencies missing from, or brand-new on, PyPI/CRAN |
 | Scanner (finds) | `maintenance-scan.sh`, `maintenance-assets.py check` | `renv::vulns`, OSV CRAN advisories vs. `DESCRIPTION`, pip-audit (no `uv.lock`), `__all__` and grep candidates, copies that drifted from the installed plugin |
 | Catalog (judges) | `maintenance-run` | Breaking-change risk, is this export really dead, doc drift, error edges |
@@ -225,7 +225,7 @@ plugins/repo-maintenance/
   assets/maintenance-python-eol.py           Python end-of-life check, run by maintenance-python-eol
   assets/maintenance-instruction-unicode.py  invisible characters in instruction files, run by both maintenance gates
   assets/maintenance-r-advisories.py         R advisory check (OSV CRAN vs. DESCRIPTION), run by the scanner
-  assets/ci/                                 CI: GitHub Actions (gate, deps audit, new deps, Python EOL), Azure Pipelines
+  assets/ci/                                 CI: GitHub Actions (gate, deps audit, licenses, new deps, Python EOL), Azure Pipelines
   docs/ci-gates.md                           details of each CI gate and report: what it checks, why it blocks or only reports
 ```
 
@@ -277,5 +277,11 @@ line in the `deps-audit` catalog job or remove it.
 
 The zizmor job has its own review date: 2027-03-01. If it has not produced a single finding
 in any target repo by then, raise it to `persona: pedantic` or remove it.
+
+The `maintenance-licenses` gate has its own review date: 2027-03-16. Its two blocking steps
+are reviewed separately. If the license step has not blocked a real GPL or AGPL dependency in
+any target repo by then, demote it to a line in the `deps-audit` catalog job or remove it. If
+the deptry step has not blocked a real missing or unused dependency in any target repo by
+then, remove it.
 
 Origin: prompt idea by Fabian Distler, 2026-09-01, developed with the `idee-zu-artefakt` skill.

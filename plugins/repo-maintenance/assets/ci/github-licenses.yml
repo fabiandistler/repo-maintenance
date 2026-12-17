@@ -1,0 +1,82 @@
+# maintenance-licenses - fails a PR when a runtime dependency (direct or transitive) of a
+# uv project is licensed GPL or AGPL: copyleft that can pull the whole codebase under its
+# terms. LGPL, MPL and permissive licenses pass. A license the tool cannot classify is
+# listed in the job summary with a warning annotation and does not fail the job.
+#
+# Tool: license-audit. It reads the licenses of the environment that `uv sync --locked`
+# installs from uv.lock, so it checks the locked versions and only the runtime set (no
+# dependency groups, no extras). The policy `weak-copyleft` denies the categories
+# strong-copyleft (GPL) and network-copyleft (AGPL). licensecheck was not used: it
+# resolves pyproject.toml on its own instead of reading uv.lock, reads every group from
+# uv.lock, and judges GPL-3.0 or AGPL against the project's own license, not as a fixed
+# rule (a project without a license field fails on an MPL dependency).
+#
+# A license string that is no SPDX identifier, such as "GNU GPLv2 (with FOSS License
+# Exception)", counts as unknown: it shows up in the summary, not as a failure. Exceptions
+# and classifications go in the repo's [tool.license-audit] table (`ignored-packages`,
+# `overrides`, `license-classifications`); the --policy flag below overrides its `policy`.
+#
+# No schedule: a dependency's license does not change while uv.lock stays the same.
+# Separate from maintenance-gate on purpose: a paths filter on that workflow would also
+# switch off gitleaks, ruff and zizmor for every other PR.
+#
+# The same job also fails a PR whose runtime code imports a package the project does not
+# declare (deptry DEP001, or DEP004 for a dev-only dependency), or that declares a runtime
+# dependency its code never imports (DEP002, or DEP005 for a standard-library module).
+# deptry runs inside the environment the install step builds, so it maps each installed
+# package to the modules it provides. A transitive import (DEP003) is reported as a
+# warning annotation, not failed. A false positive, such as a dynamic import,
+# a plugin entry point or an extra's module (extras are not installed), is silenced in the
+# repo's [tool.deptry] table (`per_rule_ignores`, `package_module_name_map`), never here:
+# the gate passes no deptry option that would override that table.
+#
+# Needs uv.lock.
+#
+# Location: .github/workflows/maintenance-licenses.yml
+name: maintenance-licenses
+
+on:
+  pull_request:
+    paths: ["pyproject.toml", "uv.lock"]
+
+permissions:
+  contents: read
+
+jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Runtime dependencies only, at the locked versions; the project itself is not
+      # built. --locked fails on a uv.lock that does not match pyproject.toml.
+      - name: install the runtime dependencies
+        run: uv sync --locked --no-default-groups --no-install-project
+      # `analyze` exits 0 whatever it finds, so this step never hides the next one.
+      - name: unknown licenses (report)
+        run: |
+          uvx license-audit@1.0.0 analyze --format json > "$RUNNER_TEMP/licenses.json"
+          jq -r '.packages[] | select(.category == "unknown")
+            | "::warning title=unknown license::\(.name) \(.version): license not classified, check it by hand"' \
+            "$RUNNER_TEMP/licenses.json"
+          jq -r '[.packages[] | select(.category == "unknown")]
+            | if length == 0 then "No runtime dependency with an unknown license."
+              else "### Runtime dependencies with an unknown license\n\nNot failed: check each license by hand.\n\n| Package | Version | Declared license |\n|---|---|---|\n"
+                + (map("| \(.name) | \(.version) | \((.declared_license // "none") | gsub("\\|"; "\\|")) |") | join("\n"))
+              end' \
+            "$RUNNER_TEMP/licenses.json" >> "$GITHUB_STEP_SUMMARY"
+      # Exit 1 on a GPL or AGPL dependency, on a package uv.lock names but the
+      # environment lacks, or when the check cannot run.
+      - name: GPL / AGPL dependencies (blocking)
+        run: uvx license-audit@1.0.0 --policy weak-copyleft check --no-fail-on-unknown
+      # deptry exits 1 on any finding, a transitive one (DEP003) too, so on exit 1 jq
+      # decides: it fails on any other finding, and also when deptry crashed and wrote no
+      # report. DEP003 findings show up as warning annotations.
+      - name: missing / unused dependencies (blocking)
+        run: >-
+          uv run --no-sync --with deptry==0.25.1 deptry . --no-ansi
+          --github-output --github-warning-errors DEP003
+          --json-output "$RUNNER_TEMP/deptry.json"
+          || jq -e 'all(.[]; .error.code == "DEP003")' "$RUNNER_TEMP/deptry.json"

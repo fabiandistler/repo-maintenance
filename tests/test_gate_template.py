@@ -28,6 +28,8 @@ curl (#377): without -f/--fail curl exits 0 on an HTTP error and hands the error
 so a step fails later with a misleading message (`gzip: stdin: not in gzip format`), or
 not at all. Every curl call in the templates and in this repo's own gate passes it.
 
+The licenses workflow (#425, #426) is guarded in tests/test_gate_licenses.py.
+
 What makes a gate block (its jobs, triggers, scopes and blocking steps) is pinned in
 tests/test_gate_shape.py (#200).
 
@@ -49,6 +51,7 @@ BOOTSTRAP = (
 )
 GATE = ROOT / "plugins/repo-maintenance/assets/ci/github-maintenance-gate.yml"
 DEPS_AUDIT = ROOT / "plugins/repo-maintenance/assets/ci/github-deps-audit.yml"
+LICENSES = ROOT / "plugins/repo-maintenance/assets/ci/github-licenses.yml"
 AZURE_GATE = ROOT / "plugins/repo-maintenance/assets/ci/azure-maintenance-gate.yml"
 PYTHON_HOOKS = (
     ROOT / "plugins/repo-maintenance/skills/prek-hooks/references/fragments/python.yaml"
@@ -164,14 +167,14 @@ class InstructionUnicodeInBothGates(unittest.TestCase):
 
 class SetupUvPin(unittest.TestCase):
     """setup-uv (#177): Dependabot does not read assets/ci/, so the shipped templates
-    are bumped by hand. Both GitHub templates pin the same full commit SHA, and that is
-    v10.4.2 (tag v10.4.2 -> 36300bab3f61b84e19f32b6bd26b7897f3c7e951).
+    are bumped by hand. The GitHub templates that set up uv pin the same full commit SHA,
+    and that is v10.4.2 (tag v10.4.2 -> 36300bab3f61b84e19f32b6bd26b7897f3c7e951).
     """
 
     PIN = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
-    def test_both_github_templates_pin_setup_uv_v10_4_2(self):
-        for workflow in (GATE, DEPS_AUDIT):
+    def test_github_templates_pin_setup_uv_v10_4_2(self):
+        for workflow in (GATE, DEPS_AUDIT, LICENSES):
             with self.subTest(workflow=workflow.name):
                 uses = re.findall(
                     r"uses: (astral-sh/setup-uv@.*)$",

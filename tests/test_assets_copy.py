@@ -86,6 +86,7 @@ PYTHON_EOL = {
     ".github/workflows/maintenance-python-eol.yml",
 }
 DEPS_AUDIT = {".github/workflows/maintenance-deps-audit.yml"}
+LICENSES = {".github/workflows/maintenance-licenses.yml"}
 UNICODE = {"scripts/maintenance-instruction-unicode.py"}
 CI_ONLY = {
     "github": UNICODE | {GATE},
@@ -97,7 +98,7 @@ BY_MARKERS = {
     (): (set(), set()),
     ("pyproject.toml",): (PYTHON_BACKEND, NEW_DEPS | PYTHON_EOL),
     ("pyproject.toml", ".python-version"): (PYTHON_BACKEND, NEW_DEPS | PYTHON_EOL),
-    ("uv.lock",): (set(), DEPS_AUDIT),
+    ("uv.lock",): (set(), DEPS_AUDIT | LICENSES),
 }
 
 
@@ -184,6 +185,21 @@ class Copy(TempRepo):
         self.touch("pyproject.toml", "uv.lock")
         self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
         self.assertIn(".github/workflows/maintenance-deps-audit.yml", self.files())
+
+    def test_uv_project_gets_the_licenses_gate_with_its_lock_row(self):
+        self.touch("pyproject.toml", "uv.lock")
+        self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
+        target = ".github/workflows/maintenance-licenses.yml"
+        self.assertIn(target, self.files())
+        self.assertEqual(
+            self.lock_rows()[target][:3], [target, "assets/ci/github-licenses.yml", SHA]
+        )
+
+    def test_a_project_without_uv_lock_gets_no_licenses_gate(self):
+        # The gate runs `uv sync --locked`; requirements-only projects have no uv.lock.
+        self.touch("pyproject.toml", "requirements.txt")
+        self.run_ok("copy", "--ci", "github", "--plugin-sha", SHA)
+        self.assertNotIn(".github/workflows/maintenance-licenses.yml", self.files())
 
     def test_r_package_without_ci(self):
         self.touch("DESCRIPTION")

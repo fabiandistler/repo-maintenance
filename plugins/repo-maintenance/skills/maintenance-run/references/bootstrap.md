@@ -113,6 +113,31 @@ The same applies to ruff: the gate runs `ruff check .` with ruff's default rule 
 gate pins, before opening the PR and list the findings in the PR description.
 Fixing them is not part of the bootstrap PR.
 
+In a repo with a `uv.lock`, the `maintenance-licenses` gate checks every runtime dependency,
+so a GPL or AGPL dependency that is already there fails the next PR that touches
+`pyproject.toml` or `uv.lock`. Run the gate's two commands, with the license-audit version the
+gate pins, before opening the PR:
+
+```bash
+uv sync --locked --no-default-groups --no-install-project
+uvx license-audit@<version> --policy weak-copyleft check --no-fail-on-unknown
+```
+
+List the packages it fails on, and the packages it reports with an unknown license, in the PR
+description. Removing or replacing them is not part of the bootstrap PR.
+
+The same gate runs deptry in that environment, so a missing or unused dependency that is
+already there fails the next such PR too. Run its command, with the deptry version the gate
+pins, after the `uv sync` above:
+
+```bash
+uv run --no-sync --with deptry==<version> deptry .
+```
+
+List its DEP001, DEP002, DEP004 and DEP005 findings in the PR description. Its DEP003
+(transitive) findings are only warnings in the gate, so leave them out. Declaring, removing or
+ignoring the others in `[tool.deptry]` is not part of the bootstrap PR.
+
 In an R package (the repo has a `DESCRIPTION`), read `bootstrap-r.md` and do
 both of its steps before opening the PR: list the r-lint gate's pre-existing findings, and
 add the bootstrap's own files to `.Rbuildignore`.

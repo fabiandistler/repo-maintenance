@@ -6,7 +6,8 @@ what makes a gate block, per template in plugins/repo-maintenance/assets/ci/ and
 set, the triggers with their branch and paths filters, no continue-on-error and no
 swallowed exit code, the blocking steps line by line with their flags, and scopes no
 wider than today. Action refs, the zizmor
-`version`, the `uvx <tool>@<version>` pins of ruff and bandit and the Azure gitleaks
+`version`, the `uvx <tool>@<version>` pins of ruff and bandit, the
+`--with deptry==<version>` pin and the Azure gitleaks
 `version=`/`sha256=` are not pinned here (test_assets_pins.py, tests/test_gate_template.py
 and the baseline's zizmor cover them), so a pin bump never needs an edit below.
 tests/test_gate_mutations.py breaks each property on purpose and checks that this file
@@ -25,6 +26,17 @@ import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tests.gate_shape_support import (
+    SWALLOWED,
+    azure_step,
+    azure_steps,
+    block,
+    children,
+    code_lines,
+    github_step,
+    without_comment,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 UNICODE_RUN = "python3 scripts/maintenance-instruction-unicode.py"
 
@@ -34,98 +46,6 @@ OWN_GATE = ".github/workflows/maintenance-gate.yml"
 
 def read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
-
-
-def code_lines(text: str) -> list[str]:
-    """TEXT's lines without blank and comment-only lines."""
-    return [
-        line
-        for line in text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
-
-
-def without_comment(line: str) -> str:
-    return re.sub(r"\s+#.*$", "", line)
-
-
-def without_tool_pin(line: str) -> str:
-    """LINE with `uvx TOOL@VERSION` as `uvx TOOL` (pins, guarded elsewhere)."""
-    return re.sub(r"(\buvx [\w.-]+)@\S+", r"\1", line)
-
-
-def without_download_pin(line: str) -> str:
-    """LINE with an Azure `version=`/`sha256=` assignment's value as `<pin>` (guarded
-    in tests/test_gate_template.py)."""
-    return re.sub(r"^(\s*(?:version|sha256)=)\S+$", r"\1<pin>", line)
-
-
-def children(lines: list[str], indent: int) -> dict[str, list[str]]:
-    """The keys at INDENT in LINES, each with the lines below it (dedented, comments dropped)."""
-    out: dict[str, list[str]] = {}
-    key = None
-    for line in lines:
-        depth = len(line) - len(line.lstrip(" "))
-        if depth == indent:
-            key = line.strip().removesuffix(":").split(":")[0]
-            value = without_comment(line).partition(":")[2].strip()
-            out[key] = [value] if value else []
-        elif depth > indent and key is not None:
-            out[key].append(line[indent + 2 :])
-    return out
-
-
-def block(workflow: str, key: str) -> list[str]:
-    """The code lines of the top-level block KEY, its `KEY:` line excluded."""
-    lines = code_lines(workflow)
-    for i, line in enumerate(lines):
-        if line.startswith(f"{key}:"):
-            rest = []
-            for below in lines[i + 1 :]:
-                if not below.startswith(" "):
-                    break
-                rest.append(below)
-            if line.rstrip() != f"{key}:":
-                rest.insert(0, "  " + line.partition(":")[2].strip())
-            return rest
-    raise AssertionError(f"no top-level {key}:")
-
-
-def github_step(workflow: str, name: str) -> list[str]:
-    """The step called NAME: its code lines, dedented, without `uses:` and `version:` lines
-    (pins, guarded elsewhere)."""
-    lines = code_lines(workflow)
-    for i, line in enumerate(lines):
-        if line.strip() == f"- name: {name}":
-            indent = len(line) - len(line.lstrip(" "))
-            step = [line[indent:]]
-            for below in lines[i + 1 :]:
-                if len(below) - len(below.lstrip(" ")) <= indent:
-                    break
-                step.append(below[indent:])
-            return [
-                without_tool_pin(s)
-                for s in step
-                if not re.match(r"\s*(?:- )?(?:uses|version):", s)
-            ]
-    raise AssertionError(f"no step {name!r}")
-
-
-def azure_steps(pipeline: str) -> list[list[str]]:
-    """Each Azure step: its code lines, dedented by the step indent."""
-    steps: list[list[str]] = []
-    for line in block(pipeline, "steps"):
-        if line.startswith("  - "):
-            steps.append([])
-        steps[-1].append(line[2:])
-    return steps
-
-
-def azure_step(pipeline: str, display_name: str) -> list[str]:
-    for step in azure_steps(pipeline):
-        if f'  displayName: "{display_name}"' in step:
-            return [without_download_pin(without_tool_pin(line)) for line in step]
-    raise AssertionError(f"no Azure step {display_name!r}")
 
 
 @dataclass(frozen=True)
@@ -237,6 +157,47 @@ GITHUB_GATES = [
         },
         {"Python end of life (blocking)": ["--mode block"]},
     ),
+    # Blocks on GPL / AGPL runtime dependencies (#425) and on missing or unused
+    # dependencies (deptry, #426); the install step decides which dependencies count,
+    # so it is pinned too. No schedule: licenses and imports do not drift.
+    GithubGate(
+        f"{CI}/github-licenses.yml",
+        ["licenses"],
+        {"pull_request": ['paths: ["pyproject.toml", "uv.lock"]']},
+        {TOP: READ},
+        {
+            "install the runtime dependencies": [
+                "- name: install the runtime dependencies",
+                "  run: uv sync --locked --no-default-groups --no-install-project",
+            ],
+            "GPL / AGPL dependencies (blocking)": [
+                "- name: GPL / AGPL dependencies (blocking)",
+                (
+                    "  run: uvx license-audit --policy weak-copyleft check"
+                    " --no-fail-on-unknown"
+                ),
+            ],
+            "missing / unused dependencies (blocking)": [
+                "- name: missing / unused dependencies (blocking)",
+                "  run: >-",
+                "    uv run --no-sync --with deptry deptry . --no-ansi",
+                "    --github-output --github-warning-errors DEP003",
+                '    --json-output "$RUNNER_TEMP/deptry.json"',
+                (
+                    "    || jq -e 'all(.[]; .error.code == \"DEP003\")'"
+                    ' "$RUNNER_TEMP/deptry.json"'
+                ),
+            ],
+        },
+        {
+            "install the runtime dependencies": ["--locked"],
+            "GPL / AGPL dependencies (blocking)": ["--policy weak-copyleft", " check"],
+            "missing / unused dependencies (blocking)": [
+                "--github-warning-errors DEP003\n",
+                "|| jq -e",
+            ],
+        },
+    ),
     # A report, not a gate: its triggers, jobs and scopes are pinned, its step is not.
     GithubGate(
         f"{CI}/github-new-deps.yml",
@@ -284,9 +245,6 @@ GITHUB_GATES = [
 # A command that cannot fail: `|| true`, `|| :`, `|| exit 0`, `|| (exit 0)`, `|| echo`,
 # `set +e`, `; true`. Best effort: other forms (`|| /bin/true`, `! cmd`) are not matched,
 # so the line-by-line step tables stay the authoritative check for the blocking steps.
-SWALLOWED = re.compile(
-    r"\|\|\s*(?:true\b|:(?=\s|$|[;)])|exit\s+0\b|\(\s*exit\s+0\s*\)|echo\b)|\bset\s+\+e\b|;\s*(?:true|exit\s+0)\s*$"
-)
 RANK = {"none": 0, "read": 1, "write": 2}
 
 
