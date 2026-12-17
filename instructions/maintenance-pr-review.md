@@ -52,9 +52,9 @@ Check each of these and FAIL on any breach:
 
 ## The standards this PR is held to
 
-Read `instructions/review-standards.md` from this checkout and check the diff against it.
-Report every finding, of either axis, as its *How findings are reported* says. A breach of
-one of its rules fails the PR; a judgement call it marks as such does not, on its own.
+Read the pinned code review conventions at `review-criteria/code-review-conventions.md`
+and apply the repository-specific rules in `instructions/review-standards.md`. A breach of a
+repository-specific rule fails the PR. A judgement call alone does not fail it.
 
 Keep the two axes apart in each finding: say whether it breaks the spec above or a rule of
 the standards, and which one.
@@ -69,7 +69,7 @@ Return the structured result, nothing else:
 - `summary`: two or three sentences for the maintainer: what the PR does and, on FAIL, the
   decisive reason.
 - `findings`: one entry per problem, with `file`, `line` and `finding` (what is wrong and
-  which rule it breaks, in one or two sentences, starting with its cost class), filled in
-  and ordered as the standards' *How findings are reported* says; the comment shows them in
-  this order. A PASS may carry findings that do not break a rule; a FAIL carries at least
-  the one that does.
+  which rule it breaks, in one or two sentences, starting with its cost class). Use the
+  line number in the new version of the file, or line `0` for findings on the PR as a
+  whole. Apply the ordering in the shared conventions with the `PR` class first.
+  A PASS may carry advisory findings. A FAIL carries at least one finding that fails a rule.

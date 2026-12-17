@@ -1,40 +1,17 @@
 # Review standards
 
-The standards axis of the automated review of maintenance PRs (#133, #136). The review reads
-this file from the default branch, next to `instructions/maintenance-pr-review.md`; change it
-by PR like any other file. The software factory's PR review, which reviews every other PR,
-reads it from the default branch too (`standards_path` in `.github/workflows/pr-review.yml`,
-#153).
-
-It is a copy, not a link: the review runner cannot read the maintainer's home directory. Each
-rule names the file in this repo it comes from, so a rule that drifts from its source can be
-found. The maintainer's global coding standards were not available when this file was first
-written; rules from them belong here, each with its source, added by PR.
+Repository-specific review criteria for the factory review and the maintenance PR review.
+Both read this file from the default branch. The agents pin in
+`.github/workflows/pr-review.yml` supplies the shared code review conventions.
 
 ## How findings are reported
 
-These three conventions come from spec #133 (user stories 6 to 8).
-
-1. **Every finding names its file and line**: the line in the new version of the file. Line
-   `0` only when the finding concerns the PR as a whole, such as its size or its scope.
-2. **Findings are ordered by cost to change later**, most expensive first:
-   1. **API surface**: what a caller, a target repo or a scheduled run relies on. Here that is
-      everything under `plugins/repo-maintenance/` that ships (assets, skill procedures, the
-      catalog template, CI gates), the command-line flags, exit codes and output formats of
-      the shipped scripts, the manifests, a workflow's trigger and permissions, and any path
-      another file finds by name (the weekly routine prompt is found by its path). A shipped
-      change reaches every target repo at its next plugin update (`README.md`, *Updates*).
-   2. **Implementation**: code behind that surface that no caller sees.
-   3. **Docs**: `README.md`, the plugin README, `GLOSSARY.md`, `docs/`.
-   4. **Tests**: `tests/`, `test/`.
-
-   Findings about the PR as a whole, cost class `PR`, come before all of these: they decide
-   whether the PR should exist in this shape at all. A finding starts with its cost class:
-   `PR`, `API surface`, `Implementation`, `Docs` or `Tests`.
-3. **A complaint a linter could catch is reported once, as a missing CI gate.** Formatting,
-   naming patterns, line length, import order and the like: one finding that names the tool
-   or rule that would catch it and the first occurrence's file and line, never one finding
-   per occurrence. If a gate listed below already covers it, do not report it: CI decides.
+For this repository, **API surface** includes everything shipped under
+`plugins/repo-maintenance/` (assets, skill procedures, the catalog template and CI gates),
+the CLI flags, exit codes and output formats of shipped scripts, the manifests, workflow
+triggers and permissions, and any path another file finds by name. A shipped change reaches
+each target repository at its next plugin update (see *Updates* in `README.md`).
+Report findings about the PR's overall size or scope first, under the cost class `PR`.
 
 ## Already decided by CI
 
@@ -95,8 +72,9 @@ finding is a judgement call; a judgement call alone does not fail the PR.
    script, asset or top-level path updates the places that list it: both READMEs (the
    repository layout table included), `SKILL.md`, the catalog template. Source:
    `docs/maintenance-scanners.md` (doc-drift row).
-9. **A rule lives in one place.** A rule restated in a second file, instead of referenced,
-   is a finding (judgement call). Source: `docs/maintenance-scanners.md` (semantic-duplication row).
+9. **Maintenance rules reference their catalog entry.** A copy of a job or scanner rule in a
+   second skill, template or repository guide is a finding (judgement call). Source:
+   `docs/maintenance-scanners.md` (semantic-duplication row).
 10. **Instruction files are checked for invisible characters.** A new instruction file lies
     where the instruction-unicode gate scans, as its `--help` lists it (the docstring of
     `plugins/repo-maintenance/assets/maintenance-instruction-unicode.py`), or is named with

@@ -164,6 +164,47 @@ class InstructionSource(WorkflowCase):
                     r"|refs/pull/|pull_request\.head\.(?:sha|ref)",
                 )
 
+    def test_shared_conventions_use_the_factory_review_pin(self):
+        step = step_named(self.steps, "Fetch shared review conventions")
+        caller = ROOT / ".github/workflows/pr-review.yml"
+        (agents_sha,) = re.findall(
+            r"factory-pr-review\.yml@([0-9a-f]{40})", caller.read_text(encoding="utf-8")
+        )
+        expected_path = "review-criteria/code-review-conventions.md"
+        self.assertIn(expected_path, self.review_step())
+        with tempfile.TemporaryDirectory() as worktree_dir:
+            worktree = Path(worktree_dir)
+            workflows = worktree / ".github/workflows"
+            workflows.mkdir(parents=True)
+            (workflows / caller.name).write_bytes(caller.read_bytes())
+            gh = worktree / "gh"
+            gh.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8")
+            gh.chmod(0o755)
+            subprocess.run(
+                ["bash", "-eo", "pipefail", "-c", run_script(step)],
+                env={
+                    **os.environ,
+                    "PATH": f"{worktree}{os.pathsep}{os.environ['PATH']}",
+                },
+                cwd=worktree,
+                check=True,
+            )
+            requested = (
+                (worktree / expected_path).read_text(encoding="utf-8").splitlines()
+            )
+        self.assertEqual(
+            requested,
+            [
+                "api",
+                "-H",
+                "Accept: application/vnd.github.raw+json",
+                (
+                    "repos/fabiandistler/agents/contents/instructions/on-demand/"
+                    f"70-code-review-conventions.md?ref={agents_sha}"
+                ),
+            ],
+        )
+
     def test_prompt_and_standards_are_instruction_files_from_the_checkout(self):
         for instruction_file in (PROMPT, STANDARDS):
             with self.subTest(instruction_file=instruction_file.name):
