@@ -45,6 +45,12 @@ _Avoid_: maintenance cycle
 A catalog job executed once on request, outside the rotation, with `/ad-hoc-job`. Its findings go only to the chat: no run record, no maintenance PR, and the job's cooldown is unchanged. It is a way of executing a job, not a kind of job.
 _Avoid_: spot check, ad-hoc run (a run always ends in a maintenance PR)
 
+**repo mode**:
+An ad-hoc job examines the current working tree, including uncommitted changes.
+
+**diff mode**:
+An ad-hoc job examines committed changes since the branch and its chosen base diverged, within the job's diff scope.
+
 **maintenance PR**:
 The one pull request a run opens, on `maintenance/<job>-<YYYY-MM-DD>`, holding a change, a report, or both, and the run record.
 _Avoid_: maintenance branch (names only its head)

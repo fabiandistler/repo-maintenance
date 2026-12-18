@@ -1,12 +1,13 @@
 ---
 name: ad-hoc-job
 description: >-
-  Runs named jobs of the repo-maintenance catalog right now, read-only and in parallel,
-  and answers in the chat: no branch, no PR, no run record. Works in any repo, with or without
-  MAINTENANCE.md. Use when asked to run a maintenance job on request, to review what a
-  branch or PR changes, or for a job's open question such as "where does this code swallow
-  errors?" or "does this logic already exist?".
-argument-hint: "[<job>... | all] [--diff <base>]"
+  Pick repo or --diff jobs. See --list.
+  Repo and diff jobs: deps-audit, doc-drift, dead-exports, error-edges,
+  test-flakiness, perf-quickwins, semantic-duplication, agent-doc-drift.
+  Repo-only jobs: asset-drift, mutation-survivors, hotspots.
+  Repo checks the working tree. --diff checks committed branch changes.
+  Jobs run read-only and report in the chat.
+argument-hint: "[--list | (<job>... | all) [--diff <base>]]"
 disable-model-invocation: true
 ---
 
@@ -26,14 +27,19 @@ evidence rules and abort criteria in
 
 ## Steps
 
-1. **List**, when there are no arguments: one line per row of the mode table, in table
-   order, with the job, its open question from its numbered item under `## Jobs` in
-   `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md` (the question only, without the
-   evidence summary after it), and its *Repo mode* and *Diff mode* cells.
-   Start no agent and stop.
+1. **List or choose**:
+   - With `--list` alone, show one line per row of the mode table, in table order, with
+     its job name, open question and both mode cells. For the open question, read the
+     numbered item under `## Jobs` in `${CLAUDE_PLUGIN_ROOT}/assets/MAINTENANCE.template.md`
+     and leave out the evidence summary. Start no agent and stop.
+   - With no arguments, use the [interactive selection](#interactive-selection). If the
+     interaction tool is unavailable, show the same list and copyable commands for a
+     named job in repo mode and a named job in diff mode. Use an actual job name from
+     the table and show where to enter the base ref. Start no agent and stop.
+   - With explicit job arguments, go straight to validation.
 2. **Validate** every argument before any agent starts. The arguments are one or more job
-   names, or `all` alone, optionally followed by `--diff <base>`. Expand `all` from the mode
-   table, in table order:
+   names, or `all` alone, optionally followed by `--diff <base>`. Reject `--list` mixed with
+   any other argument. Expand `all` from the mode table, in table order:
    - repo mode: every row whose *Repo mode* cell is `yes`, plus the bootstrapped repos only
      row when `maintenance/assets.lock` exists; never the row marked yes, not in `all`
      (that job runs by name only, because it runs for a long time);
@@ -66,6 +72,27 @@ evidence rules and abort criteria in
 
 None of `maintenance-run`'s preconditions apply: no sync of the default branch, no clean
 tree, no open maintenance PR check, no migration, no diff budget.
+
+## Interactive selection
+
+1. Check that the current directory is in a Git worktree before offering to run jobs.
+   Use Claude Code's `AskUserQuestion` for one choice: **Repo · Choose jobs**,
+   **Repo · All available jobs**, **Diff · Choose jobs**, or **Diff · All available jobs**.
+   Describe the mode and note that `all` follows the mode table and its exclusions.
+2. For **Choose jobs**, build the options from the mode table in order. In repo mode,
+   include `mutation-survivors` and offer `asset-drift` only if the repo root has
+   `maintenance/assets.lock`. In diff mode, offer only rows whose *Diff mode* cell is
+   not `no`. Use the job name as the label and the catalog's open question as the
+   description, with any mode-specific scope from the table. Put up to three jobs and
+   one **Skip this group** option in each multi-select question. Ask up to four groups
+   per tool call. Collect the explicitly selected job names and ignore the skip
+   option. If the selection is empty, the user cancels or the answers are incomplete,
+   stop without starting agents. For **All available jobs**, use `all` as the job argument.
+3. In diff mode, ask for a base ref and wait for an explicit answer. If the user
+   cancels, stop. Turn the selections into the corresponding arguments
+   (`<job>...` or `all`, plus `--diff <base>` in diff mode) and continue at validation.
+   Validate text entered through the tool just like typed arguments. If the tool
+   becomes unavailable during selection, use the list fallback from step 1.
 
 ## Modes
 

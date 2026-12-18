@@ -186,6 +186,24 @@ class AdHocSkill(unittest.TestCase):
         rows = table_jobs(self.skill, "Modes")
         self.assertEqual(sorted(rows), sorted(self.jobs))
 
+    def test_preview_lists_jobs_under_their_supported_modes(self):
+        _, frontmatter, _ = self.skill.split("---", 2)
+        preview = " ".join(frontmatter.split())
+        scopes = mode_cells(self.skill, "Diff mode")
+        for label, supports_diff in (
+            ("Repo and diff jobs", True),
+            ("Repo-only jobs", False),
+        ):
+            with self.subTest(label=label):
+                group = re.search(rf"{label}: ([^.]+)\.", preview)
+                self.assertIsNotNone(group, f"description has no {label} list")
+                jobs = [
+                    job
+                    for job, scope in scopes.items()
+                    if (scope != "no") == supports_diff
+                ]
+                self.assertEqual(group[1].split(", "), jobs)
+
     def test_job_runner_defines_every_diff_scope(self):
         # The skill passes the Diff mode cell verbatim; the agent must know what it means.
         scopes = set(mode_cells(self.skill, "Diff mode").values()) - {"no"}
