@@ -100,10 +100,11 @@ Next job:  <name> (due from <date>)
 Requirements: `git`, plus the tools the job's scanner needs, as listed under
 [Maintenance runs](#maintenance-runs). A missing tool becomes a blocked check here too.
 
-In any repo, bootstrapped or not, run `/ad-hoc-job <job>...` or `all` in Claude Code.
-The skill starts only from that command, not from a question in plain words. Each job
-runs as an ad-hoc job and answers in the chat. With no arguments it lists the jobs; add
-`--diff <base>` to review what a branch brings. Modes, what `all` runs, refusals and issues
+Run `/ad-hoc-job` in Claude Code to choose a mode and jobs interactively, or pass job
+names or `all` to run them directly. Add `--diff <base>` to a direct command to review
+the branch's committed changes. The findings appear in the chat. Run `/ad-hoc-job --list`
+to see every job and its modes. Claude shows the list and example commands if the
+selection tool is unavailable. Modes, what `all` runs, refusals and issues
 on request: [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md). What each job does
 read-only: [`agents/job-runner.md`](agents/job-runner.md).
 
