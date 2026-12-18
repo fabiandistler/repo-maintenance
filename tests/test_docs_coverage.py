@@ -196,7 +196,8 @@ class AdHocSkill(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 group = re.search(rf"{label}: ([^.]+)\.", preview)
-                self.assertIsNotNone(group, f"description has no {label} list")
+                if group is None:
+                    self.fail(f"description has no {label} list")
                 jobs = [
                     job
                     for job, scope in scopes.items()

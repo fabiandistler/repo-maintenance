@@ -65,10 +65,26 @@ evidence rules and abort criteria in
    - Job reference: the absolute path of
      `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/references/jobs.md`, where the agent
      reads the job's `## <job>` entry
-4. **Answer** with each agent's findings as it returned them, one section per job in the
-   order of step 2: heading, location, evidence and proposal per finding, or its explicit
-   `Nothing found.` with what it checked. Keep its *Blocked* lines; a blocked scan files no
-   issue. End with one line: `Ad-hoc job: nothing written, cooldown unchanged.`
+   Wait until every agent has returned. Send the user no message while agents still run,
+   not even a status line when one of them finishes: the skill answers once, in step 4.
+4. **Answer** with one overview of all jobs, not one section per job. Number the findings
+   from 1 across all jobs, in the order of step 2 and, within a job, in the order its agent
+   returned them. Start with one table of the findings whose proposal changes something:
+
+   | # | Job | Finding | Location | Proposal |
+   |---|---|---|---|---|
+
+   One row per finding: its heading as the finding, on one line; its first *Where*
+   location, plus `(+<n>)` for the others; its proposal in one line. Below the table, one
+   line each, in the same order:
+   - a finding whose proposal is "leave as is" (a `hotspots` verdict, for example): its
+     number, job, heading and the reason in a few words;
+   - a job that returned `Nothing found.`: the job and what it checked, in a few words;
+   - every *Blocked* line, with its job. A blocked scan files no issue.
+
+   Leave out the evidence, diffs and measurements: they stay in the agents' answers, for
+   [details on request](#details-on-request). End with one line:
+   `Ad-hoc job: nothing written, cooldown unchanged.`
 
 None of `maintenance-run`'s preconditions apply: no sync of the default branch, no clean
 tree, no open maintenance PR check, no migration, no diff budget.
@@ -118,10 +134,21 @@ the commits of a time window, which one branch's diff is too short to rank.
 | `hotspots` | yes | no |
 | `agent-doc-drift` | yes | yes |
 
+## Details on request
+
+When the user asks for a finding by its number ("details for #3"), show that finding from
+its agent's answer as the agent returned it: heading, *Where*, *Evidence* and *Proposal*,
+for a change job with its `diff` block. A number that the overview did not give is
+refused with the valid numbers. For a question the agent's answer does not cover, ask
+that agent again if the session can continue it; otherwise say what is missing and do
+not guess.
+
 ## Issues on request
 
 File issues only when the user asks for them in this conversation, after the answer ("file
-issues for these", for all findings or the ones they name). Then file the named findings
+issues for these" for all findings, or "file issues for 1, 4" for the findings with those
+numbers in the overview). Refuse a number the overview did not give, with the valid
+numbers. Then file the named findings
 by `Step 6 - One issue per actionable report finding` in
 `${CLAUDE_PLUGIN_ROOT}/skills/maintenance-run/SKILL.md`. An ad-hoc job has no PR and no
 report file, so read that step with these substitutions:

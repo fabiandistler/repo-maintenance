@@ -102,7 +102,8 @@ Requirements: `git`, plus the tools the job's scanner needs, as listed under
 
 Run `/ad-hoc-job` in Claude Code to choose a mode and jobs interactively, or pass job
 names or `all` to run them directly. Add `--diff <base>` to a direct command to review
-the branch's committed changes. The findings appear in the chat. Run `/ad-hoc-job --list`
+the branch's committed changes. The findings of all jobs appear in the chat as one
+numbered overview; ask for details or issues by number. Run `/ad-hoc-job --list`
 to see every job and its modes. Claude shows the list and example commands if the
 selection tool is unavailable. Modes, what `all` runs, refusals and issues
 on request: [`skills/ad-hoc-job/SKILL.md`](skills/ad-hoc-job/SKILL.md). What each job does
@@ -205,7 +206,7 @@ Once bootstrapped, each target repo's own `MAINTENANCE.md` is what the skill rea
 plugins/repo-maintenance/
   skills/maintenance-run/SKILL.md            run procedure: job choice, diff budget, PR, status
   skills/maintenance-run/references/         jobs.md (per-job details, evidence rules), deps-audit.md (deps-audit scan sources and abort criteria), hotspots.md (hotspots churn window, complexity measures and verdicts), agent-doc-drift.md (agent-doc-drift claims, one command per claim, docs-only boundary), run-records.md (run record format, migration), sync-default-branch.sh (precondition 1), setup-dependabot.sh, fix-artipacked.sh, bootstrap.md (first-run procedure), bootstrap-r.md (R packages in the bootstrap)
-  skills/ad-hoc-job/SKILL.md                 ad-hoc jobs: arguments, mode table, issues on request
+  skills/ad-hoc-job/SKILL.md                 ad-hoc jobs: arguments, mode table, overview, details and issues on request
   skills/prek-hooks/SKILL.md                 git hook setup with prek, standalone or from the bootstrap
   skills/prek-hooks/references/              setup-hooks.sh, the hook fragments it assembles, check-file-tokens.sh, decisions.md (why each tool and pin, maintainer-only known issues)
   agents/job-runner.md                       read-only agent that runs one job for ad-hoc-job: diff scopes, change-job delivery
