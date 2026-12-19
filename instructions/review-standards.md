@@ -65,7 +65,9 @@ finding is a judgement call; a judgement call alone does not fail the PR.
    mutation-survivors row of the table of analogues), PR #335.
 7. **A failure never becomes an empty result.** An error, a 403, missing auth or a page not
    fetched means the check failed, not "nothing found". Code that turns a failure into an
-   empty list, a skipped section or exit 0 is a finding. Sources:
+   empty list, a skipped section or exit 0 is a finding. A `[blocked]` or failed run also
+   keeps the job's state: its Backlog entries stay, and its run record does not move the
+   window the next run starts from, for every job the block applies to. Sources: PR #404;
    `plugins/repo-maintenance/skills/maintenance-run/SKILL.md` (open-PR check),
    `docs/maintenance-scanners.md` (error-edges row and the note on exit 3 and `[skipped]`).
 8. **Docs follow the change.** A change that adds, removes or renames a job, gate, check,
