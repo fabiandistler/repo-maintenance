@@ -47,7 +47,7 @@ Read `references/decisions.md` when you change a fragment, a pin or `setup-hooks
 - `references/setup-hooks.sh` — detection, assembly, pinning, installation; run with `--help` for flags.
 - `references/fragments/base-compat.yaml` — generic hooks, pre-commit compatible (pinned `v6.0.0`).
 - `references/fragments/base-builtin.yaml` — same hooks as prek builtins, prek-only.
-- `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.16.9`, `v0.0.84`).
+- `references/fragments/python.yaml` — ruff-check `--fix`, ruff-format, ty (pinned `v0.17.7`, `v0.0.84`).
 - `references/fragments/r.yaml` — air-format, jarl-check, lintr on pre-push with no args (its scope is the repo's committed `.lintr`, written by setup-hooks.sh when none exists; pinned `0.11.0`, `0.6.0`, `v0.4.3.9032`).
 - `references/fragments/shell.yaml` — shellcheck `-S warning` plus SC2086, shfmt `-i 2 -ci --write` (pinned `v0.11.0.1-1`, `v3.14.1-1`), and `curl-needs-fail`, a `repo: local` pygrep hook that blocks a `curl` call without `-f`/`--fail`.
 - `references/fragments/bats.yaml` — Bats on pre-push over `test/*.bats` from the vendored `test/bats/bats-core` (submodule pins bats-core `v1.14.0`, bats-assert `v2.2.4`, bats-support `v0.3.0`).

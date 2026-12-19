@@ -42,6 +42,7 @@ PYTHON_HOOKS = (
 SECRETS_HOOKS = (
     "plugins/repo-maintenance/skills/prek-hooks/references/fragments/secrets.yaml"
 )
+OWN_HOOKS = ".pre-commit-config.yaml"
 # What the guard reads.
 FILES = [
     *GUARDS,
@@ -55,6 +56,7 @@ FILES = [
     OWN,
     PYTHON_HOOKS,
     SECRETS_HOOKS,
+    OWN_HOOKS,
 ]
 
 UNICODE = "python3 scripts/maintenance-instruction-unicode.py"
@@ -309,6 +311,12 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
     "P02 bandit: Azure differs": (AZURE, "uvx bandit@", "uvx bandit@9"),
     "P03 ruff hook rev differs": (
         PYTHON_HOOKS,
+        "ruff-pre-commit\n    rev: v",
+        "ruff-pre-commit\n    rev: v9",
+    ),
+    # #435: the shipped ruff is not older than this repo's own hook.
+    "P04 own ruff hook ahead of the shipped pin": (
+        OWN_HOOKS,
         "ruff-pre-commit\n    rev: v",
         "ruff-pre-commit\n    rev: v9",
     ),
