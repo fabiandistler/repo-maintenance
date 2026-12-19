@@ -96,7 +96,7 @@ jobs:
       # stay with bandit, which ruff's S set is a port of.
       - name: ruff (default rules + project config)
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
-        run: uvx ruff@0.16.9 check .
+        run: uvx ruff@0.17.7 check .
       - name: bandit
         if: hashFiles('pyproject.toml', 'requirements.txt') != ''
         run: uvx bandit@1.9.4 -r . -q

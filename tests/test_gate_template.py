@@ -18,6 +18,7 @@ ruff and bandit (#263): both gates run them through `uvx`, which takes the newes
 unless the call names one, so a ruff or bandit release could turn every installed gate red
 with no change in the target repo. Both gates pin the same exact version; ruff's is the rev
 of the ruff-pre-commit hook in the prek-hooks python fragment, so gate and hook agree.
+That rev is not older than this repo's own ruff hook, which `prek update` moves (#435).
 
 gitleaks in the Azure gate (#377): the step downloads one pinned release, not
 `releases/latest/download/...` (whose asset name lacks the version and 404s), and checks
@@ -215,6 +216,33 @@ class RuffAndBanditPinned(unittest.TestCase):
         if match is None:
             raise AssertionError(f"no ruff-pre-commit rev in {PYTHON_HOOKS.name}")
         self.assertEqual(uvx_versions(GATE, "ruff"), [match.group(1)])
+
+    def test_ruff_is_not_older_than_this_repos_own_hook(self):
+        # setup-hooks runs `prek update`, so a set-up repo's ruff hook moves ahead of
+        # the shipped pin; this repo's own hook moves the same way. A shipped ruff older
+        # than it means the gate lints with a ruff the hooks already left behind (#435).
+        own = ruff_hook_rev(ROOT / ".pre-commit-config.yaml")
+        shipped = ruff_hook_rev(PYTHON_HOOKS)
+        self.assertGreaterEqual(
+            version_tuple(shipped),
+            version_tuple(own),
+            f"shipped ruff {shipped} is older than this repo's hook {own}",
+        )
+
+
+def ruff_hook_rev(path: Path) -> str:
+    """The X.Y.Z rev of the ruff-pre-commit hook in a prek config."""
+    match = re.search(
+        r"repo: https://github\.com/astral-sh/ruff-pre-commit\n\s+rev: v(\d+\.\d+\.\d+)\n",
+        path.read_text(encoding="utf-8"),
+    )
+    if match is None:
+        raise AssertionError(f"no ruff-pre-commit rev in {path.name}")
+    return match.group(1)
+
+
+def version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
 
 
 def azure_assignments(name: str) -> list[str]:
