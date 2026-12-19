@@ -21,8 +21,11 @@ assert_gitleaks_rev() {
 # without config-based hooks, writes a shim to .git/hooks/<event>; prek 0.6 on
 # git >= 2.54 registers it as hook.<name>.event in .git/config instead (#437).
 # `git hook list` sees both forms; older git lacks it and has only the shim.
+# The global and system config are cut off so only the repo's own
+# registration counts, not a hook.<name>.event on the test machine.
 hook_installed() {
-  [ -f ".git/hooks/$1" ] || git hook list "$1" >/dev/null 2>&1
+  [ -f ".git/hooks/$1" ] ||
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git hook list "$1" >/dev/null 2>&1
 }
 
 @test "no static pre-commit config shipped under plugins/" {
