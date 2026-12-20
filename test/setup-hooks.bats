@@ -17,6 +17,17 @@ assert_gitleaks_rev() {
   grep -A1 'repo: https://github.com/gitleaks/gitleaks' "$1" | grep -Eq 'rev: v[0-9]+\.'
 }
 
+# Whether git runs a hook for event $1. prek before 0.6, or with a git
+# without config-based hooks, writes a shim to .git/hooks/<event>; prek 0.6 on
+# git >= 2.54 registers it as hook.<name>.event in .git/config instead (#437).
+# `git hook list` sees both forms; older git lacks it and has only the shim.
+# The global and system config are cut off so only the repo's own
+# registration counts, not a hook.<name>.event on the test machine.
+hook_installed() {
+  [ -f ".git/hooks/$1" ] ||
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git hook list "$1" >/dev/null 2>&1
+}
+
 @test "no static pre-commit config shipped under plugins/" {
   run find "$PLUGIN" -name 'pre-commit-config.yaml'
   assert_output ""
@@ -89,8 +100,8 @@ assert_gitleaks_rev() {
   grep -q 'id: lintr' .pre-commit-config.yaml
   grep -q 'repo: builtin' .pre-commit-config.yaml
   run ! grep -q 'pre-commit/pre-commit-hooks' .pre-commit-config.yaml
-  [ -f .git/hooks/pre-commit ]
-  [ -f .git/hooks/pre-push ]
+  hook_installed pre-commit
+  hook_installed pre-push
   grep -q 'linters: linters_with_defaults(' .lintr
   grep -q 'object_usage_linter()' .lintr
   grep -q 'unused_import_linter()' .lintr
@@ -126,8 +137,8 @@ assert_gitleaks_rev() {
   grep -q 'id: ruff-check' .pre-commit-config.yaml
   grep -q 'pre-commit/pre-commit-hooks' .pre-commit-config.yaml
   run ! grep -q 'repo: builtin' .pre-commit-config.yaml
-  [ -f .git/hooks/pre-commit ]
-  [ ! -e .git/hooks/pre-push ]
+  hook_installed pre-commit
+  run ! hook_installed pre-push
   # Python-only repos guard the R additions against shooting outside their side (#45).
   [ ! -e .Rbuildignore ]
   run ! grep -q '^exclude:' .pre-commit-config.yaml
@@ -144,8 +155,8 @@ assert_gitleaks_rev() {
   run --separate-stderr "$SETUP_HOOKS" --no-install
   assert_success
   assert_gitleaks_rev .pre-commit-config.yaml
-  [ ! -e .git/hooks/pre-commit ]
   assert_output --partial 'base=base-compat.yaml (auto-selected: not pure R)'
+  run ! hook_installed pre-commit
 }
 
 # The base auto-selection is the script's decision; --builtin and --compat
@@ -242,8 +253,8 @@ commit_script() {
   grep -qF 'args: [-S, info, -i, SC2086]' .pre-commit-config.yaml
   grep -q 'id: curl-needs-fail' .pre-commit-config.yaml
   grep -A10 'id: bats$' .pre-commit-config.yaml | grep -qF 'stages: [pre-push]'
-  [ -f .git/hooks/pre-commit ]
-  [ -f .git/hooks/pre-push ]
+  hook_installed pre-commit
+  hook_installed pre-push
   local name commit
   while read -r name _ commit; do
     run git config -f .gitmodules "submodule.test/bats/${name}.url"

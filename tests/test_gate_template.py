@@ -185,6 +185,29 @@ class SetupUvPin(unittest.TestCase):
                 self.assertEqual(uses, [self.PIN])
 
 
+class RLibActionsPin(unittest.TestCase):
+    """r-lib/actions (#436): Dependabot does not read assets/ci/, so the GitHub gate's
+    setup-r and setup-r-dependencies are bumped by hand. Both pin the same full commit
+    SHA, and that is v2.14.1 (tag v2.14.1 -> 1e03434f9fdf4224c0fdecbfa86c12cc9505979a).
+    """
+
+    SHA = "1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1"
+
+    def test_github_gate_pins_r_lib_actions_v2_14_1(self):
+        uses = re.findall(
+            r"uses: (r-lib/actions/.*)$",
+            GATE.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+        self.assertEqual(
+            uses,
+            [
+                f"r-lib/actions/setup-r@{self.SHA}",
+                f"r-lib/actions/setup-r-dependencies@{self.SHA}",
+            ],
+        )
+
+
 def uvx_versions(gate: Path, tool: str) -> list[str]:
     """The version of each `uvx TOOL[@VERSION]` call in GATE; "" for an unpinned call."""
     return re.findall(
