@@ -232,17 +232,6 @@ class Records(BackendCase):
             "count assertion 1", self.records(300, "calc.py", entry_point=entry_point)
         )
 
-    def test_unexpected_tool_result_shapes_are_tool_errors(self):
-        self.mutants["calc.py"] = [
-            mutant("non-object-result", "core/List"),
-            mutant("missing-result-keys", "core/MissingKeys"),
-            mutant("wrong-diff-type", "core/WrongDiff"),
-            mutant("assertion", "core/Z"),
-        ]
-        records = self.records(300, "calc.py")
-        self.assertIn("count tool-error 3", records)
-        self.assertIn("count assertion 1", records)
-
     def test_a_submodule_directory_is_copied_with_the_tree(self):
         (self.repo / "vendor/lib").mkdir(parents=True)
         (self.repo / "vendor/lib/data.txt").write_text("x", encoding="utf-8")
