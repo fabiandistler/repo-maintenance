@@ -8,6 +8,11 @@
   keep that scheduled run green. A **failed** scheduled run means the audit did not run (a
   stale `uv.lock`, or OSV or the index unreachable; the uv error is in the run log): report
   deps-audit as blocked, not as "no findings", and do not triage its artifact.
+  `scripts/maintenance-scan.sh deps-audit` prints that run's ID, date and conclusion
+  (`Latest scheduled run:`), read through the GitHub REST API. It prints `[blocked] uv audit
+  in CI` when gh is missing or the query fails, `[not checked]` when no completed scheduled
+  run exists, and `[skipped]` without a github.com origin: then no weekly report shows the
+  scan ran, so report the Python vulnerability scan as not covered.
 - Everything else: `scripts/maintenance-scan.sh deps-audit` - `renv::vulns()` against the
   Posit PM API (needs `renv.lock`), the DESCRIPTION constraints against the OSV CRAN advisories
   (`maintenance-r-advisories.py`, needs only python3), `old.packages()`, the outdated Python
