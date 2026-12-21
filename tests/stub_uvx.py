@@ -6,7 +6,8 @@ from the JSON file named by STUB_MUTANTS: {module: [[mode, operator, line_start,
 col_end, diff], ...]}. `mutate-and-test` applies a mode to the module the way a mutation would
 change its behavior, runs the test command as cosmic-ray does, restores the module and prints
 the JSON result. STUB_MODE=not-installable makes every call fail.
-STUB_DUMP_OUTPUT overrides the dump stdout.
+STUB_DUMP_OUTPUT overrides the dump stdout. The mode `tool-failure` makes `mutate-and-test`
+write TOOL_FAILURE to stderr and exit 1 with no result, as a cosmic-ray worker that fails.
 """
 
 import json
@@ -16,6 +17,8 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+TOOL_FAILURE = "SIMULATED: cosmic-ray worker failed to import the module"
 
 APPENDED_CODE = {
     "assertion": "\nadd = lambda a, b: 0\n",
@@ -47,6 +50,8 @@ def work_item(module, index, mutant):
 
 def mutate_and_test(module, operator, occurrence, test_command):
     mode, _, _, _, _, diff = mutants_of(module)[int(occurrence)]
+    if mode == "tool-failure":
+        return None
     if mode == "non-object-result":
         return json.dumps([])
     if mode == "missing-result-keys":
@@ -114,7 +119,11 @@ def main(argv):
                 )
             )
         case ["mutate-and-test", module, operator, occurrence, test_command]:
-            print(mutate_and_test(module, operator, occurrence, test_command))
+            result = mutate_and_test(module, operator, occurrence, test_command)
+            if result is None:
+                print(TOOL_FAILURE, file=sys.stderr)
+                return 1
+            print(result)
         case _:
             print(f"unexpected command {command}", file=sys.stderr)
             return 2

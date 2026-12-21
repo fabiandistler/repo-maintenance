@@ -47,6 +47,7 @@ BASELINE_TIMEOUT_SECONDS = 1800
 # uvx start and cosmic-ray bookkeeping around the test run, which the suite timeout bounds.
 TOOL_SLACK_SECONDS = 120
 CRASH_LOG = "MAINTENANCE_MUTATION_CRASH_LOG"
+STDERR_TAIL = 2000  # characters of cosmic-ray's stderr printed for a tool error
 
 
 class Stop(Exception):
@@ -418,7 +419,7 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
             start_new_session=True,
         ) as tool:
             try:
-                stdout, _ = tool.communicate(timeout=timeout + TOOL_SLACK_SECONDS)
+                stdout, stderr = tool.communicate(timeout=timeout + TOOL_SLACK_SECONDS)
             except subprocess.TimeoutExpired:
                 return stop_timed_out_tool(tool, runner_state.name), ""
         with locked_runner_state(runner_state.name) as state:
@@ -430,15 +431,29 @@ def mutate_and_test(mutant, command, timeout, tree, hook_dir):
         worker_outcome = result["worker_outcome"]
         test_outcome = result["test_outcome"]
     except (json.JSONDecodeError, KeyError, TypeError):
-        return "tool-error", ""
+        reason = f"exit {tool.returncode}, no cosmic-ray result on stdout"
+        return tool_error(mutant, reason, stderr)
     if diff is not None and not isinstance(diff, str):
-        return "tool-error", ""
+        return tool_error(mutant, "cosmic-ray result has a non-string diff", stderr)
     diff = diff or ""
     if worker_outcome != "normal" or test_outcome not in ("killed", "survived"):
-        return "tool-error", diff
+        reason = f"worker outcome {worker_outcome}, test outcome {test_outcome}"
+        return tool_error(mutant, reason, stderr, diff)
     if test_outcome == "survived":
         return "survived", diff
     return ("crash" if crash_log.exists() else "assertion"), diff
+
+
+def tool_error(mutant, reason, stderr, diff=""):
+    """('tool-error', DIFF), after the mutant, REASON and the tool's stderr tail on stderr."""
+    tail = stderr[-STDERR_TAIL:].rstrip() if stderr else ""
+    # One write per mutant: the workers run in parallel threads.
+    sys.stderr.write(
+        f"tool-error {mutant.path} {mutant.operator} occurrence {mutant.occurrence}: "
+        f"{reason}\n" + (f"{tail}\n" if tail else "(cosmic-ray wrote no stderr)\n")
+    )
+    sys.stderr.flush()
+    return "tool-error", diff
 
 
 def report(planned, filtered, results, deferred, suite):
