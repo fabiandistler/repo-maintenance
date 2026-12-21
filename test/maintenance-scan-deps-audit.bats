@@ -377,43 +377,7 @@ setup() {
   refute_output --partial "[skipped] uv pip list --outdated"
 }
 
-# ci_audit_repo - a uv.lock repo whose vulnerability scan runs in the CI workflow
-# maintenance-deps-audit.yml, with uv stubbed.
-ci_audit_repo() {
-  new_repo "${BATS_TEST_TMPDIR}/repo"
-  cd "${BATS_TEST_TMPDIR}/repo" || return
-  printf '[project]\nname = "popcorn"\n' >pyproject.toml
-  : >uv.lock
-  mkdir -p .github/workflows
-  : >.github/workflows/maintenance-deps-audit.yml
-  stub uv
-}
-
-# #193 (mutants #81, #83): uv.lock plus the CI workflow defers the scan to CI, and lists
-# the latest scheduled run only when gh is there.
-@test "deps-audit with uv.lock and the deps-audit workflow defers to CI and lists its latest run with gh" {
-  ci_audit_repo
-  stub gh
-  run --separate-stderr "$SCAN" deps-audit
-  assert_success
-  assert_output --partial "Scanned in CI (uv audit, workflow maintenance-deps-audit)."
-  refute_output --partial "[blocked]"
-  run cat "$STUB_LOG"
-  assert_output --partial "gh run list --workflow maintenance-deps-audit.yml --event schedule --limit 1"
-  refute_output --partial "uv audit"
-}
-
-@test "deps-audit with uv.lock and the deps-audit workflow but no gh defers to CI without calling gh" {
-  ci_audit_repo
-  run --separate-stderr env PATH="${BATS_TEST_TMPDIR}/bin:$(bare_path)" "$SCAN" deps-audit
-  assert_success
-  assert_output --partial "Scanned in CI (uv audit, workflow maintenance-deps-audit)."
-  refute_output --partial "command not found"
-  refute_output --partial "[blocked]"
-  run cat "$STUB_LOG"
-  refute_output --partial "gh "
-  refute_output --partial "uv audit"
-}
+# The CI-workflow branch of the Python vulnerability scan is in maintenance-scan-ci-audit.bats.
 
 @test "the dependency audit reference describes the outdated check" {
   local jobs="${REPO_ROOT}/plugins/repo-maintenance/skills/maintenance-run/references/deps-audit.md"
