@@ -2,20 +2,23 @@
 
 Each caller runs a workflow of fabiandistler/agents in this repository, six of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
-events that start a caller, the scopes it grants, the agents commit it pins and how it
-passes the secret. The inputs that tie the callers to this repository are checked in
-tests/test_factory_caller_inputs.py. What the called workflows do is tested in agents; the
-first live runs after the merge are the acceptance.
+events that start a caller, the scopes it grants, the agents commit it pins, how it
+passes the secret and that Dependabot bumps the pins together. The inputs that tie the
+callers to this repository are checked in tests/test_factory_caller_inputs.py. What the
+called workflows do is tested in agents; the first live runs after the merge are the
+acceptance.
 
 Run: python3 -m unittest tests/test_factory_callers.py
 """
 
 from __future__ import annotations
 
+import json
 import re
 import textwrap
 import unittest
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from tests.test_gate_template import github_job
@@ -23,6 +26,7 @@ from tests.test_review_workflow import top_level
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
+DEPENDABOT = ROOT / ".github/dependabot.yml"
 FACTORY = "fabiandistler/agents/.github/workflows/"
 SECRET = "CLAUDE_CODE_OAUTH_TOKEN"
 # Optional; the review and the triage try it first (agents ADR-0036).
@@ -258,10 +262,9 @@ def callers() -> list[tuple[str, Caller, str, str]]:
 
 
 # The one `uses:` line of a caller: the factory workflow at a full commit SHA, commented
-# with branch and date in several words (instructions/review-standards.md, rule 3).
+# with the branch in two words and no date (instructions/review-standards.md, rule 3).
 PIN = re.compile(
-    rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}})"
-    r" # agents main, (\d{4}-\d{2}-\d{2})$"
+    rf"(?m)^    uses: {re.escape(FACTORY)}([\w.-]+)@([0-9a-f]{{40}}) # agents main$"
 )
 
 
@@ -336,16 +339,49 @@ class Pin(unittest.TestCase):
         for name, caller, workflow, _ in callers():
             with self.subTest(caller=name):
                 self.assertEqual(len(re.findall(r"(?m)^\s*uses:", workflow)), 1)
-                pinned = [file for file, _, _ in PIN.findall(workflow)]
+                pinned = [file for file, _ in PIN.findall(workflow)]
                 self.assertEqual(pinned, [caller.called])
 
-    def test_all_callers_pin_the_same_commit_and_date(self):
-        # One pull request bumps them together (agents docs/agents/factory-onboarding.md),
-        # so the comments carry one date too.
-        pins = {
-            name: PIN.findall(workflow)[0][1:] for name, _, workflow, _ in callers()
-        }
+    def test_all_callers_pin_the_same_commit(self):
+        # One pull request bumps them together (agents docs/agents/factory-onboarding.md).
+        pins = {name: PIN.findall(workflow)[0][1] for name, _, workflow, _ in callers()}
         self.assertEqual(len(set(pins.values())), 1, pins)
+
+
+def matches(pin: str, patterns: str) -> bool:
+    """Whether PIN matches one of PATTERNS, the text of a list such as `["*"]`.
+
+    As in Dependabot, a `*` matches any text, slashes included.
+    """
+    return any(fnmatchcase(pin, pattern) for pattern in json.loads(patterns))
+
+
+class Bump(unittest.TestCase):
+    """Dependabot bumps the twelve pins in one pull request (.github/dependabot.yml)."""
+
+    def setUp(self):
+        self.config = DEPENDABOT.read_text(encoding="utf-8")
+        # Dependabot names a pin by the path before the `@`.
+        self.pins = [FACTORY + caller.called for caller in CALLERS.values()]
+
+    def test_the_cooldown_excludes_every_pin(self):
+        # agents main moves daily: with the cooldown its newest commit is always too
+        # young, and Dependabot never proposes it.
+        (excluded,) = re.findall(r"(?m)^      exclude: (\[.*\])$", self.config)
+        for pin in self.pins:
+            with self.subTest(pin=pin):
+                self.assertTrue(matches(pin, excluded))
+
+    def test_every_pin_goes_into_the_agents_group(self):
+        # A dependency goes into the first group that matches it: behind the catch-all
+        # group, the bumps would silently join the other actions' pull request.
+        groups = re.findall(
+            r"(?m)^      ([\w-]+):\n        patterns: (\[.*\])$", self.config
+        )
+        for pin in self.pins:
+            with self.subTest(pin=pin):
+                matching = [name for name, patterns in groups if matches(pin, patterns)]
+                self.assertEqual(matching[:1], ["agents"])
 
 
 if __name__ == "__main__":
