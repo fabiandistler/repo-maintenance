@@ -1,0 +1,21 @@
+# caller-check - fails a PR in which a caller does not fit the factory workflow it
+# pins. GitHub refuses the whole run of a caller that lacks a permission, and most
+# callers do not start on the PR that bumps their pin, so the break would show only
+# after the merge. A thin caller of the software factory's reusable workflow (agents
+# ADR-0018): the check lives in fabiandistler/agents. Model-free, read-only, no secret.
+# Not a required check: it does not start without a workflow change. The pin is shared by
+# the factory callers (header of triage-label.yml); tests/test_factory_callers.py guards it.
+name: caller-check
+
+on:
+  pull_request:
+    paths: [".github/workflows/**"]
+
+# No scope by default; the calling job opts in to the cap below.
+permissions: {}
+
+jobs:
+  caller-check:
+    permissions:
+      contents: read
+    uses: fabiandistler/agents/.github/workflows/factory-caller-check.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main

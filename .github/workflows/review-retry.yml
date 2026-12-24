@@ -12,7 +12,7 @@
 # a cron line written by the Claude account never fired (agents #864).
 #
 # A thin caller: the rules, the waiter, the timeouts and the one-at-a-time
-# groups live in fabiandistler/agents. The pin is shared by the twelve factory
+# groups live in fabiandistler/agents. The pin is shared by the factory
 # callers (header of triage-label.yml); tests/test_factory_callers.py guards
 # it and tests/test_factory_caller_inputs.py the dispatched inputs.
 # workflow_run and schedule fire only from this file on the default branch.
@@ -46,7 +46,7 @@ jobs:
     permissions:
       actions: write
       pull-requests: write
-    uses: fabiandistler/agents/.github/workflows/factory-review-retry.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-review-retry.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main
     with:
       # The clock and a completed review write; a manual run only with
       # dry_run false.

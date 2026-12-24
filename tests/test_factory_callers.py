@@ -1,4 +1,4 @@
-"""Guards the twelve callers of the software factory's reusable workflows (#153, #162, #205).
+"""Guards the callers of the software factory's reusable workflows (#153, #162, #205).
 
 Each caller runs a workflow of fabiandistler/agents in this repository, six of them with
 CLAUDE_CODE_OAUTH_TOKEN, so what a later edit could silently widen is checked here: the
@@ -190,6 +190,13 @@ CALLERS = {
         {"contents": "read", "pull-requests": "read"},
         takes_secret=False,
     ),
+    "caller-check.yml": Caller(
+        "factory-caller-check.yml",
+        "caller-check",
+        {"pull_request": None},
+        {"contents": "read"},
+        takes_secret=False,
+    ),
     "hand-part-follow-up.yml": Caller(
         "factory-hand-part-follow-up.yml",
         "file-follow-up",
@@ -357,7 +364,7 @@ def matches(pin: str, patterns: str) -> bool:
 
 
 class Bump(unittest.TestCase):
-    """Dependabot bumps the twelve pins in one pull request (.github/dependabot.yml)."""
+    """Dependabot bumps all the pins in one pull request (.github/dependabot.yml)."""
 
     def setUp(self):
         self.config = DEPENDABOT.read_text(encoding="utf-8")

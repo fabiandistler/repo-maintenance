@@ -19,7 +19,7 @@
 # fix-task.yml watches every other run.
 #
 # A thin caller: the pick, the capacity gate and the one-at-a-time group live
-# in fabiandistler/agents. The pin is shared by the twelve factory callers
+# in fabiandistler/agents. The pin is shared by the factory callers
 # (header of triage-label.yml); tests/test_factory_callers.py guards it and
 # tests/test_factory_caller_inputs.py that implementer.yml names this file.
 # workflow_run and schedule fire only from this file on the default branch.
@@ -65,7 +65,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main
     with:
       workflow_file: implementer.yml
       # Where report-failure files a failed starter of a queue run that the
