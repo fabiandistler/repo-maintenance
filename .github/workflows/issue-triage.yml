@@ -46,7 +46,7 @@ jobs:
       issues: write
       # agents ADR-0041: workload identity federation.
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-issue-triage.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
     with:
       issue: ${{ inputs.issue }}
       # Issue events always write; only a manual run's choice matters.
