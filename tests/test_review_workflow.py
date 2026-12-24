@@ -51,11 +51,11 @@ def top_level(workflow: str, key: str) -> str:
     return match.group(0)
 
 
-def review_steps(workflow: str) -> list[str]:
-    """Each step of the review job: from its `- ` line up to the next step or the end."""
+def job_steps(workflow: str, job: str) -> list[str]:
+    """Each step of JOB: from its `- ` line up to the next step or the end."""
     return re.findall(
         r"^      - .*?(?=^      - |\Z)",
-        github_job(workflow, "review"),
+        github_job(workflow, job),
         flags=re.MULTILINE | re.DOTALL,
     )
 
@@ -107,7 +107,7 @@ def claude_args(step: str) -> dict[str, list[str]]:
 class WorkflowCase(unittest.TestCase):
     def setUp(self):
         self.workflow = WORKFLOW.read_text(encoding="utf-8")
-        self.steps = review_steps(self.workflow)
+        self.steps = job_steps(self.workflow, "review")
 
     def review_step(self) -> str:
         """The one claude-code-action step: the model's run."""
