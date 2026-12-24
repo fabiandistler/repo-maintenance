@@ -18,4 +18,4 @@ jobs:
   caller-check:
     permissions:
       contents: read
-    uses: fabiandistler/agents/.github/workflows/factory-caller-check.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-caller-check.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
