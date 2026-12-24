@@ -65,7 +65,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-implementer-queue.yml@6de3464950bacbb93d4d3ab6e9afaccd25a2c0ad # agents main
     with:
       workflow_file: implementer.yml
       # Where report-failure files a failed starter of a queue run that the
