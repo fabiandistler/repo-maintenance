@@ -54,7 +54,10 @@ They are maintainer documentation; you do not need them to use the plugin.
 - [`MAINTENANCE.md`](MAINTENANCE.md): this repo's own job catalog and baseline.
 - [`docs/agents/weekly-maintenance-routine.md`](docs/agents/weekly-maintenance-routine.md):
   the scheduled run that executes one due job from `MAINTENANCE.md` each week and opens its PR
-  on `maintenance/<job>-<YYYY-MM-DD>`. It never merges; review and merge stay manual.
+  on `maintenance/<job>-<YYYY-MM-DD>`. It never merges. A PR that only adds a report merges
+  itself after a passed automated review and green checks
+  ([`report-auto-merge.yml`](.github/workflows/report-auto-merge.yml)); every other one waits
+  for the maintainer.
 - [`docs/agents/target-repo-maintenance-routine.md`](docs/agents/target-repo-maintenance-routine.md):
   the shared prompt of the routines that maintain other repos.
 - [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) and
@@ -80,7 +83,7 @@ a pinned version that is not bumped keeps every user on their cached copy.
 | `docs/maintenance-scanners.md` | What the scanners do not cover here and what each job means in this repo; a run reads it with `MAINTENANCE.md` |
 | `scripts/` | The scanner, its sourced modules and the Bash and Python mutation backends (symlinks to the plugin's), and this repo's baseline checks |
 | `tests/`, `test/` | Python unittests and the Bats suite; Bats is vendored as submodules under `test/bats/` |
-| `.github/` | CI: the maintenance gate and baseline, automated reviews, Dependabot, and the callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) |
+| `.github/` | CI: the maintenance gate and baseline, automated reviews, the merge of report-only maintenance PRs, Dependabot, and the callers of the software factory in [fabiandistler/agents](https://github.com/fabiandistler/agents) |
 | `instructions/` | Instruction files of the automated reviews |
 
 ## Contributing

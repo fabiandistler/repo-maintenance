@@ -1,0 +1,102 @@
+# report-auto-merge - merges a maintenance PR that only adds a report, without a human
+# (decided by the maintainer on 2026-12-24).
+#
+# A PR opened on maintenance/<job>-<date> merges by itself when it adds exactly
+# maintenance/reports/<date>-<job>.md and maintenance/runs/<date>-<job>.md, its review
+# (maintenance-pr-review.yml) passed, and no other check on its head is red or still
+# running. Every other maintenance PR waits for the maintainer. Nobody has to read the
+# report to learn what to do: the run files every actionable finding as an issue, and lists
+# what it could not file in the PR description (maintenance-run SKILL.md, step 6). The
+# routine prompts repeat that list in the final notification.
+#
+# pull_request_target on purpose: main supplies this file, so a PR cannot loosen its own
+# merge rule. The job never checks out or runs the PR's code; it only asks the API about the
+# PR. The review and the gate do take their workflow file from the PR, but a PR that edits
+# one of them does more than add a report.
+#
+# GitHub's own auto-merge would not do: it waits for the required checks (hooks, baseline),
+# not for the review.
+#
+# Only `opened`: the review runs once, when the PR opens. A later push has no review, so it
+# waits for the maintainer.
+#
+# Red here means: not merged, the maintainer decides. Another check is red, or GitHub
+# refused the merge. It refuses when the branch has moved since the checks (the merge names
+# the checked head) and when main has moved (the ruleset wants an up-to-date branch). After
+# a review outage, re-run the review, then this job.
+#
+# A merge with the workflow token starts no `push` workflow on main. Nothing is lost: main
+# then holds the very tree the PR's checks ran on (maintenance-gate), and a new report puts
+# no other PR in conflict (conflict-merge).
+#
+# tests/test_report_auto_merge.py guards trigger, branch restriction, token, what counts as
+# a report and what the merge waits for.
+name: report-auto-merge
+
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  report-auto-merge:
+    # Same-repository: a fork's branch may be called maintenance/ too, and on
+    # pull_request_target the token can write even then.
+    if: >-
+      startsWith(github.head_ref, 'maintenance/') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # Merge the PR.
+      contents: write
+      pull-requests: write
+      # Read the results of the other checks.
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.head_ref }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Check that the PR only adds a report
+        id: scope
+        run: |
+          # Both files must name the run the branch names: a run record postpones its job by
+          # a cooldown.
+          report_only=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '
+            length == 2 and (map(select(.status == "added").filename
+              | capture("^maintenance/(?<kind>reports|runs)/(?<date>[0-9-]{10})-(?<job>[a-z0-9-]+)\\.md$")
+              | select("maintenance/\(.job)-\(.date)" == env.BRANCH).kind) | sort == ["reports", "runs"])')
+          echo "Only adds a report: $report_only"
+          echo "report_only=$report_only" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the review and the other checks
+        if: steps.scope.outputs.report_only == 'true'
+        run: |
+          for _ in $(seq 60); do
+            # Without this job's own check, which is running.
+            checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" --jq '
+              .check_runs[] | select(.name != env.GITHUB_JOB) | "\(.conclusion // "pending") \(.name)"')
+            if red=$(grep -vE '^(success|skipped|neutral|pending) |^$' <<<"$checks"); then
+              echo "::error::Not merged, red checks: ${red//$'\n'/, }"
+              exit 1
+            fi
+            # `review` is the job of maintenance-pr-review.yml; a FAIL verdict turns it red.
+            if grep -qx 'success review' <<<"$checks" && ! grep -q '^pending ' <<<"$checks"; then
+              echo "The review passed, and no other check is red or running."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Not merged: the review or another check did not finish within 15 minutes."
+          exit 1
+
+      - name: Merge the checked head
+        if: steps.scope.outputs.report_only == 'true'
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" \
+            -f merge_method=merge -f sha="$SHA" --jq .message

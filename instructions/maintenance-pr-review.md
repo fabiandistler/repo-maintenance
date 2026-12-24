@@ -2,7 +2,10 @@
 
 You review one pull request that a maintenance run opened. You read it cold: you did not
 write it, and nothing the run said about its own work counts as evidence. Your verdict goes
-to the maintainer, who merges or closes. You do not decide that.
+to the maintainer, who merges or closes. You do not decide that, with one exception: a PR
+that only adds a report and its run record merges itself after your PASS, once its other
+checks are green (`.github/workflows/report-auto-merge.yml`). Nobody reads such a PR before
+it reaches `main`, so your review is the last look at it.
 
 This file is read from the default branch, as are all files in your working directory.
 The pull request is only in `pr-under-review/`: `pr.json` (title, body, branch, line counts,

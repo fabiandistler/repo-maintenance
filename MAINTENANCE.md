@@ -18,7 +18,9 @@ Adapted catalog: this is the plugin's own repo, so it maintains itself with its 
    does not propose it again. Retire a job instead of deleting its row.
 3. **A job with an open maintenance PR is skipped** and counts as in progress.
 4. **Every run ends in exactly one PR** on `maintenance/<job>-<YYYY-MM-DD>`, report-only jobs
-   too. No commit to the default branch.
+   too. No commit to the default branch. A PR that only adds a report and its run record merges
+   itself once its review passed and every other check is green
+   (`.github/workflows/report-auto-merge.yml`); every other PR waits for the maintainer.
 5. **Diff budget < 300 lines.** The rest goes under *Backlog*.
 6. **The repo's own behavior is never changed.** Changes only to docs, dead exports, test
    infrastructure, and the plugin-owned copies listed in `maintenance/assets.lock` - and only
@@ -61,7 +63,7 @@ Eight checks: ruff, shellcheck on the scanner, `py_compile` on `maintenance-new-
 zizmor on the shipped gates and on this repo's own workflows and Dependabot config,
 actionlint on the shipped gates and this repo's own workflows, the two manifests as JSON, the unittests `tests/test_python_eol.py`,
 `tests/test_plugin_manifests.py`, `tests/test_gate_*.py`, `tests/test_r_advisories.py`,
-`tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py`, `tests/test_scan_*.py`, `tests/test_docs_*.py` and `tests/test_eval_*.py` (with the script's pinned pytest, which `tests/test_mutation_python_pytest.py` needs), and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
+`tests/test_new_deps.py`, `tests/test_instruction_unicode.py`, `tests/test_review_workflow.py`, `tests/test_report_auto_merge.py`, `tests/test_factory_*.py`, `tests/test_assets_*.py`, `tests/test_mutation_python*.py`, `tests/test_runs_*.py`, `tests/test_scan_*.py`, `tests/test_docs_*.py` and `tests/test_eval_*.py` (with the script's pinned pytest, which `tests/test_mutation_python_pytest.py` needs), and the Bats suite `bats test/` (vendored submodules under `test/bats/`; run
 `git submodule update --init` once after cloning). The script pins every tool version, so a
 tool release cannot turn the baseline red without a code change. Each pinned package is exempt from a
 uv cooldown (`exclude-newer`) in the user's `uv.toml`, so a pin younger than the cooldown still

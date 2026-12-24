@@ -11,8 +11,8 @@
 # starts no workflow_run; the implementer's follow-up job and the queue's
 # report-failure job dispatch this file for it instead (agents #863, #909).
 # Not triage-label (not watched), not fix-task itself, and not the maintenance
-# workflows (maintenance-pr-review, maintenance-gate), which are no factory
-# callers.
+# workflows (maintenance-pr-review, report-auto-merge, maintenance-gate), which
+# are no factory callers.
 #
 # A thin caller: the filter, the per-workflow queue and the filing live in
 # fabiandistler/agents. The pin is shared by the twelve factory callers (header
