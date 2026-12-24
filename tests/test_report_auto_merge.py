@@ -205,6 +205,7 @@ class Scope(JobCase):
         for filename in (
             "MAINTENANCE.md",
             "maintenance/2026-12-24-deps-audit.md",
+            "maintenance/other/2026-12-24-deps-audit.md",
             "maintenance/reports/README.md",
             "maintenance/reports/2026-12-24-deps-audit/notes.md",
             "maintenance/reports/2026-12-24-deps-audit.md.sh",
