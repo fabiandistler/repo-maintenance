@@ -1,12 +1,13 @@
 # report-auto-merge - merges a maintenance PR that only adds a report, without a human
 # (decided by the maintainer on 2026-12-24).
 #
-# A PR opened on a maintenance/ branch merges by itself when it only adds
+# A PR opened on maintenance/<job>-<date> merges by itself when it adds exactly
 # maintenance/reports/<date>-<job>.md and maintenance/runs/<date>-<job>.md, its review
 # (maintenance-pr-review.yml) passed, and no other check on its head is red or still
 # running. Every other maintenance PR waits for the maintainer. Nobody has to read the
 # report to learn what to do: the run files every actionable finding as an issue, and lists
-# what it could not file in the PR description (maintenance-run SKILL.md, step 6).
+# what it could not file in the PR description (maintenance-run SKILL.md, step 6). The
+# routine prompts repeat that list in the final notification.
 #
 # pull_request_target on purpose: main supplies this file, so a PR cannot loosen its own
 # merge rule. The job never checks out or runs the PR's code; it only asks the API about the
@@ -58,15 +59,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.head_ref }}
       SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Check that the PR only adds a report
         id: scope
         run: |
-          # A full page of 100 files may not be all of them.
-          report_only=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '
-            length > 0 and length < 100 and all(.[]; .status == "added" and (.filename
-              | test("^maintenance/(reports|runs)/[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+\\.md$")))')
+          # Both files must name the run the branch names: a run record postpones its job by
+          # a cooldown.
+          report_only=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '
+            length == 2 and (map(select(.status == "added").filename
+              | capture("^maintenance/(?<kind>reports|runs)/(?<date>[0-9-]{10})-(?<job>[a-z0-9-]+)\\.md$")
+              | select("maintenance/\(.job)-\(.date)" == env.BRANCH).kind) | sort == ["reports", "runs"])')
           echo "Only adds a report: $report_only"
           echo "report_only=$report_only" >> "$GITHUB_OUTPUT"
 

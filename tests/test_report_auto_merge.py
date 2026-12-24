@@ -32,16 +32,18 @@ JOB = "report-auto-merge"
 REPORT_ONLY_IF = "if: steps.scope.outputs.report_only == 'true'"
 
 HEAD = "c0ffee" + "0" * 34
+BRANCH = "maintenance/deps-audit-2026-12-24"
 # What GitHub fills into the job's `env:`. Any other expression there fails every test that
 # runs the job. Above all a secret: the ruleset on main binds the workflow's token, but not
 # one of the maintainer's.
 CONTEXT = {
     "${{ github.token }}": "workflow-token",
     "${{ github.event.pull_request.number }}": "7",
+    "${{ github.head_ref }}": BRANCH,
     "${{ github.event.pull_request.head.sha }}": HEAD,
 }
 
-FILES = "gh api repos/owner/repo/pulls/7/files?per_page=100"
+FILES = "gh api repos/owner/repo/pulls/7/files"
 CHECKS = f"gh api --paginate repos/owner/repo/commits/{HEAD}/check-runs?per_page=100"
 MERGE = (
     f"gh api -X PUT repos/owner/repo/pulls/7/merge -f merge_method=merge -f sha={HEAD}"
@@ -199,9 +201,17 @@ class Scope(JobCase):
             "an earlier report changed": [RUN_RECORD, REPORT | {"status": "modified"}],
             "a report removed": [RUN_RECORD, REPORT | {"status": "removed"}],
             "a report renamed": [RUN_RECORD, REPORT | {"status": "renamed"}],
+            "a report without its run record": [REPORT],
+            # A run record postpones its job by a cooldown.
+            "a run record without its report": [RUN_RECORD],
             "no file": [],
-            "a full page, so there may be more": [REPORT] * 100,
         }
+        for name in ("2026-12-24-doc-drift", "2026-12-25-deps-audit"):
+            report, run_record = (
+                added(f"maintenance/{kind}/{name}.md") for kind in ("reports", "runs")
+            )
+            others[f"another run's record, {name}"] = [REPORT, RUN_RECORD, run_record]
+            others[f"a branch of another run, {name}"] = [report, run_record]
         for filename in (
             "MAINTENANCE.md",
             "maintenance/2026-12-24-deps-audit.md",
@@ -226,7 +236,9 @@ class Wait(JobCase):
                 with self.subTest(conclusion=conclusion, checks=names):
                     checks = {"review": "success", "baseline": "success"}
                     checks |= dict.fromkeys(names, conclusion)
-                    job = self.run_job([REPORT], check_runs(**checks), GREEN, MERGED)
+                    job = self.run_job(
+                        [REPORT, RUN_RECORD], check_runs(**checks), GREEN, MERGED
+                    )
                     self.assertTrue(job.red)
                     red_checks = ", ".join(f"{conclusion} {name}" for name in names)
                     self.assertIn(f"red checks: {red_checks}\n", job.log)
@@ -250,7 +262,8 @@ class Wait(JobCase):
     def test_a_check_that_never_ends_turns_the_job_red_before_its_timeout(self):
         # At the timeout GitHub would cancel the job, and no message would say why.
         job = self.run_job(
-            [REPORT], *[check_runs(review="success", baseline=None)] * 200
+            [REPORT, RUN_RECORD],
+            *[check_runs(review="success", baseline=None)] * 200,
         )
         self.assertTrue(job.red)
         self.assertIn("::error::Not merged", job.log)
@@ -263,8 +276,8 @@ class Wait(JobCase):
         # The merge too: GitHub refuses it when the branch or main has moved.
         for calls, answers in (
             ([FILES], []),
-            ([FILES, CHECKS], [[REPORT]]),
-            ([FILES, CHECKS, MERGE], [[REPORT], GREEN]),
+            ([FILES, CHECKS], [[REPORT, RUN_RECORD]]),
+            ([FILES, CHECKS, MERGE], [[REPORT, RUN_RECORD], GREEN]),
         ):
             with self.subTest(failed=calls[-1]):
                 job = self.run_job(*answers)
