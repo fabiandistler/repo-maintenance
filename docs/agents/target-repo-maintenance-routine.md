@@ -74,5 +74,5 @@ If a tool call reports that the auto-mode check "gave no verdict (error)", the c
 
 Hard limits: never push to main, never merge or approve, never push or commit to any repository other than TARGET (fabiandistler/repo-maintenance included); outside TARGET, only create issues, and only in fabiandistler/* repositories; touch only this run's own PR and issues.
 
-End with the SKILL.md step 7 block, plus the TARGET main commit SHA the run started from, plus any friction in the skill or this prompt. Report friction there only; do not file issues. Send that block as a push notification.
+End with the SKILL.md step 7 block, plus the TARGET main commit SHA the run started from, plus every *Not filed* line of the PR description (a PR that only adds a report merges itself, so nobody may read it there), plus any friction in the skill or this prompt. Report friction there only; do not file issues. Send that block as a push notification.
 ```
