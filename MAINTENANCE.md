@@ -37,7 +37,7 @@ cooldown `off` (rule 2).
 | invisible characters in instruction files | `maintenance-gate` -> `instruction-unicode`: the shipped `maintenance-instruction-unicode.py`, with `--include` for the two routine prompts under `docs/agents/` and the plugin's `agents/job-runner.md` |
 | formatting, types, file size | `maintenance-gate` -> `hooks`: `prek run --all-files` with the hooks of `.pre-commit-config.yaml` |
 | broken report references in run records | `maintenance-gate` -> `baseline`: `maintenance-runs.py check-reports` |
-| pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown). It does not read `assets/ci/`; those pins stay with `deps-audit` |
+| pin bumps in `.github/workflows/` | Dependabot (`.github/dependabot.yml`, 7-day cooldown, none for the factory callers' agents pins). It does not read `assets/ci/`; those pins stay with `deps-audit` |
 
 ## Preconditions per run
 

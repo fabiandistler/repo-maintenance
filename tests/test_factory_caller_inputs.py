@@ -181,7 +181,7 @@ class ImplementerQueue(unittest.TestCase):
         return job_block(github_job(read(self.QUEUE), "start-next"), "with")
 
     def test_the_factory_implementer_comes_with_the_queue_it_names(self):
-        called = [file for file, _, _ in PIN.findall(read("implementer.yml"))]
+        called = [file for file, _ in PIN.findall(read("implementer.yml"))]
         self.assertEqual(called, ["factory-implementer.yml"])
         self.assertTrue(
             (WORKFLOWS / self.QUEUE).is_file(),
@@ -190,7 +190,7 @@ class ImplementerQueue(unittest.TestCase):
         # The follow-up job dispatches it after a run the queue started, which
         # starts no workflow_run.
         self.assertEqual(self.implementer.get("queue_workflow"), self.QUEUE)
-        queue = [file for file, _, _ in PIN.findall(read(self.QUEUE))]
+        queue = [file for file, _ in PIN.findall(read(self.QUEUE))]
         self.assertEqual(queue, ["factory-implementer-queue.yml"])
 
     def test_it_follows_and_dispatches_this_repositorys_implementer(self):
