@@ -39,7 +39,7 @@ jobs:
       issues: write
       actions: read
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-retro.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main, 2026-12-16
+    uses: fabiandistler/agents/.github/workflows/factory-retro.yml@921a699442b4a946a364f6f6fee3152526761b3d # agents main
     with:
       # implementer.yml's check, setup and submodules, character for character.
       check_command: |

@@ -41,6 +41,13 @@ job. Add per finding:
 - Decision: `upgrade now` / `pin` / `--ignore-until-fixed <ID>` with a review date /
   `leave open` with a reason, the condition that would change it, and a re-check date.
   SKILL.md step 6 files a `leave open` finding as a re-check issue.
+  An ordinary newer release (no advisory against the version in use) that is still inside
+  the repo's dependency wait (Dependabot `cooldown`, uv `exclude-newer`) is no finding, so
+  not `leave open` either: the report lists it with the date it becomes eligible, and the
+  run files no issue for it. After the wait the updater, or the next run of this job,
+  proposes it again; an issue filed now could not be worked on before that date and would
+  only wait in the maintainer's list (fabiandistler/agents#1574). An advisory against the
+  version in use stays a finding, even while its fix version is inside the wait.
 
 If neither Renovate nor Dependabot is configured, add that as a separate recommendation:
 the plain update work belongs there, not in an agent run.

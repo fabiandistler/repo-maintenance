@@ -1,5 +1,11 @@
 # Bumps the SHA-pinned actions in .github/workflows/ and their version comments.
 # cooldown matches the 7-day dependency cooldown used elsewhere (uv exclude-newer).
+#
+# The agents pins of the twelve factory callers skip that wait: agents is the maintainer's
+# own code, reviewed and merged there. Its main moves daily, so with the wait the newest
+# commit is always too young and Dependabot never proposes it. The group `agents` bumps all
+# twelve in one PR. It stands before `actions`: a dependency goes into the first group that
+# matches it. tests/test_factory_callers.py guards both.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,6 +14,9 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+      exclude: ["fabiandistler/agents*"]
     groups:
+      agents:
+        patterns: ["fabiandistler/agents*"]
       actions:
         patterns: ["*"]
