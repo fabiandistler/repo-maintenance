@@ -12,7 +12,7 @@
 # a cron line written by the Claude account never fired (agents #864).
 #
 # A thin caller: the rules, the waiter, the timeouts and the one-at-a-time
-# groups live in fabiandistler/agents. The pin is shared by the twelve factory
+# groups live in fabiandistler/agents. The pin is shared by the factory
 # callers (header of triage-label.yml); tests/test_factory_callers.py guards
 # it and tests/test_factory_caller_inputs.py the dispatched inputs.
 # workflow_run and schedule fire only from this file on the default branch.

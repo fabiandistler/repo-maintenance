@@ -4,14 +4,15 @@
 # the job and its state-label guard live in fabiandistler/agents. Model-free,
 # no secret.
 #
-# The twelve factory callers (triage-label, issue-triage, pr-review,
+# All factory callers (triage-label, issue-triage, pr-review,
 # implementer, implementer-queue, rework, fix-task, retro, pr-issue-links,
-# hand-part-follow-up, review-retry, conflict-merge) pin one agents commit,
-# commented `# agents main` (instructions/review-standards.md, rule 3).
-# Dependabot opens one PR that bumps all twelve (.github/dependabot.yml). A wider
-# permission the new commit needs in a caller is a hand edit in that PR, or
-# GitHub refuses the run. Issue, workflow_run and schedule events run the
-# default branch's file, so a bump takes effect once merged.
+# hand-part-follow-up, review-retry, conflict-merge, caller-check) pin one
+# agents commit, commented `# agents main` (instructions/review-standards.md,
+# rule 3). Dependabot opens one PR that bumps them all (.github/dependabot.yml).
+# A wider permission the new commit needs in a caller is a hand edit in that PR,
+# or GitHub refuses the run; caller-check.yml names it. Issue, workflow_run and
+# schedule events run the default branch's file, so a bump takes effect once
+# merged.
 # tests/test_factory_callers.py guards trigger, permissions, pin and secret.
 name: Triage label
 

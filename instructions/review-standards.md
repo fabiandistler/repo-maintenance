@@ -40,10 +40,10 @@ finding is a judgement call; a judgement call alone does not fail the PR.
 3. **Actions are pinned to a full commit SHA with its version as a comment**
    (`uses: owner/action@<40 hex> # vX.Y.Z`). Source: the header of `.github/dependabot.yml`,
    which bumps the SHA-pinned actions and their version comments; guarded for the review
-   workflow by `tests/test_review_workflow.py`. The twelve factory callers pin one commit on
+   workflow by `tests/test_review_workflow.py`. The factory callers pin one commit on
    `fabiandistler/agents` `main`, not a release, so their comment names the branch in two words,
    `# agents main`: zizmor's online `ref-version-mismatch` audit reads a one-word comment after
-   a SHA as a version. The comment has no date, because Dependabot bumps all twelve in one PR
+   a SHA as a version. The comment has no date, because Dependabot bumps them all in one PR
    and leaves it as it is. Guarded by `tests/test_factory_callers.py`.
 4. **Baseline tools are pinned.** `scripts/maintenance-baseline.sh` pins every tool version,
    and ruff and shellcheck take theirs from the hook revs in `.pre-commit-config.yaml`. An
