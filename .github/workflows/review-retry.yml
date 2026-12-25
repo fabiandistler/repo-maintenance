@@ -46,7 +46,7 @@ jobs:
     permissions:
       actions: write
       pull-requests: write
-    uses: fabiandistler/agents/.github/workflows/factory-review-retry.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-review-retry.yml@2e23df094771648558483204bd1fd1bb521c2a5f # agents main
     with:
       # The clock and a completed review write; a manual run only with
       # dry_run false.

@@ -50,7 +50,7 @@ jobs:
       statuses: write
       # agents ADR-0041: workload identity federation.
       id-token: write
-    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-pr-review.yml@2e23df094771648558483204bd1fd1bb521c2a5f # agents main
     with:
       # Empty on a pull request event, where the called workflow reads the
       # number from the event.
