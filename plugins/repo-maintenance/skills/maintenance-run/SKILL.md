@@ -174,7 +174,9 @@ the job and, for each `[blocked]` line of the scanner, the check, the missing to
 unreachable source, and the error class (`tool missing`, or `unreachable` with the HTTP
 status or error type the scanner printed). Findings of the checks that did run go into the
 same report. Write the run record as for any run, so the cooldown applies and the catalog
-does not starve; its output is `report (blocked)`.
+does not starve; its output is `report (blocked)`, except for a job that *Full history* in
+`references/jobs.md` blocks: its output is `report (blocked: shallow clone)`,
+so that the record does not move the job's window.
 
 ## Step 6 - One issue per actionable report finding
 

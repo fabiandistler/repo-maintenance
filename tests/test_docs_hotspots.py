@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from tests.asset_support import JOB_RUNNER, PLUGIN, ROOT, TEMPLATE, catalog
+from tests.asset_support import JOB_RUNNER, PLUGIN, ROOT, SKILL, TEMPLATE, catalog
 from tests.test_docs_coverage import section
 
 JOBS = PLUGIN / "skills/maintenance-run/references/jobs.md"
@@ -69,6 +69,15 @@ class HotspotsEntry(unittest.TestCase):
         scope = jobs[jobs.index("## semantic-duplication") :]
         scope = scope[: scope.index("```")]
         self.assertIn("names `shallow clone`", scope)
+
+    def test_skill_names_the_shallow_clone_output_of_a_blocked_scan(self):
+        # SKILL.md must name the output that mutation_since skips (#453), as jobs.md does.
+        skill = " ".join(SKILL.read_text(encoding="utf-8").split())
+        blocked = skill[skill.index("**Blocked scan (scanner exit 6).**") :]
+        blocked = blocked[: blocked.index("## Step 6")]
+        self.assertIn("*Full history*", blocked)
+        self.assertIn("`report (blocked: shallow clone)`", blocked)
+        self.assertIn("`report (blocked)`", blocked)
 
     def test_names_a_complexity_measure_per_language(self):
         for language, tool in (
