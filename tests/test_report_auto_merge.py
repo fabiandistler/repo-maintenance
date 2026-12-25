@@ -2,9 +2,9 @@
 
 It merges into main without a human, so what a later edit could silently widen is checked
 here: which pull requests start it and whose copy of the file then runs, what its token may
-do, which changed files count as a report, and what it waits for. The job's steps run with
-a stub gh and the real jq. What GitHub itself refuses to merge is not tested; the first
-live report PR is the acceptance.
+do, which changed files count as a report, what it waits for, and that the branch goes only
+after the merge. The job's steps run with a stub gh and the real jq. What GitHub itself
+refuses to merge is not tested; the first live report PR is the acceptance.
 
 Run: python3 -m unittest tests/test_report_auto_merge.py
 """
@@ -48,9 +48,10 @@ CHECKS = f"gh api --paginate repos/owner/repo/commits/{HEAD}/check-runs?per_page
 MERGE = (
     f"gh api -X PUT repos/owner/repo/pulls/7/merge -f merge_method=merge -f sha={HEAD}"
 )
+DELETE = f"gh api -X DELETE repos/owner/repo/git/refs/heads/{BRANCH}"
 
 # Logs the call and answers it with the next line of `answers`, through the call's --jq
-# filter. With no answer left it fails, as gh does on an HTTP error.
+# filter if it has one. With no answer left it fails, as gh does on an HTTP error.
 STUB_GH = """#!/bin/sh
 call=gh
 while [ "$#" -gt 0 ] && [ "$1" != --jq ]; do
@@ -60,7 +61,7 @@ done
 echo "$call" >> "$STUB/calls"
 read -r answer < "$STUB/answers" || exit 1
 tail -n +2 "$STUB/answers" > "$STUB/rest" && mv "$STUB/rest" "$STUB/answers"
-printf '%s\\n' "$answer" | jq -r "$2"
+printf '%s\\n' "$answer" | jq -r "${2:-.}"
 """
 STUB_SLEEP = '#!/bin/sh\necho "sleep $*" >> "$STUB/calls"\n'
 
@@ -91,6 +92,7 @@ def check_runs(**conclusions: str | None) -> dict[str, list]:
 FACTORY_REVIEW = {"pr-review / assess": "success", "pr-review / review": "skipped"}
 GREEN = check_runs(review="success", baseline="success", **FACTORY_REVIEW)
 MERGED = {"message": "Pull Request successfully merged"}
+DELETED = ""
 
 
 class Job(NamedTuple):
@@ -190,9 +192,10 @@ class Token(JobCase):
 
 class Scope(JobCase):
     def test_a_new_report_with_its_run_record_merges_at_the_checked_head(self):
-        job = self.run_job([REPORT, RUN_RECORD], GREEN, MERGED)
+        # GitHub keeps the branch after a merge with this token, so the job deletes it.
+        job = self.run_job([REPORT, RUN_RECORD], GREEN, MERGED, DELETED)
         self.assertFalse(job.red)
-        self.assertEqual(job.calls, [FILES, CHECKS, MERGE])
+        self.assertEqual(job.calls, [FILES, CHECKS, MERGE, DELETE])
         # run_job does not look at the id, but without it GitHub never merges anything.
         self.assertIn("        id: scope\n", self.job)
 
@@ -253,10 +256,13 @@ class Wait(JobCase):
             check_runs(baseline=None, review="success"),
             GREEN,
             MERGED,
+            DELETED,
         )
         self.assertFalse(job.red)
         self.assertEqual(
-            job.calls, [FILES, *[CHECKS, "sleep 15"] * 4, CHECKS, MERGE], job.log
+            job.calls,
+            [FILES, *[CHECKS, "sleep 15"] * 4, CHECKS, MERGE, DELETE],
+            job.log,
         )
 
     def test_a_check_that_never_ends_turns_the_job_red_before_its_timeout(self):
@@ -273,11 +279,13 @@ class Wait(JobCase):
         self.assertLess(sum(map(int, slept)), int(timeout_minutes) * 60)
 
     def test_a_failed_api_call_turns_the_job_red(self):
-        # The merge too: GitHub refuses it when the branch or main has moved.
+        # The merge too: GitHub refuses it when the branch or main has moved. The branch
+        # then stays, or the PR would lose its commits.
         for calls, answers in (
             ([FILES], []),
             ([FILES, CHECKS], [[REPORT, RUN_RECORD]]),
             ([FILES, CHECKS, MERGE], [[REPORT, RUN_RECORD], GREEN]),
+            ([FILES, CHECKS, MERGE, DELETE], [[REPORT, RUN_RECORD], GREEN, MERGED]),
         ):
             with self.subTest(failed=calls[-1]):
                 job = self.run_job(*answers)
