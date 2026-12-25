@@ -49,7 +49,7 @@ jobs:
       issues: write
       actions: read
       checks: read
-    uses: fabiandistler/agents/.github/workflows/factory-fix-task.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-fix-task.yml@2e23df094771648558483204bd1fd1bb521c2a5f # agents main
     with:
       # Empty on a workflow_run event, where the called job reads the run.
       run_id: ${{ inputs.run_id }}

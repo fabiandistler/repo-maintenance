@@ -22,4 +22,4 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: fabiandistler/agents/.github/workflows/factory-hand-part-follow-up.yml@7d87bdbf5bc60c314ca1d11e5f55c991ef26859e # agents main
+    uses: fabiandistler/agents/.github/workflows/factory-hand-part-follow-up.yml@2e23df094771648558483204bd1fd1bb521c2a5f # agents main
