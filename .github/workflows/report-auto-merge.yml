@@ -23,11 +23,13 @@
 # Red here means: not merged, the maintainer decides. Another check is red, or GitHub
 # refused the merge. It refuses when the branch has moved since the checks (the merge names
 # the checked head) and when main has moved (the ruleset wants an up-to-date branch). After
-# a review outage, re-run the review, then this job.
+# a review outage, re-run the review, then this job. Red on a PR that did merge means: its
+# branch is still there.
 #
 # A merge with the workflow token starts no `push` workflow on main. Nothing is lost: main
 # then holds the very tree the PR's checks ran on (maintenance-gate), and a new report puts
-# no other PR in conflict (conflict-merge).
+# no other PR in conflict (conflict-merge). GitHub's setting "Automatically delete head
+# branches" skips such a merge too, so the last step deletes the branch.
 #
 # tests/test_report_auto_merge.py guards trigger, branch restriction, token, what counts as
 # a report and what the merge waits for.
@@ -51,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      # Merge the PR.
+      # Merge the PR and delete its branch.
       contents: write
       pull-requests: write
       # Read the results of the other checks.
@@ -95,8 +97,9 @@ jobs:
           echo "::error::Not merged: the review or another check did not finish within 15 minutes."
           exit 1
 
-      - name: Merge the checked head
+      - name: Merge the checked head and delete its branch
         if: steps.scope.outputs.report_only == 'true'
         run: |
           gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" \
             -f merge_method=merge -f sha="$SHA" --jq .message
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/${BRANCH:?}"
