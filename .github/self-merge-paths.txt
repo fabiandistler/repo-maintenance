@@ -1,0 +1,23 @@
+# Files that may merge without the maintainer's click, once their review passes and its reading
+# card says that nobody has to read them (fabiandistler/agents, ADR-0044). One fnmatch pattern per
+# line on the whole path: `*` also matches `/`, `!` holds what it matches. Everything else waits.
+# Name kinds of files, never a whole folder: a new script below it would be free too.
+# The review reads this file at the base commit of the pull request.
+
+# Pages for people, reports and evaluation runs. The plugin's pages and
+# docs/maintenance-scanners.md wait, because its skills and runs read rules there.
+README.md
+GLOSSARY.md
+docs/evals/*.md
+maintenance/reports/*.md
+maintenance/runs/*.md
+
+# Tests
+test/*.bats
+tests/test_*.py
+
+# Instructions that agents load wait in every folder
+!*AGENTS*.md
+!*CLAUDE*.md
+!*GEMINI.md
+!*/.claude/*

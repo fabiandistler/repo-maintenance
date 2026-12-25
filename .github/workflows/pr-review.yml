@@ -2,8 +2,10 @@
 # every PR but the maintenance ones. It reviews the diff against
 # instructions/review-standards.md and the linked issue, and posts a sticky
 # comment, `risk:*` / `review:*` labels and the pr-review/verdict status. It
-# never approves or merges, and auto-merge stays off here (PR_AUTO_MERGE is
-# unset).
+# never approves. While the repository variable PR_AUTO_MERGE is on, it arms
+# auto-merge for a PR whose review passed, whose reading card says that nobody
+# has to read it and whose files are all free in .github/self-merge-paths.txt
+# (agents ADR-0044; a pin from before it goes by the risk label instead).
 #
 # maintenance/ branches are skipped: maintenance-pr-review.yml reviews them
 # against the maintenance job contract (#133), so each PR gets one review.
