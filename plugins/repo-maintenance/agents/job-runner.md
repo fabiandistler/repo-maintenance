@@ -91,6 +91,12 @@ itself: the diff you would apply, as a fenced `diff` block.
 Write only inside the system temp dir (`${TMPDIR:-/tmp}`). A command that would write into
 the repo (a test run, an example, a benchmark, a build, a check) runs in a copy of the
 working tree under the temp dir: `cp -a` the top level there and run it in the copy.
+In a linked worktree (`git rev-parse --git-dir` and `git rev-parse --git-common-dir`
+differ) `.git` is a file that points into the original repository, so a `cp -a` copy
+shares its index and branch. Make that copy with `git clone --no-hardlinks <top> <copy>`
+and lay the uncommitted files over it with
+`tar -C <top> --exclude=./.git -cf - . | tar -C <copy> -xf -`, or, when the command needs
+no Git, delete the `.git` file in the `cp -a` copy.
 Leave `git status`, the branch, the index and `maintenance/` as you found them. That
 includes `.git`: never fetch. In a shallow clone a job under *Full history* in the job
 reference is `[blocked]` (`shallow clone, fetch off`), not unshallowed.
