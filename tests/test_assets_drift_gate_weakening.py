@@ -71,7 +71,7 @@ class GateWeakeningReference(unittest.TestCase):
         self.assertIn(
             "unless it checks a language the repo does not have", self.weakening
         )
-        self.assertIn("`r-lint` dropped from a Python-only repo", self.weakening)
+        self.assertIn("`lintr`) dropped from a Python-only repo", self.weakening)
 
     def test_report_names_those_hunks_separately_and_recommends_the_plugin(self):
         self.assertIn(

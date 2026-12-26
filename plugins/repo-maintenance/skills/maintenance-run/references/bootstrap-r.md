@@ -3,9 +3,9 @@
 Two bootstrap steps apply only to an R package (the repo has a `DESCRIPTION`). Do both
 before opening the bootstrap PR (`bootstrap.md`).
 
-## Pre-existing r-lint findings
+## Pre-existing lintr findings
 
-The r-lint gate runs bare `lintr::lint_package()` and reads the repo's committed `.lintr`
+The gate's `lintr` step runs bare `lintr::lint_package()` and reads the repo's committed `.lintr`
 as the lint scope; the hook setup script (`setup-hooks.sh`, the bootstrap's git hooks step)
 wrote the default - object_usage + unused_import, brace_linter off - only when the repo had
 none. Run the same command before opening the PR and list pre-existing findings in the PR

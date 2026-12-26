@@ -40,8 +40,8 @@ class Pins(TempRepo):
         )
         self.assertEqual(
             self.plugin_gate.count(self.CHECKOUT),
-            5,
-            "fixture: checkout is used 5 times",
+            1,
+            "fixture: checkout is used once",
         )
         self.assertEqual(
             self.plugin_gate.count(self.GITLEAKS), 1, "fixture: gitleaks is used once"
@@ -85,7 +85,12 @@ class Pins(TempRepo):
         self.assertEqual(updated, self.plugin_gate.replace(self.CHECKOUT, self.BUMPED))
 
     def test_one_action_pinned_to_two_refs_is_reported_not_updated(self):
-        older = "# an older plugin version\n" + self.plugin_gate
+        # The gate checks out once (#459); an older version with a second checkout.
+        older = (
+            "# an older plugin version\n"
+            + self.plugin_gate
+            + f"      - uses: {self.CHECKOUT}\n"
+        )
         twice = older.replace(self.CHECKOUT, self.BUMPED, 1)
         self.copied_from_older_plugin(older, twice)
         self.assertEqual(self.states()[GATE], "pinned-twice")

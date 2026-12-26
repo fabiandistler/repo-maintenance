@@ -3,8 +3,16 @@
 # `dead-code` (local variables/imports). What is green here needs no agent run.
 # Needs scripts/maintenance-instruction-unicode.py (copied by the bootstrap run).
 #
-# Actions are pinned to commit SHAs: zizmor's `unpinned-uses` audit (job
-# workflow-security) blocks tag refs, so the gate would otherwise fail itself.
+# One job, one step per check (#459): GitHub rounds each job's minutes up to the
+# next whole minute, so five short jobs billed five minutes per run in a private
+# repository. Which check is red shows in the run, not in the pull request's list
+# of checks. A step skips after an earlier failure unless its `if:` holds
+# `!cancelled()`, so every step after the first check does: one red check does
+# not hide the others. The R steps come last: they install the repository's own
+# package, so its code runs only after the other checks have read the files.
+#
+# Actions are pinned to commit SHAs: zizmor's `unpinned-uses` audit (step
+# zizmor) blocks tag refs, so the gate would otherwise fail itself.
 # Keep the pins current with Dependabot (`package-ecosystem: github-actions`).
 # The zizmor `version` input is pinned too (#71): without it, an action bump
 # silently moves zizmor and its new audits can turn the gate red. Dependabot
@@ -26,19 +34,26 @@ permissions:
   contents: read
 
 jobs:
-  workflow-security:
-    # zizmor: template injection, excessive permissions, unpinned uses, dangerous
-    # triggers (pull_request_target, workflow_run) in .github/workflows/.
-    # Not covered: an issue_comment trigger without an author_association check
-    # has no zizmor rule - see references/jobs.md, "One-off check".
+  maintenance-gate:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read # private repos only
+      # gitleaks-action lists the PR's commits; without this it fails with 403
+      # "Resource not accessible by integration" on private repos.
+      pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # gitleaks scans the history, hence the full clone.
+      - name: check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # zizmor: template injection, excessive permissions, unpinned uses, dangerous
+      # triggers (pull_request_target, workflow_run) in .github/workflows/.
+      # Not covered: an issue_comment trigger without an author_association check
+      # has no zizmor rule - see references/jobs.md, "One-off check".
       - name: zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
@@ -52,65 +67,40 @@ jobs:
           advanced-security: false
           annotations: true
 
-  secrets:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # gitleaks-action lists the PR's commits; without this it fails with 403
-      # "Resource not accessible by integration" on private repos.
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
       - name: gitleaks
+        if: ${{ !cancelled() }}
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  instruction-unicode:
-    # Invisible characters (zero-width, bidirectional, tag) in the files coding
-    # agents load as trusted guidance (#127). Which files and characters count
-    # lives in the script only; its --help lists them.
-    # The runner's own python3 runs it: standard library, Python 3.10+.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      # Invisible characters (zero-width, bidirectional, tag) in the files coding
+      # agents load as trusted guidance (#127). Which files and characters count
+      # lives in the script only; its --help lists them.
+      # The runner's own python3 runs it: standard library, Python 3.10+.
       - name: invisible characters in instruction files
+        if: ${{ !cancelled() }}
         run: python3 scripts/maintenance-instruction-unicode.py
 
-  python-lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
+      - name: set up uv
+        if: ${{ !cancelled() && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # No --select: it would replace the project's rule set and ruff's defaults
       # (BLE001 blind except, ASYNC blocking calls, ...). A CLI --extend-select S
       # would override the project's own ignores (e.g. S101 in tests) - the S rules
       # stay with bandit, which ruff's S set is a port of.
       - name: ruff (default rules + project config)
-        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
+        if: ${{ !cancelled() && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
         run: uvx ruff@0.17.7 check .
       - name: bandit
-        if: hashFiles('pyproject.toml', 'requirements.txt') != ''
+        if: ${{ !cancelled() && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
         run: uvx bandit@1.9.4 -r . -q
 
-  r-lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
-        if: hashFiles('DESCRIPTION') != ''
-      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
-        if: hashFiles('DESCRIPTION') != ''
+      - name: set up R
+        if: ${{ !cancelled() && hashFiles('DESCRIPTION') != '' }}
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+      - name: install lintr and the package
+        if: ${{ !cancelled() && hashFiles('DESCRIPTION') != '' }}
+        uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           # local::. installs pkg so object_usage_linter resolves cross-file refs via namespace
           extra-packages: any::lintr, local::.
@@ -118,6 +108,6 @@ jobs:
       # R lint scope; setup-hooks.sh writes the default .lintr (object_usage +
       # unused_import, brace_linter off for air) when the repo has none.
       - name: lintr
-        if: hashFiles('DESCRIPTION') != ''
+        if: ${{ !cancelled() && hashFiles('DESCRIPTION') != '' }}
         run: |
           Rscript -e 'l <- lintr::lint_package(); print(l); if (length(l)) quit(status = 1)'

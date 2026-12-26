@@ -34,8 +34,10 @@ from tests.gate_shape_support import (
     children,
     code_lines,
     github_step,
+    jobs_of,
     without_comment,
 )
+from tests.test_gate_one_job import AFTER_FAILURE, ONE_JOB, PYTHON_PROJECT, R_PACKAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 UNICODE_RUN = "python3 scripts/maintenance-instruction-unicode.py"
@@ -65,23 +67,26 @@ class GithubGate:
 TOP = "<top-level>"
 READ = {"contents": "read"}
 
+
 GITHUB_GATES = [
+    # One job (#459): GitHub bills each job's minutes rounded up, so five short jobs
+    # cost five minutes per run in a private repository.
     GithubGate(
         f"{CI}/github-maintenance-gate.yml",
-        [
-            "workflow-security",
-            "secrets",
-            "instruction-unicode",
-            "python-lint",
-            "r-lint",
-        ],
+        [ONE_JOB],
         {"pull_request": [], "push": ["branches: [main, master]"]},
         {
             TOP: READ,
-            "workflow-security": {"contents": "read", "actions": "read"},
-            "secrets": {"contents": "read", "pull-requests": "read"},
+            ONE_JOB: {"contents": "read", "actions": "read", "pull-requests": "read"},
         },
         {
+            # gitleaks reads the history: one checkout for every step, all of it.
+            "check out": [
+                "- name: check out",
+                "  with:",
+                "    fetch-depth: 0",
+                "    persist-credentials: false",
+            ],
             "zizmor": [
                 "- name: zizmor",
                 "  with:",
@@ -92,26 +97,28 @@ GITHUB_GATES = [
             ],
             "gitleaks": [
                 "- name: gitleaks",
+                f"  if: {AFTER_FAILURE}",
                 "  env:",
                 "    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
             ],
             "invisible characters in instruction files": [
                 "- name: invisible characters in instruction files",
+                f"  if: {AFTER_FAILURE}",
                 f"  run: {UNICODE_RUN}",
             ],
             "ruff (default rules + project config)": [
                 "- name: ruff (default rules + project config)",
-                "  if: hashFiles('pyproject.toml', 'requirements.txt') != ''",
+                f"  if: {PYTHON_PROJECT}",
                 "  run: uvx ruff check .",
             ],
             "bandit": [
                 "- name: bandit",
-                "  if: hashFiles('pyproject.toml', 'requirements.txt') != ''",
+                f"  if: {PYTHON_PROJECT}",
                 "  run: uvx bandit -r . -q",
             ],
             "lintr": [
                 "- name: lintr",
-                "  if: hashFiles('DESCRIPTION') != ''",
+                f"  if: {R_PACKAGE}",
                 "  run: |",
                 (
                     "    Rscript -e 'l <- lintr::lint_package(); print(l);"
@@ -262,10 +269,6 @@ def scopes(lines: list[str]) -> dict[str, str]:
         scope, _, level = without_comment(line).partition(":")
         out[scope.strip()] = level.strip()
     return out
-
-
-def jobs_of(workflow: str) -> dict[str, list[str]]:
-    return children(block(workflow, "jobs"), 2)
 
 
 class GithubGateShape(unittest.TestCase):

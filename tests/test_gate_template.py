@@ -12,7 +12,7 @@ only. Exit 2 (stale uv.lock, OSV or index unreachable) must fail the scheduled r
 an empty SARIF reads as "no findings".
 
 instruction-unicode (#127): both maintenance gates run the shipped script, so the character
-set lives in that script only, and the GitHub job adds no third-party action.
+set lives in that script only, and the GitHub step uses no action.
 
 ruff and bandit (#263): both gates run them through `uvx`, which takes the newest release
 unless the call names one, so a ruff or bandit release could turn every installed gate red
@@ -148,12 +148,26 @@ def github_job(workflow: str, name: str) -> str:
     return match.group(0)
 
 
+def github_step(workflow: str, name: str) -> str:
+    """The step called NAME: from its `- name:` line up to the next step or job."""
+    match = re.search(
+        rf"^( *)- name: {re.escape(name)}\n.*?(?=^\1- |^ {{0,2}}\S|\Z)",
+        workflow,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"no step {name!r}")
+    return match.group(0)
+
+
 class InstructionUnicodeInBothGates(unittest.TestCase):
-    def test_github_gate_runs_the_script_with_checkout_as_its_only_action(self):
-        job = github_job(GATE.read_text(encoding="utf-8"), "instruction-unicode")
-        self.assertIn(f"run: {UNICODE_RUN}", job)
-        actions = re.findall(r"uses: ([\w.-]+/[\w.-]+)@", job)
-        self.assertEqual(actions, ["actions/checkout"])
+    def test_github_gate_runs_the_script_without_an_action(self):
+        step = github_step(
+            GATE.read_text(encoding="utf-8"),
+            "invisible characters in instruction files",
+        )
+        self.assertIn(f"run: {UNICODE_RUN}", step)
+        self.assertNotRegex(step, r"(?m)^\s*(?:- )?uses:")
 
     def test_azure_gate_runs_the_script(self):
         self.assertIn(UNICODE_RUN, AZURE_GATE.read_text(encoding="utf-8"))

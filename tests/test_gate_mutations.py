@@ -1,10 +1,10 @@
 """Breaks the gates on purpose and asserts that their guard notices (#200).
 
 Each mutation is a `(file, old, new)` replacement from the hand run in #170 (G..), for a
-later gate (L.., D..) or for this repo's own gate (O..). It is applied to a temporary copy
-of the gate files and of their guards (tests/test_gate_template.py,
-tests/test_gate_licenses.py, tests/test_gate_shape.py), the copied guards run against it,
-and at least one of their tests must fail. An `old` that no longer
+later gate (L.., D.., C..) or for this repo's own gate (O..). It is applied to a temporary
+copy of the gate files and of their guards (tests/test_gate_template.py,
+tests/test_gate_licenses.py, tests/test_gate_shape.py, tests/test_gate_one_job.py), the
+copied guards run against it, and at least one of their tests must fail. An `old` that no longer
 occurs exactly once fails here instead of being skipped: rewrite the mutation together
 with the gate. No `old` holds an action ref, the zizmor version or a ruff or bandit
 version, so a pin bump never breaks this file.
@@ -27,6 +27,7 @@ GUARDS = [
     "tests/test_gate_template.py",
     "tests/test_gate_licenses.py",
     "tests/test_gate_shape.py",
+    "tests/test_gate_one_job.py",
 ]
 CI = "plugins/repo-maintenance/assets/ci"
 GATE = f"{CI}/github-maintenance-gate.yml"
@@ -70,22 +71,22 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         "uses: astral-sh/setup-uv@v10.4.2 #",
     ),
     "G08 zizmor: drop version": (GATE, "          version: ", "          # version: "),
-    "G13 drop job instruction-unicode": (
+    "G13 drop step instruction-unicode": (
         GATE,
-        "  instruction-unicode:\n",
-        "  instruction-unicode-off:\n",
+        "      - name: invisible characters in instruction files\n",
+        "      - name: invisible characters (off)\n",
     ),
     "G18 report step: || true": (DEPS, '|| [ "$?" -eq 1 ]', "|| true"),
     # Survivors of #170.
-    "G01 disable job secrets": (
+    "G01 disable step gitleaks": (
         GATE,
-        "  secrets:\n    runs-on",
-        "  secrets-off:\n    if: false\n    runs-on",
+        "      - name: gitleaks\n        if: ${{ !cancelled() }}\n",
+        "      - name: gitleaks\n        if: false\n",
     ),
-    "G01b secrets: if: false": (
+    "G01b gate job: if: false": (
         GATE,
-        "  secrets:\n    runs-on",
-        "  secrets:\n    if: false\n    runs-on",
+        "  maintenance-gate:\n    runs-on",
+        "  maintenance-gate:\n    if: false\n    runs-on",
     ),
     "G03 drop pull_request": (GATE, "on:\n  pull_request:\n  push:", "on:\n  push:"),
     "G04 push branches -> release": (
@@ -267,6 +268,60 @@ MUTATIONS: dict[str, tuple[str, str, str]] = {
         LICENSES,
         "uv run --no-sync --with deptry==",
         "uvx --from deptry==",
+    ),
+    # #459: one job; a red check does not skip the later ones.
+    **{
+        f"C01 {step}: skipped after a failure": (
+            GATE,
+            f"      - name: {step}\n        if: ${{{{ !cancelled()",
+            f"      - name: {step}\n        if: ${{{{ success()",
+        )
+        for step in (
+            "gitleaks",
+            "invisible characters in instruction files",
+            "set up uv",
+            "ruff (default rules + project config)",
+            "bandit",
+            "set up R",
+            "install lintr and the package",
+            "lintr",
+        )
+    },
+    "C02 ruff: only hashFiles in its if:": (
+        GATE,
+        (
+            "      - name: ruff (default rules + project config)\n"
+            "        if: ${{ !cancelled() && hashFiles("
+        ),
+        (
+            "      - name: ruff (default rules + project config)\n"
+            "        if: ${{ hashFiles("
+        ),
+    ),
+    "C03 lintr before the other checks": (
+        GATE,
+        "      - name: zizmor\n",
+        (
+            "      - name: lintr\n        if: ${{ !cancelled() }}\n"
+            "        run: Rscript -e 'lintr::lint_package()'\n"
+            "      - name: zizmor\n"
+        ),
+    ),
+    "C04 checkout: shallow": (GATE, "fetch-depth: 0", "fetch-depth: 1"),
+    "C05 checkout: keeps credentials": (
+        GATE,
+        "          fetch-depth: 0\n          persist-credentials: false",
+        "          fetch-depth: 0\n          persist-credentials: true",
+    ),
+    "C06 unicode step uses an action": (
+        GATE,
+        "        run: python3 scripts/maintenance-instruction-unicode.py\n",
+        "        uses: someone/unicode-check@v1\n",
+    ),
+    "C07 gate job pull-requests: write": (
+        GATE,
+        "      pull-requests: read\n",
+        "      pull-requests: write\n",
     ),
     # This repo's own gate.
     "O01 disable job secrets": (
