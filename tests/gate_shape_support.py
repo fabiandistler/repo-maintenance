@@ -70,6 +70,20 @@ def block(workflow: str, key: str) -> list[str]:
     raise AssertionError(f"no top-level {key}:")
 
 
+def jobs_of(workflow: str) -> dict[str, list[str]]:
+    return children(block(workflow, "jobs"), 2)
+
+
+def job_steps(workflow: str, job: str) -> list[list[str]]:
+    """Each step of JOB: its code lines, dedented by the step indent."""
+    steps: list[list[str]] = []
+    for line in children(jobs_of(workflow)[job], 0)["steps"]:
+        if line.startswith("- "):
+            steps.append([])
+        steps[-1].append(line)
+    return steps
+
+
 def github_step(workflow: str, name: str) -> list[str]:
     """The step called NAME: its code lines, dedented, without `uses:` and `version:` lines
     (pins, guarded elsewhere)."""

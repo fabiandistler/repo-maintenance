@@ -139,5 +139,5 @@ List its DEP001, DEP002, DEP004 and DEP005 findings in the PR description. Its D
 ignoring the others in `[tool.deptry]` is not part of the bootstrap PR.
 
 In an R package (the repo has a `DESCRIPTION`), read `bootstrap-r.md` and do
-both of its steps before opening the PR: list the r-lint gate's pre-existing findings, and
+both of its steps before opening the PR: list the pre-existing findings of the gate's `lintr` step, and
 add the bootstrap's own files to `.Rbuildignore`.

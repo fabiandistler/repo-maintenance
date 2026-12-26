@@ -7,14 +7,14 @@ the details of each gate and report.
 `security-footguns` moved entirely into the CI gate. `dead-code` was narrowed to
 `dead-exports`, the part no linter can judge across the package boundary.
 
-The `instruction-unicode` job reads every tracked instruction file (`AGENTS.md`, `CLAUDE.md`,
-`SKILL.md`, `.claude/`, ...) and fails on invisible characters: zero-width, bidirectional and tag
+The instruction-unicode check (GitHub step `invisible characters in instruction files`) reads
+every tracked instruction file (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, ...) and fails on invisible characters: zero-width, bidirectional and tag
 characters that can carry text a reviewer does not see in a diff. Emoji joiners and variation
 selectors pass only inside an emoji. Both gates call `assets/maintenance-instruction-unicode.py`,
 so which files and characters count is decided there alone; its `--help` lists them. Readable
 but malicious text still needs review. A repo whose agents load an instruction file outside
 those paths, such as a routine prompt under `docs/`, adds it to its own gate's call with
-`--include FILE`; an included file that is not tracked fails the job, so moving it needs the
+`--include FILE`; an included file that is not tracked fails the check, so moving it needs the
 same edit. The shipped gates pass no `--include`, so a target repo's check is unchanged.
 
 The ruff step has no `--select`: that would replace ruff's default rule set (blind

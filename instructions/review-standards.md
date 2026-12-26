@@ -23,7 +23,8 @@ Do not report what these catch; a red check already says it. Sources: `MAINTENAN
 - Shell: shellcheck at severity warning plus SC2086 (quoting), shfmt with `-i 2 -ci`.
 - Text files: trailing whitespace, final newline, YAML and TOML syntax, merge-conflict
   markers, shebang and executable bit in agreement, at most 5000 tokens (bytes / 4) per file.
-- Invisible characters in instruction files: `instruction-unicode`.
+- Invisible characters in instruction files: the `invisible characters in instruction files`
+  step of maintenance-gate.
 - Workflows: zizmor and actionlint; action pins in `.github/workflows/` move with Dependabot.
 - The plugin manifests declare no `version` (`tests/test_plugin_manifests.py`).
 

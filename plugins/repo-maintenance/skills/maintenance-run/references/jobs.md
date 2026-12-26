@@ -255,7 +255,8 @@ gate from running on pull requests:
 
 - a dropped job or blocking step, or one given `if: false` (or any `if:` under which it no
   longer runs on pull requests) - unless it checks a language the repo does not have, such
-  as `r-lint` dropped from a Python-only repo
+  as the R steps (`set up R`, `install lintr and the package`, `lintr`) dropped from a
+  Python-only repo
 - a dropped `pull_request` trigger (GitHub) or `pr:` trigger (Azure)
 - `continue-on-error: true` (GitHub) or `continueOnError: true` (Azure) on a job or a
   blocking step
