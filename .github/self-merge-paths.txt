@@ -1,0 +1,38 @@
+# Files that may merge without the maintainer's click, once their review passes and its reading
+# card says that nobody has to read them (fabiandistler/agents, ADR-0044). One fnmatch pattern per
+# line on the whole path: `*` also matches `/`, `!` holds what it matches. Everything else waits.
+# Name kinds of files, never a whole folder: a new script below it would be free too.
+# The review reads this file at the base commit of the pull request.
+# tests/test_self_merge_paths.py checks which files the list frees and holds.
+
+# Pages for people and reports. The plugin's pages and docs/maintenance-scanners.md wait,
+# because its skills and runs read rules there. Eval fixtures (expected.md, repo/) wait,
+# because they set what an eval counts as correct. Run records (maintenance/runs/) wait,
+# because they are state: they decide when each job is next due.
+README.md
+GLOSSARY.md
+docs/evals/*/README.md
+maintenance/reports/*.md
+
+# Tests
+test/*.bats
+tests/test_*.py
+
+# Tests that guard workflows, gates, pins, manifests, merges and this list wait: a PR that drops
+# one of their assertions passes CI because the check it removed no longer runs.
+!tests/test_factory_callers.py
+!tests/test_factory_caller_inputs.py
+!tests/test_review_workflow.py
+!tests/test_plugin_manifests.py
+!tests/test_report_auto_merge.py
+!tests/test_self_merge_paths.py
+!tests/test_*gate*.py
+
+# Eval fixtures wait; `*/README.md` above would match their README.md too
+!docs/evals/*/fixtures/*
+
+# Instructions that agents load wait in every folder
+!*AGENTS*.md
+!*CLAUDE*.md
+!*GEMINI.md
+!*/.claude/*
