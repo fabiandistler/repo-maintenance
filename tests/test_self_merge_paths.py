@@ -62,6 +62,8 @@ class SelfMergePathsTest(unittest.TestCase):
             "tests/test_plugin_manifests.py",
             "tests/test_report_auto_merge.py",
             "tests/test_self_merge_paths.py",
+            "tests/test_gate_shape.py",
+            "tests/test_assets_drift_gate_weakening.py",
         ):
             with self.subTest(path=path):
                 self.assertFalse(is_free(path))

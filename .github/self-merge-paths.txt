@@ -18,7 +18,7 @@ maintenance/reports/*.md
 test/*.bats
 tests/test_*.py
 
-# Tests that guard workflows, pins, manifests, merges and this list wait: a PR that drops
+# Tests that guard workflows, gates, pins, manifests, merges and this list wait: a PR that drops
 # one of their assertions passes CI because the check it removed no longer runs.
 !tests/test_factory_callers.py
 !tests/test_factory_caller_inputs.py
@@ -26,6 +26,7 @@ tests/test_*.py
 !tests/test_plugin_manifests.py
 !tests/test_report_auto_merge.py
 !tests/test_self_merge_paths.py
+!tests/test_*gate*.py
 
 # Eval fixtures wait; `*/README.md` above would match their README.md too
 !docs/evals/*/fixtures/*
