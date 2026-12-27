@@ -38,7 +38,12 @@ def unicode_gate_scans(path: Path) -> bool:
     assert spec is not None and spec.loader is not None
     gate = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate)
-    return gate.is_instruction_file(path.relative_to(ROOT).as_posix())
+    tracked = subprocess.run(  # nosec B603 B607
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    return gate.is_instruction_file(
+        path.relative_to(ROOT).as_posix(), gate.skill_folders(tracked)
+    )
 
 
 def top_level(workflow: str, key: str) -> str:

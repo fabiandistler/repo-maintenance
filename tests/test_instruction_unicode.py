@@ -216,6 +216,57 @@ class InstructionFiles(RepoCase):
         self.assert_findings(".claude/commands/old.md:2: not valid UTF-8 (byte 0xF6)")
 
 
+class SkillFolderFiles(RepoCase):
+    """Files a skill loads after its SKILL.md: references, templates, JSON (#461)."""
+
+    def test_a_reference_file_of_a_skill_names_file_line_and_column(self):
+        self.track("skills/x/SKILL.md", "ok\n")
+        self.track("skills/x/references/a.md", "# Ref\nSee\u200b this.\n")
+        self.assert_findings("skills/x/references/a.md:2:4: U+200B ZERO WIDTH SPACE")
+
+    def test_every_text_suffix_in_and_below_a_skill_folder_is_checked(self):
+        self.track("plugins/p/skills/x/SKILL.md", "ok\n")
+        paths = [
+            "plugins/p/skills/x/template.md",
+            "plugins/p/skills/x/rules.mdc",
+            "plugins/p/skills/x/references/notes.txt",
+            "plugins/p/skills/x/references/deep/data.json",
+            "plugins/p/skills/x/assets/a.yaml",
+            "plugins/p/skills/x/assets/b.yml",
+        ]
+        for path in paths:
+            self.track(path, "a\u200bb\n")
+        self.assert_findings(
+            *(f"{p}:1:2: U+200B ZERO WIDTH SPACE" for p in sorted(paths))
+        )
+
+    def test_a_file_outside_any_skill_folder_is_not_checked(self):
+        self.track("skills/x/SKILL.md", "ok\n")
+        self.track("docs/a.md", "a\u200bb\n")
+        self.track("skills/y/references/a.md", "a\u200bb\n")
+        self.track("skills/a.md", "a\u200bb\n")
+        self.assert_findings()
+
+    def test_an_untracked_skill_md_does_not_make_a_skill_folder(self):
+        (self.repo / "skills/x").mkdir(parents=True)
+        (self.repo / "skills/x/SKILL.md").write_text("ok\n", encoding="utf-8")
+        self.track("skills/x/references/a.md", "a\u200bb\n")
+        self.assert_findings()
+
+    def test_a_skill_md_in_the_root_adds_only_references(self):
+        self.track("SKILL.md", "ok\n")
+        self.track("docs/a.md", "a\u200bb\n")
+        self.track("notes.txt", "a\u200bb\n")
+        self.track("references/a.md", "a\u200bb\n")
+        self.assert_findings("references/a.md:1:2: U+200B ZERO WIDTH SPACE")
+
+    def test_a_script_in_a_skill_folder_is_not_read(self):
+        self.track("skills/x/SKILL.md", "ok\n")
+        self.track("skills/x/scripts/a.py", "x = 'a\u200bb'\n")
+        self.track("skills/x/scripts/run.sh", b"\xff\xfe")
+        self.assert_findings()
+
+
 class IncludedFiles(RepoCase):
     """--include FILE: a repo names a file of its own that agents load as instructions."""
 

@@ -13,6 +13,10 @@ read through, so its target's content is checked under the link's path:
 - .mcp.json and .github/copilot-instructions.md
 - under .claude/, instructions/ and .cursor/rules/: files ending in .md, .mdc, .txt, .json,
   .yaml or .yml (a logo or a script there is not read)
+- in a folder with a tracked SKILL.md, and below it: files ending in .md, .mdc, .txt, .json,
+  .yaml or .yml, because a skill loads them after its SKILL.md (a script there is not read).
+  A SKILL.md in the repo root adds only the files under references/, so it does not turn
+  the whole repo into instruction files
 - each FILE given with --include, a path from the repo root as `git ls-files` prints it: a
   repo's own instruction file outside these paths, such as a routine prompt. A FILE that is
   not tracked is a finding, `path: not a tracked file`, so a moved file does not drop out
@@ -72,6 +76,8 @@ INSTRUCTION_PATHS = {".mcp.json", ".github/copilot-instructions.md"}
 # Under these directories only text formats count.
 INSTRUCTION_DIRS = (".claude/", "instructions/", ".cursor/rules/")
 INSTRUCTION_DIR_SUFFIXES = {".md", ".mdc", ".txt", ".json", ".yaml", ".yml"}
+# A SKILL.md in the repo root makes only this directory a skill folder.
+ROOT_SKILL_DIR = "references/"
 
 ZWJ = 0x200D
 VARIATION_SELECTORS = (0xFE0E, 0xFE0F)  # text style, emoji style
@@ -155,13 +161,36 @@ def invisible_characters(text: str) -> Iterator[tuple[int, int, str]]:
             yield line, col, char
 
 
-def is_instruction_file(path: str) -> bool:
-    """PATH is relative to the repo root, with forward slashes (as git prints it)."""
+def skill_folders(paths: list[str]) -> set[str]:
+    """Folders of the SKILL.md files among the tracked PATHS; "" is the repo root."""
+    return {
+        path.rpartition("/")[0]
+        for path in paths
+        if path.rpartition("/")[2] == "SKILL.md"
+    }
+
+
+def in_skill_folder(path: str, skills: set[str]) -> bool:
+    """Whether PATH lies in or below one of the SKILLS folders (see skill_folders)."""
+    if "" in skills and path.startswith(ROOT_SKILL_DIR):
+        return True
+    folder = path.rpartition("/")[0]
+    while folder:
+        if folder in skills:
+            return True
+        folder = folder.rpartition("/")[0]
+    return False
+
+
+def is_instruction_file(path: str, skills: set[str]) -> bool:
+    """PATH is relative to the repo root, with forward slashes (as git prints it).
+
+    SKILLS are the folders of the tracked SKILL.md files, from skill_folders.
+    """
     if path.rpartition("/")[2] in INSTRUCTION_NAMES or path in INSTRUCTION_PATHS:
         return True
-    return (
-        path.startswith(INSTRUCTION_DIRS)
-        and Path(path).suffix in INSTRUCTION_DIR_SUFFIXES
+    return Path(path).suffix in INSTRUCTION_DIR_SUFFIXES and (
+        path.startswith(INSTRUCTION_DIRS) or in_skill_folder(path, skills)
     )
 
 
@@ -217,12 +246,13 @@ def main(argv: list[str] | None = None) -> int:
     paths = [os.fsdecode(p) for p in tracked.stdout.split(b"\0") if p]
     included = dict.fromkeys(args.include)  # ordered, without repeats
     untracked = included.keys() - set(paths)
+    skills = skill_folders(paths)
     findings = [
         f"{path}: not a tracked file" for path in included if path in untracked
     ] + [
         finding
         for path in paths
-        if is_instruction_file(path) or path in included
+        if is_instruction_file(path, skills) or path in included
         for finding in file_findings(root, path)
     ]
     for finding in findings:
