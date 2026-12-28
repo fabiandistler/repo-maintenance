@@ -182,3 +182,13 @@ EOF2
   run grep -F -- "bats-core/bin/bats" "$TOOL_LOG"
   assert_output --partial "uv MAINTENANCE_BASELINE_PYTEST=unset run "
 }
+
+@test "the pytest pin is at least 9.0.3, the fix for CVE-2025-71176, and the suite's run line names it (#465)" {
+  local pytest_pin
+  pytest_pin=$(sed -n 's/^PYTEST=//p' "$BASELINE")
+  run printf '%s\n' "9.0.3" "$pytest_pin"
+  run sort -V <<<"$output"
+  assert_line --index 0 "9.0.3"
+  run grep -F -- "--with pytest==${pytest_pin} " "${REPO_ROOT}/tests/test_mutation_python_pytest.py"
+  assert_success
+}

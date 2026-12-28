@@ -14,8 +14,9 @@ ZIZMOR=1.33.1
 ACTIONLINT_PY=1.7.12.25
 PREK=0.6.1
 # The pytest the unittests run with: tests/test_mutation_python_pytest.py drives the
-# Python mutation backend under it, the release of the #333 reproduction.
-PYTEST=8.4.2
+# Python mutation backend under it (#333). At least 9.0.3, which fixes CVE-2025-71176
+# (#465).
+PYTEST=9.2.0
 
 usage() {
   cat <<'EOF'

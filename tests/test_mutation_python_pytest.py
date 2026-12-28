@@ -1,7 +1,7 @@
 """The Python backend under a real pytest, in a repo that turns warnings into errors (#333).
 
 Run: bash scripts/maintenance-baseline.sh, or with its pinned pytest directly:
-uv run --no-project --python python3 --with pytest==8.4.2 -- \
+uv run --no-project --python python3 --with pytest==9.2.0 -- \
     python3 -m unittest tests/test_mutation_python_pytest.py
 """
 
