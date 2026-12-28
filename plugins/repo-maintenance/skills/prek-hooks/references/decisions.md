@@ -28,7 +28,7 @@ fragment, a pin or `setup-hooks.sh`, or when a hook behaves in a way `SKILL.md` 
 ## Known issues
 
 - `repo: builtin` is prek-only. In pure R repos the script selects the builtin base itself; a builtin base config no longer runs under pre-commit. `--builtin` and `--compat` override the auto-selection. Available IDs per prek version: `prek util list-builtins -v`.
-- ty is at 0.0.x. Breaking changes between patch versions are expected. A mypy replacement block is included in `references/fragments/python.yaml`.
+- ty is stable since 1.0.0, but its minor releases still rename or split rules and change requirements (1.3.0 wants `django-stubs` instead of `django-types`; 1.4.0 needs uv 0.13.2+ with uv integration enabled). Read the *Breaking changes* section of ty's `CHANGELOG.md` before moving the pin. A mypy replacement block is included in `references/fragments/python.yaml`.
 - `lorenzwalthert/precommit` publishes only development tags (`v0.4.3.90xx`). `prek update` during setup moves the pin in `references/fragments/r.yaml` forward.
 - lintr is the expensive hook. renv restore on the first run, and an R version change invalidates the cache. That is why it runs on `pre-push`; the setup script installs that hook type for R repos (`prek install --hook-type pre-push`), plain `prek install` would skip it.
 - jarl covers a subset of lintr's rules (55+ as of 0.6.0) and deliberately no formatting rules. Its hook is `language: python`: no R needed, but prek creates a small venv on first run. It also checks `.Rmd`/`.qmd`. Rule selection goes in a `jarl.toml` at the repo root.
