@@ -49,7 +49,7 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # Typechecker. ty is at 0.0.x — chosen deliberately early (uv-native, fast).
+  # Typechecker. ty (stable since 1.0.0) — uv-native and fast.
   # Conservative alternative: replace this block with
   #   - repo: https://github.com/pre-commit/mirrors-mypy
   #     hooks: [{ id: mypy }]
